@@ -1,5 +1,11 @@
 # <img src="docs/icon.png" width="36" alt=""> SimplySats
 
+> **Beta.** SimplySats 0.1.0-rc1 is a release candidate for testing. Use small amounts only, keep your recovery words on
+> paper, and try a restore before you trust it with more. [Release notes](docs/release-notes/0.1.0-rc1.md).
+>
+> Audits and bug reports are encouraged. Open an issue for a bug. For a security problem, follow
+> [Reporting a security issue](#reporting-a-security-issue) instead of opening a public issue.
+
 **A simple Android wallet for holding BSV in cold storage.** Your backup words restore every coin. The phone can be
 watch-only, so it receives and shows the balance while the keys stay on paper or on a separate offline device.
 Deposits are proven on the phone against block headers it checks itself. Lookups go over Tor, spread across public
