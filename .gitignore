@@ -1,0 +1,22 @@
+.gradle/
+build/
+local.properties
+*.iml
+.idea/
+captures/
+.externalNativeBuild/
+.cxx/
+*.apk
+*.aab
+*.keystore
+*.jks
+
+# Native Tor library: built from tor-shim/ with cargo-ndk, never committed.
+tor-shim/target/
+app/src/main/jniLibs/
+signing.properties
+__pycache__/
+
+.vscode/
+*.p12
+!core/src/test/resources/tls/test-server.p12

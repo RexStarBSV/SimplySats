@@ -1,0 +1,18 @@
+# SHA-256 of every vendored Inkan file as imported, `<sha256>  <path>`. checkInkanVendored fails on any difference.
+# The pin is to the import. No network was available to compare with the Inkan repository itself; do that on update.
+c59cc4c49ad7b49a05c2cb62e95eba958a09700f8014777def268de4c8ce1894  inkan/LICENSE
+61019fceaf7da882f05569d3a40d487644fad5d0b614eb8bf83c5ebcd260ad35  inkan/NOTICE
+1379e2f8c06be4cb483735eb89a5803832a99185928884e15cb2f21f3e1701da  inkan/src/main/kotlin/inkan/Encoding.kt
+658757ae9f9b296c659f3e3a0c32a99fc46b1e6d98a87bd2e61866ecf8eb2616  inkan/src/main/kotlin/inkan/Inkan.kt
+ccbb68e0377cb7a0f19518d0e1c44f4eb234c18bb7c6feb6d13b9378259afc9e  inkan/src/main/kotlin/inkan/SealTables.kt
+8b5cd34cc740a47d313d47976b49fb0a8801649b7c2b513be95e802cc9d7a135  inkan/src/main/kotlin/inkan/SealV3.kt
+9a0064615a4f56a9888f8c30cfa735da71bdb687da149d3ccd76ab822085cf02  inkan/src/test/resources/test-vectors/canary-vectors.json
+f32b6ad53cc6908a8c6d61fff4d27196699a6e303f99ad2e2eccaa8480d244f1  inkan/src/test/resources/test-vectors/fingerprint-vectors.json
+54bbd2e4ccf4906ec6b96a709e32e4d022e987221eeff27fd5fc3b862c992e33  inkan/src/test/resources/test-vectors/LICENSE
+3e9630946e2274a67d11fa52167eba13e0c34993a46458111640d4cc26503f67  inkan/src/test/resources/test-vectors/normalization-vectors.json
+e85e37ce6fecd7cac3d4a8466cddaf62243f28723f0914e0e643cced20822c91  inkan/src/test/resources/test-vectors/png-profile-vectors.json
+6a7304b25c1a7f27e3006627c6889f1660ceefeaaa82bca21d829e641a8c29a8  inkan/src/test/resources/test-vectors/seal-v3-coverage-vectors.json
+441881915ddf6c213dadac507d714b57068e0f6bb0a6f6070acd3fb924dcdf4b  inkan/src/test/resources/test-vectors/seal-v3-tables.json
+547829677a37104f62f3c1e6515d5dcc9d1b6e71a9a107715a8db3b81b4bffa0  inkan/src/test/resources/test-vectors/seal-v3-vectors.json
+27804e11266dde04706c4be5edb6c12f8dd953bc08e6a2fc8c2afebdc2f759f5  inkan/src/test/resources/test-vectors/unicode-vectors.json
+e3e0b171ade2dbf3330c916604fb7fbc5786b495fe3dc6556a5939656f82a5e0  inkan/src/test/resources/test-vectors/vectors.json

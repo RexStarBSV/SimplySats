@@ -1,0 +1,336 @@
+{
+ "header": {
+  "set": "G3c Recovery string parsing for the import: the upstream words:path:passphrase form",
+  "source": [
+   {
+    "title": "Upstream wallet source (read only, never run): src/providers/wallet/wallet.ts (parseRecoveryString, makeRecoveryString, getHDPrivateKeyFromRecoveryString, formatMnemonic, autocorrectMnemonic, r_pathIsValid, r_recover, the pre-0.0.80 migration) and package.json (bsv 0.27.0)",
+    "url": "local copy of the upstream MIT repository",
+    "pinned_commit": "local tree as downloaded for the spec",
+    "licence": "MIT, Copyright (c) 2018 Simply Cash Limited. Only behaviour is described; no code is copied."
+   },
+   {
+    "title": "bsv 0.27.0 npm package: lib/hdprivatekey.js (deriveNonCompliantChild) and test/hdkeys.js",
+    "url": "https://unpkg.com/bsv@0.27.0/lib/hdprivatekey.js ; https://unpkg.com/bsv@0.27.0/test/hdkeys.js",
+    "pinned_commit": "npm bsv@0.27.0 (the exact version in the upstream wallet package.json)",
+    "licence": "MIT, Copyright (c) 2018-2019 Yours Inc. and Copyright (c) 2013-2017 BitPay, Inc. (package LICENSE). Fits an MIT repo; keep the notices.",
+    "sha256_of_fetched_bytes": "675cf8df28c92c07fa593fbdbbd8487ee70cfa237bd56a5f7ce6cdb47d99c3ac"
+   }
+  ],
+  "licence_of_source": "Behaviour read from the upstream MIT source; no code copied. Own work, MIT, Copyright (c) 2026 RexStarBSV.",
+  "how_produced": "generators/gen_g3_import.py, from the upstream parseRecoveryString: if the whole string matches ^xprv[\\d\\w]+$ it is an xprv; otherwise split on \":\"; part 0 = words; part 1 = path, default m/44'/145'/0' when missing or empty; parts 2.. joined with \":\" = passphrase, \"\" when missing. makeRecoveryString writes words + \":\" + path + \":\" + passphrase.",
+  "how_cross_checked": "Every accepted case is derived by bitcoinx and by generators/indep.py under both derivations; the xpubs agree. The RS-01 words are IMP-01, so the standard and non-compliant xpubs differ there. Refusals were checked by reading the upstream code and the library (no upstream code was run).",
+  "rules": [
+   "Split on \":\" before any normalisation. Never trim or change the passphrase part.",
+   "Words part: trim, collapse white space to one space, lower case (upstream formatMnemonic), then validate as English BIP 39 with any multiple of 3 words from 12 up (corrected 2026-12-01).",
+   "Path part: trim; curly quotes to ' (proposed); must match ^m(/\\d+'?)*$; an index of 2^31 or more is hardened and 2^32 or more is refused (corrected 2026-12-01).",
+   "A pasted string may end in one line break (\\r\\n or \\n); it is removed before parsing (proposed). Spaces are never removed from the end.",
+   "status says which cases are upstream behaviour and which are SimplySats proposals."
+  ],
+  "date": "2026-12-01"
+ },
+ "cases": [
+  {
+   "id": "RS-01",
+   "input": "glimpse basket south private later black flush you rocket arm stool castle:m/44'/145'/0':",
+   "outcome": "accept",
+   "expected": {
+    "words": "glimpse basket south private later black flush you rocket arm stool castle",
+    "path": "m/44'/145'/0'",
+    "passphrase": "",
+    "passphrase_codepoints": "",
+    "standard_account_xpub": "xpub6BiinuYVQc8QqEd7Ao2nyi5cwjecBkHYQa1GFTeXUvwxTtotJmRdxLZcApNDLHQ5fzbmmvXZ54oe9DDJLUbi7YCoFxo9CyNeB6zfB9YN5hB",
+    "noncompliant_account_xpub": "xpub6BypD4UKfx8A49JRjDwsKi8KRcW48EM9ehWLXTU5E9DqMJkrDDyQLqABUxnVKinANUSkddFJp6wbFiYjWc9BGymffMjsWjEWyhV68ztbUtM"
+   },
+   "basis": "The form upstream stores when there is no passphrase: a trailing colon, passphrase \"\".",
+   "status": "upstream behaviour (parseRecoveryString / makeRecoveryString)"
+  },
+  {
+   "id": "RS-02",
+   "input": "glimpse basket south private later black flush you rocket arm stool castle",
+   "outcome": "accept",
+   "expected": {
+    "words": "glimpse basket south private later black flush you rocket arm stool castle",
+    "path": "m/44'/145'/0'",
+    "passphrase": "",
+    "passphrase_codepoints": "",
+    "standard_account_xpub": "xpub6BiinuYVQc8QqEd7Ao2nyi5cwjecBkHYQa1GFTeXUvwxTtotJmRdxLZcApNDLHQ5fzbmmvXZ54oe9DDJLUbi7YCoFxo9CyNeB6zfB9YN5hB",
+    "noncompliant_account_xpub": "xpub6BypD4UKfx8A49JRjDwsKi8KRcW48EM9ehWLXTU5E9DqMJkrDDyQLqABUxnVKinANUSkddFJp6wbFiYjWc9BGymffMjsWjEWyhV68ztbUtM"
+   },
+   "basis": "No path: upstream defaults to m/44'/145'/0' (the default before 0.0.60 and after). No passphrase: \"\".",
+   "status": "upstream behaviour (parseRecoveryString / makeRecoveryString)"
+  },
+  {
+   "id": "RS-03",
+   "input": "glimpse basket south private later black flush you rocket arm stool castle::secret",
+   "outcome": "accept",
+   "expected": {
+    "words": "glimpse basket south private later black flush you rocket arm stool castle",
+    "path": "m/44'/145'/0'",
+    "passphrase": "secret",
+    "passphrase_codepoints": "U+0073 U+0065 U+0063 U+0072 U+0065 U+0074",
+    "standard_account_xpub": "xpub6CvwfQmtpHBBoCAY9WDe8WJskkwBECFAjVFYu7k8Qbjt1SNKCocR7Rx8yuGFA7RQqGSGYbad5CvpHW2eXQr7Ncz3YZ2VVcDQko6ET7vy6vt",
+    "noncompliant_account_xpub": "xpub6CvwfQmtpHBBoCAY9WDe8WJskkwBECFAjVFYu7k8Qbjt1SNKCocR7Rx8yuGFA7RQqGSGYbad5CvpHW2eXQr7Ncz3YZ2VVcDQko6ET7vy6vt"
+   },
+   "basis": "Empty path part: the default path is used.",
+   "status": "upstream behaviour (parseRecoveryString / makeRecoveryString)"
+  },
+  {
+   "id": "RS-04",
+   "input": "glimpse basket south private later black flush you rocket arm stool castle:m/44'/145'/0':secret",
+   "outcome": "accept",
+   "expected": {
+    "words": "glimpse basket south private later black flush you rocket arm stool castle",
+    "path": "m/44'/145'/0'",
+    "passphrase": "secret",
+    "passphrase_codepoints": "U+0073 U+0065 U+0063 U+0072 U+0065 U+0074",
+    "standard_account_xpub": "xpub6CvwfQmtpHBBoCAY9WDe8WJskkwBECFAjVFYu7k8Qbjt1SNKCocR7Rx8yuGFA7RQqGSGYbad5CvpHW2eXQr7Ncz3YZ2VVcDQko6ET7vy6vt",
+    "noncompliant_account_xpub": "xpub6CvwfQmtpHBBoCAY9WDe8WJskkwBECFAjVFYu7k8Qbjt1SNKCocR7Rx8yuGFA7RQqGSGYbad5CvpHW2eXQr7Ncz3YZ2VVcDQko6ET7vy6vt"
+   },
+   "basis": "Plain passphrase.",
+   "status": "upstream behaviour (parseRecoveryString / makeRecoveryString)"
+  },
+  {
+   "id": "RS-05",
+   "input": "glimpse basket south private later black flush you rocket arm stool castle:m/44'/0'/0':pass:with:colons",
+   "outcome": "accept",
+   "expected": {
+    "words": "glimpse basket south private later black flush you rocket arm stool castle",
+    "path": "m/44'/0'/0'",
+    "passphrase": "pass:with:colons",
+    "passphrase_codepoints": "U+0070 U+0061 U+0073 U+0073 U+003A U+0077 U+0069 U+0074 U+0068 U+003A U+0063 U+006F U+006C U+006F U+006E U+0073",
+    "standard_account_xpub": "xpub6DFmLG5onXqSMPcsGWkgXJjXoHCGUuRL4mDUQJyVdb9YMK4ZsDNjKGLJg2MQX2GvhLEb4rb4YqpGn12Gcg4563koS2WAKnPDGjoXrezoWhY",
+    "noncompliant_account_xpub": "xpub6DFmLG5onXqSMPcsGWkgXJjXoHCGUuRL4mDUQJyVdb9YMK4ZsDNjKGLJg2MQX2GvhLEb4rb4YqpGn12Gcg4563koS2WAKnPDGjoXrezoWhY"
+   },
+   "basis": "Custom path; the passphrase is every part after the second colon joined with \":\" (a.slice(2).join(\":\")).",
+   "status": "upstream behaviour (parseRecoveryString / makeRecoveryString)"
+  },
+  {
+   "id": "RS-06",
+   "input": "glimpse basket south private later black flush you rocket arm stool castle:m/44'/145'/0'::",
+   "outcome": "accept",
+   "expected": {
+    "words": "glimpse basket south private later black flush you rocket arm stool castle",
+    "path": "m/44'/145'/0'",
+    "passphrase": ":",
+    "passphrase_codepoints": "U+003A",
+    "standard_account_xpub": "xpub6CiDxQuL5VnBKChe4i9bfWYzLdrD9BAyzm5Z8M1jAjgRC9WM7n3wUjS3doT2DA4UdJ63tVFrcQtha3iEYRA96Q61pk1UeTqZAWgbtRd11sj",
+    "noncompliant_account_xpub": "xpub6CiDxQuL5VnBKChe4i9bfWYzLdrD9BAyzm5Z8M1jAjgRC9WM7n3wUjS3doT2DA4UdJ63tVFrcQtha3iEYRA96Q61pk1UeTqZAWgbtRd11sj"
+   },
+   "basis": "Passphrase \":\" survives the round trip: parts after the second colon are \"\" and \"\", joined with \":\".",
+   "status": "upstream behaviour (parseRecoveryString / makeRecoveryString)"
+  },
+  {
+   "id": "RS-07",
+   "input": "glimpse basket south private later black flush you rocket arm stool castle:m/44'/145'/0':ちょっと:テスト Ünïcödé",
+   "outcome": "accept",
+   "expected": {
+    "words": "glimpse basket south private later black flush you rocket arm stool castle",
+    "path": "m/44'/145'/0'",
+    "passphrase": "ちょっと:テスト Ünïcödé",
+    "passphrase_codepoints": "U+3061 U+3087 U+3063 U+3068 U+003A U+30C6 U+30B9 U+30C8 U+0020 U+00DC U+006E U+00EF U+0063 U+00F6 U+0064 U+00E9",
+    "standard_account_xpub": "xpub6CAtMe7JsrSG1Bk4hySQynvgrnLntC21veaZcRJ1s5s5Fsr9FU3MGsg7Cqhso6R2YU92VBoWmMZKiV3N7p6MYcSFXxHCxRdkrPPnn7HSBaP",
+    "noncompliant_account_xpub": "xpub6CAtMe7JsrSG1Bk4hySQynvgrnLntC21veaZcRJ1s5s5Fsr9FU3MGsg7Cqhso6R2YU92VBoWmMZKiV3N7p6MYcSFXxHCxRdkrPPnn7HSBaP"
+   },
+   "basis": "Unicode passphrase with a colon and a space; passed to BIP 39 as is (NFKD there).",
+   "status": "upstream behaviour (parseRecoveryString / makeRecoveryString)"
+  },
+  {
+   "id": "RS-08",
+   "input": "glimpse basket south private later black flush you rocket arm stool castle:m/44'/145'/0': pad ",
+   "outcome": "accept",
+   "expected": {
+    "words": "glimpse basket south private later black flush you rocket arm stool castle",
+    "path": "m/44'/145'/0'",
+    "passphrase": " pad ",
+    "passphrase_codepoints": "U+0020 U+0070 U+0061 U+0064 U+0020",
+    "standard_account_xpub": "xpub6C6Nq6PQu4WB8dnUrHACSFczr3pY1uxXQmJpWf2ED2i4fJJzuJeaJgWxZXYG7HMomDCSTYXv8WBSFqUjT1paKzfe9Tx3XnYZReusrt8e3k9",
+    "noncompliant_account_xpub": "xpub6C6Nq6PQu4WB8dnUrHACSFczr3pY1uxXQmJpWf2ED2i4fJJzuJeaJgWxZXYG7HMomDCSTYXv8WBSFqUjT1paKzfe9Tx3XnYZReusrt8e3k9"
+   },
+   "basis": "Leading and trailing spaces belong to the passphrase and are kept.",
+   "status": "upstream behaviour (parseRecoveryString / makeRecoveryString); upstream never trims the passphrase"
+  },
+  {
+   "id": "RS-09",
+   "input": "best travel armed balance build miracle identify domain route grid only speed attack piece miss camera universe kitchen faith turn pitch express code refuse:m/0'",
+   "outcome": "accept",
+   "expected": {
+    "words": "best travel armed balance build miracle identify domain route grid only speed attack piece miss camera universe kitchen faith turn pitch express code refuse",
+    "path": "m/0'",
+    "passphrase": "",
+    "passphrase_codepoints": "",
+    "standard_account_xpub": "xpub69EruEg96hgZkWTebRAhGJEQPki4vysjZSg3ViA8nLcCoDmLmwUsNQrgscGDR42eNL2iEk57zVLhXtfcLJJtwMLPqARpsCx52rdGNQAdKEH",
+    "noncompliant_account_xpub": "xpub69EruEg96hgZkWTebRAhGJEQPki4vysjZSg3ViA8nLcCoDmLmwUsNQrgscGDR42eNL2iEk57zVLhXtfcLJJtwMLPqARpsCx52rdGNQAdKEH"
+   },
+   "basis": "A 24-word set (upstream restored any valid length) and a custom one-step path.",
+   "status": "upstream behaviour (parseRecoveryString / makeRecoveryString)"
+  },
+  {
+   "id": "RS-10",
+   "input": "glimpse basket south private later black flush you rocket arm stool castle:m/44'/145'/1'/7:x",
+   "outcome": "accept",
+   "expected": {
+    "words": "glimpse basket south private later black flush you rocket arm stool castle",
+    "path": "m/44'/145'/1'/7",
+    "passphrase": "x",
+    "passphrase_codepoints": "U+0078",
+    "standard_account_xpub": "xpub6DzCb83BZfWvvd5Z3jdA72rU2kMWsbyGWtGi7xyqwUe3eeTx856H4XNuW3Jt4iwb1Q7yw97YA4roUrENFCo7ocPTCHvPiUF8R7SaVYE9PEV",
+    "noncompliant_account_xpub": "xpub6DzCb83BZfWvvd5Z3jdA72rU2kMWsbyGWtGi7xyqwUe3eeTx856H4XNuW3Jt4iwb1Q7yw97YA4roUrENFCo7ocPTCHvPiUF8R7SaVYE9PEV"
+   },
+   "basis": "A custom path may mix hardened and plain steps (upstream path check: ^m(/\\d+'?)*$). Only the hardened steps can differ.",
+   "status": "upstream behaviour (parseRecoveryString / makeRecoveryString)"
+  },
+  {
+   "id": "RS-11",
+   "input": "  GLIMPSE   BASKET   SOUTH   PRIVATE   LATER   BLACK   FLUSH   YOU   ROCKET   ARM   STOOL   CASTLE :m/44'/145'/0':",
+   "outcome": "accept",
+   "expected": {
+    "words": "glimpse basket south private later black flush you rocket arm stool castle",
+    "path": "m/44'/145'/0'",
+    "passphrase": "",
+    "passphrase_codepoints": "",
+    "standard_account_xpub": "xpub6BiinuYVQc8QqEd7Ao2nyi5cwjecBkHYQa1GFTeXUvwxTtotJmRdxLZcApNDLHQ5fzbmmvXZ54oe9DDJLUbi7YCoFxo9CyNeB6zfB9YN5hB",
+    "noncompliant_account_xpub": "xpub6BypD4UKfx8A49JRjDwsKi8KRcW48EM9ehWLXTU5E9DqMJkrDDyQLqABUxnVKinANUSkddFJp6wbFiYjWc9BGymffMjsWjEWyhV68ztbUtM"
+   },
+   "basis": "Words part normalised; path part trimmed; passphrase untouched.",
+   "status": "upstream formatMnemonic: trim, collapse white space, lower case"
+  },
+  {
+   "id": "RS-12",
+   "input": "glim bask sout priv late blac flus you rock arm stoo cast:m/44'/145'/0':",
+   "outcome": "accept",
+   "expected": {
+    "words": "glimpse basket south private later black flush you rocket arm stool castle",
+    "path": "m/44'/145'/0'",
+    "passphrase": "",
+    "passphrase_codepoints": "",
+    "standard_account_xpub": "xpub6BiinuYVQc8QqEd7Ao2nyi5cwjecBkHYQa1GFTeXUvwxTtotJmRdxLZcApNDLHQ5fzbmmvXZ54oe9DDJLUbi7YCoFxo9CyNeB6zfB9YN5hB",
+    "noncompliant_account_xpub": "xpub6BypD4UKfx8A49JRjDwsKi8KRcW48EM9ehWLXTU5E9DqMJkrDDyQLqABUxnVKinANUSkddFJp6wbFiYjWc9BGymffMjsWjEWyhV68ztbUtM"
+   },
+   "basis": "Four-letter prefixes expand to the unique English word.",
+   "status": "upstream autocorrectMnemonic (first four letters); SimplySats proposal: accept and show the full words for confirmation"
+  },
+  {
+   "id": "RS-13",
+   "input": "glimpse basket south private later black flush you rocket arm stool castle:m/44’/145’/0’:",
+   "outcome": "accept",
+   "expected": {
+    "words": "glimpse basket south private later black flush you rocket arm stool castle",
+    "path": "m/44'/145'/0'",
+    "passphrase": "",
+    "passphrase_codepoints": "",
+    "standard_account_xpub": "xpub6BiinuYVQc8QqEd7Ao2nyi5cwjecBkHYQa1GFTeXUvwxTtotJmRdxLZcApNDLHQ5fzbmmvXZ54oe9DDJLUbi7YCoFxo9CyNeB6zfB9YN5hB",
+    "noncompliant_account_xpub": "xpub6BypD4UKfx8A49JRjDwsKi8KRcW48EM9ehWLXTU5E9DqMJkrDDyQLqABUxnVKinANUSkddFJp6wbFiYjWc9BGymffMjsWjEWyhV68ztbUtM"
+   },
+   "basis": "Curly quotes in the path normalised to '.",
+   "status": "upstream recovery dialog replaces curly quotes with ' before storing; SimplySats proposal: do the same for pasted strings"
+  },
+  {
+   "id": "RS-14",
+   "input": "xprv9xjNPQ1baEa7ckYe4mVnca8tPhp7nHZh3M5fT5EuvbQyb6UjmE7PQYF8KZDGEpxeS9tNpHx4GQQoG6eGDjb48aPPyMp557pwHL5KFTJ5uLZ",
+   "outcome": "accept_xprv",
+   "expected": {
+    "account_xprv": "xprv9xjNPQ1baEa7ckYe4mVnca8tPhp7nHZh3M5fT5EuvbQyb6UjmE7PQYF8KZDGEpxeS9tNpHx4GQQoG6eGDjb48aPPyMp557pwHL5KFTJ5uLZ",
+    "account_xpub": "xpub6BiinuYVQc8QqEd7Ao2nyi5cwjecBkHYQa1GFTeXUvwxTtotJmRdxLZcApNDLHQ5fzbmmvXZ54oe9DDJLUbi7YCoFxo9CyNeB6zfB9YN5hB",
+    "chain0_receive_0": "14PXoKd325b13Q8hH9MQqHhCEjtV9xjtHR",
+    "derivations_differ": false
+   },
+   "basis": "A string matching ^xprv[0-9A-Za-z_]+$ is the account key itself (upstream wallets restored from an xprv). No path step is applied, so both derivations are the same key. Here it is the standard account key of the RS-01 words.",
+   "status": "upstream behaviour (parseRecoveryString / makeRecoveryString); SimplySats proposal: accept"
+  },
+  {
+   "id": "RS-15",
+   "input": "",
+   "outcome": "refuse",
+   "reason": "empty input",
+   "basis": "Upstream new Mnemonic(\"\") would make a fresh random phrase (the empty string skips validation). The import must refuse.",
+   "status": "SimplySats rule"
+  },
+  {
+   "id": "RS-16",
+   "input": "glimpse basket south private later black flush you rocket arm stool abandon:m/44'/145'/0':",
+   "outcome": "refuse",
+   "reason": "BIP 39 checksum fails",
+   "basis": "Last word changed.",
+   "status": "upstream and SimplySats"
+  },
+  {
+   "id": "RS-17",
+   "input": "glimpse basket south private later black flush you rocket arm stool:m/44'/145'/0':",
+   "outcome": "refuse",
+   "reason": "word count 11",
+   "basis": "Any multiple of 3 words from 12 up is accepted (generalised BIP 39 checksum, checksum bits = total bits / 33); 11 words is none of them.",
+   "status": "upstream and SimplySats; corrected 2026-12-01, see FORMAT-LEDGER.md"
+  },
+  {
+   "id": "RS-18",
+   "input": "bitcoinz basket south private later black flush you rocket arm stool castle:m/44'/145'/0':",
+   "outcome": "refuse",
+   "reason": "unknown word",
+   "basis": "Not an English BIP 39 word and no four-letter prefix match.",
+   "status": "upstream and SimplySats"
+  },
+  {
+   "id": "RS-19",
+   "input": "glimpse basket south private later black flush you rocket arm stool castle:m/44'/145'/x:",
+   "outcome": "refuse",
+   "reason": "bad path step",
+   "basis": "Path check ^m(/\\d+'?)*$ fails.",
+   "status": "upstream and SimplySats"
+  },
+  {
+   "id": "RS-20",
+   "input": "glimpse basket south private later black flush you rocket arm stool castle:44'/145'/0':",
+   "outcome": "refuse",
+   "reason": "path must start with m",
+   "basis": "Path check fails.",
+   "status": "upstream and SimplySats"
+  },
+  {
+   "id": "RS-21",
+   "input": "glimpse basket south private later black flush you rocket arm stool castle:m/44h/145h/0h:",
+   "outcome": "refuse",
+   "reason": "hardened marker h not accepted",
+   "basis": "Upstream accepts only ' as the hardened mark.",
+   "status": "upstream and SimplySats"
+  },
+  {
+   "id": "RS-22",
+   "input": "glimpse basket south private later black flush you rocket arm stool castle:m/2147483648:",
+   "outcome": "accept",
+   "expected": {
+    "words": "glimpse basket south private later black flush you rocket arm stool castle",
+    "path": "m/2147483648",
+    "passphrase": "",
+    "passphrase_codepoints": "",
+    "standard_account_xpub": "xpub68ZZELPdiSWQo2Wggc1RriXWRFxSRtoG8JcQhtZ2CYUu7xwGaZpZir6d5kmcvDAPFdhuF2Jh5ChKjjSE8M6f8xs3CaVHU96oQaaoUoaFb1i",
+    "noncompliant_account_xpub": "xpub68ZZELPdiSWQnkke9PugXDy7yZCEYCoBdE753fW2F326sHnRaddYyd9GLW9dDjo2mVpAvvVPFkq5K4fD8G7hrUvV8Q48Qx2qdVPsShP9JEG"
+   },
+   "basis": "Upstream's bsv 0.27.0 takes an index of 2^31 or more as hardened, so m/2147483648 is m/0' (an index of 2^32 or more is refused). The two xpubs are those of m/0' for the RS-01 words under each derivation.",
+   "status": "corrected 2026-12-01, see FORMAT-LEDGER.md: match what upstream actually accepted"
+  },
+  {
+   "id": "RS-23",
+   "input": "xpub6BiinuYVQc8QqEd7Ao2nyi5cwjecBkHYQa1GFTeXUvwxTtotJmRdxLZcApNDLHQ5fzbmmvXZ54oe9DDJLUbi7YCoFxo9CyNeB6zfB9YN5hB",
+   "outcome": "refuse",
+   "reason": "no private key in an xpub",
+   "basis": "Nothing to sweep; upstream made a watch-only wallet from it.",
+   "status": "SimplySats rule"
+  },
+  {
+   "id": "RS-24",
+   "input": "xprv9xjNPQ1baEa7ckYe4mVnca8tPhp7nHZh3M5fT5EuvbQyb6UjmE7PQYF8KZDGEpxeS9tNpHx4GQQoG6eGDjb48aPPyMp557pwHL5KFTJ5uLa",
+   "outcome": "refuse",
+   "reason": "bad checksum in xprv",
+   "basis": "Base58Check fails.",
+   "status": "upstream and SimplySats"
+  },
+  {
+   "id": "RS-25",
+   "input": "ábaco ábaco ábaco ábaco ábaco ábaco ábaco ábaco ábaco ábaco ábaco abdomen:m/44'/145'/0':",
+   "outcome": "refuse",
+   "reason": "not English words",
+   "basis": "Upstream accepted every word list its library knew (Chinese, English, French, Italian, Japanese, Spanish). SimplySats is English only; whether the import accepts the others is open (GOLD.md).",
+   "status": "SimplySats proposal; open"
+  }
+ ]
+}

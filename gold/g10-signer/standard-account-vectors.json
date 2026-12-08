@@ -1,0 +1,108 @@
+{
+ "account_ref": "std-1",
+ "cases": {
+  "no_25th_word": {
+   "account_pubkey": "03774c910fcf07fa96886ea794f0d5caed9afe30b44b83f7e213bb92930e7df4bd",
+   "account_xpub": "xpub6BosfCnifzxcFwrSzQiqu2DBVTshkCXacvNsWGYJVVhhawA7d4R5WSWGFNbi8Aw6ZRc1brxMyWMzG3DSSSSoekkudhUd9yLb6qx39T9nMdj",
+   "device_pubkey": "03bded9199f133691930edaff42fc585e32846ffde67a36b6400a7914abab9f871",
+   "export": {
+    "body": {
+     "account_label": "My wallet",
+     "account_pubkey": "03774c910fcf07fa96886ea794f0d5caed9afe30b44b83f7e213bb92930e7df4bd",
+     "account_ref": "std-1",
+     "device": "03bded9199f133691930edaff42fc585e32846ffde67a36b6400a7914abab9f871",
+     "instance": "02a64db41e2968c849c2a5615ba0d6e816734a6d3e6ea6ecd6f3acb7d59daa9102",
+     "mode": "standard",
+     "name": "Phone",
+     "type": "cold-signer-export",
+     "v": 1,
+     "xpub": "xpub6BosfCnifzxcFwrSzQiqu2DBVTshkCXacvNsWGYJVVhhawA7d4R5WSWGFNbi8Aw6ZRc1brxMyWMzG3DSSSSoekkudhUd9yLb6qx39T9nMdj"
+    },
+    "sig": "30440220137533fad871b142f3cc5049a21f0068372b77b36ffb71c08641183d02461a1f022059b09ebcc93e6bdd911b90fee5c41580c4240ea53317147a0c11b7ba2de84179"
+   },
+   "export_canonical_body": "{\"account_label\":\"My wallet\",\"account_pubkey\":\"03774c910fcf07fa96886ea794f0d5caed9afe30b44b83f7e213bb92930e7df4bd\",\"account_ref\":\"std-1\",\"device\":\"03bded9199f133691930edaff42fc585e32846ffde67a36b6400a7914abab9f871\",\"instance\":\"02a64db41e2968c849c2a5615ba0d6e816734a6d3e6ea6ecd6f3acb7d59daa9102\",\"mode\":\"standard\",\"name\":\"Phone\",\"type\":\"cold-signer-export\",\"v\":1,\"xpub\":\"xpub6BosfCnifzxcFwrSzQiqu2DBVTshkCXacvNsWGYJVVhhawA7d4R5WSWGFNbi8Aw6ZRc1brxMyWMzG3DSSSSoekkudhUd9yLb6qx39T9nMdj\"}",
+   "export_digest_sha256": "ed75fca6d9b9ee9964d1aad40677649c8dbf670263880b3e143731cceaaf5b19",
+   "first_address": "1LqBGSKuX5yYUonjxT5qGfpUsXKYYWeabA",
+   "invite_text": "{\"account_label\":\"My wallet\",\"account_ref\":\"std-1\",\"instance\":\"02a64db41e2968c849c2a5615ba0d6e816734a6d3e6ea6ecd6f3acb7d59daa9102\",\"instance_name\":\"My wallet\",\"mode\":\"standard\",\"type\":\"cold-signer-invite\",\"v\":1}",
+   "keycheck_pubkey": "03aaeb52dd7494c361049de67cc680e83ebcbbbdbeb13637d92cd845f70308af5e",
+   "keycheck_request_text": "{\"v\":1,\"min_reader\":1,\"type\":\"cold-signer-keycheck-request\",\"network\":\"mainnet\",\"challenge\":\"BSV address ownership challenge v1\\nPurpose: Signer key check\\nVerifier: My wallet\\nNetwork: mainnet\\nNonce: 0123456789abcdef0123456789abcdef\\nIssued: 2026-11-13T10:00:00Z\\nExpires: 2026-11-13T10:15:00Z\",\"key\":{\"kind\":\"standard\",\"instance\":\"02a64db41e2968c849c2a5615ba0d6e816734a6d3e6ea6ecd6f3acb7d59daa9102\",\"account_ref\":\"std-1\",\"device\":\"03774c910fcf07fa96886ea794f0d5caed9afe30b44b83f7e213bb92930e7df4bd\",\"change\":0,\"index\":0},\"script\":null}",
+   "keycheck_response_text": "{\"v\":1,\"min_reader\":1,\"type\":\"cold-signer-keycheck-response\",\"challenge_sha256\":\"e34da963f00d3444a6e8546b952d291cec3afeb5dbd9a5b8329628417e8279d2\",\"pubkey\":\"03aaeb52dd7494c361049de67cc680e83ebcbbbdbeb13637d92cd845f70308af5e\",\"signature\":\"IMOrr9u0i2qrVDiRuYuOiR4JArPYSCV9QSSekN0q5/VUXPipVkHqlgulF7Pmk1b7MO9nD4Ar8BDe03QssDKxeN8=\"}",
+   "keycheck_signature": "IMOrr9u0i2qrVDiRuYuOiR4JArPYSCV9QSSekN0q5/VUXPipVkHqlgulF7Pmk1b7MO9nD4Ar8BDe03QssDKxeN8=",
+   "passphrase": "",
+   "request_text": "{\"account_label\":\"My wallet\",\"account_ref\":\"std-1\",\"change_outputs\":[{\"derivation\":[1,1],\"index\":1,\"script_code\":\"76a91420061f5945d843601e053288fe3d6f87e36129d588ac\"}],\"device\":\"03774c910fcf07fa96886ea794f0d5caed9afe30b44b83f7e213bb92930e7df4bd\",\"inputs\":[{\"derivation\":[0,0],\"index\":0,\"script_code\":\"76a914d986ed01b7a22225a70edbf2ba7cfb63a15cb3aa88ac\",\"value\":60000},{\"derivation\":[1,0],\"index\":1,\"script_code\":\"76a914bae93c8e7fb682422d24780b1a12a550eff428f288ac\",\"value\":40000}],\"instance\":\"02a64db41e2968c849c2a5615ba0d6e816734a6d3e6ea6ecd6f3acb7d59daa9102\",\"parents\":{\"5b67b275274f9f8199191e47e685f0bc6e10a377f96a5e9831a13581a88ec572\":\"01000000010707070707070707070707070707070707070707070707070707070707070707000000000151ffffffff0160ea0000000000001976a914d986ed01b7a22225a70edbf2ba7cfb63a15cb3aa88ac00000000\",\"a4a7e5e143df6f14c21ec895a6ae3a0d29a652af18d870385699a1a0e9020b19\":\"01000000010808080808080808080808080808080808080808080808080808080808080808000000000151ffffffff01409c0000000000001976a914bae93c8e7fb682422d24780b1a12a550eff428f288ac00000000\"},\"profile_id\":\"std-profile\",\"tx\":\"020000000272c58ea88135a131985e6af977a3106ebcf085e6471e1999819f4f2775b2675b0000000000ffffffff190b02e9a0a199563870d818af52a6290d3aaea695c81ec2146fdf43e1e5a7a40000000000ffffffff0250c30000000000001976a914090909090909090909090909090909090909090988ac68bf0000000000001976a91420061f5945d843601e053288fe3d6f87e36129d588ac00000000\",\"type\":\"cold-signer-request\",\"v\":1}",
+   "response": {
+    "profile_id": "std-profile",
+    "signatures": [
+     {
+      "index": 0,
+      "pubkey": "03aaeb52dd7494c361049de67cc680e83ebcbbbdbeb13637d92cd845f70308af5e",
+      "signature": "30440220730a0f9e38e4894a6e072503b6cbcb32421f18e7070fa026cfa4a220074d139402203987d3bdc1f9ec8a1c65c5e934d5ba615289664dd11ff6c787677c993ddec2de41"
+     },
+     {
+      "index": 1,
+      "pubkey": "03498b3ac8e882c5d693540c49adf22b7a1b99c1bb8047966739bfe8cdeb272e64",
+      "signature": "3045022100c11547c66c47a2e686bc2ae84c589012e8a5e5813a038b391207555d91a6972a02206ab776cd2dcdc17fc1cf739e88aefacb97f9601fab2894c9df7d28a794f33a6941"
+     }
+    ],
+    "signer_pubkey": "03774c910fcf07fa96886ea794f0d5caed9afe30b44b83f7e213bb92930e7df4bd",
+    "type": "cold-signer-response",
+    "v": 1
+   },
+   "response_text": "{\"profile_id\":\"std-profile\",\"signatures\":[{\"index\":0,\"pubkey\":\"03aaeb52dd7494c361049de67cc680e83ebcbbbdbeb13637d92cd845f70308af5e\",\"signature\":\"30440220730a0f9e38e4894a6e072503b6cbcb32421f18e7070fa026cfa4a220074d139402203987d3bdc1f9ec8a1c65c5e934d5ba615289664dd11ff6c787677c993ddec2de41\"},{\"index\":1,\"pubkey\":\"03498b3ac8e882c5d693540c49adf22b7a1b99c1bb8047966739bfe8cdeb272e64\",\"signature\":\"3045022100c11547c66c47a2e686bc2ae84c589012e8a5e5813a038b391207555d91a6972a02206ab776cd2dcdc17fc1cf739e88aefacb97f9601fab2894c9df7d28a794f33a6941\"}],\"signer_pubkey\":\"03774c910fcf07fa96886ea794f0d5caed9afe30b44b83f7e213bb92930e7df4bd\",\"type\":\"cold-signer-response\",\"v\":1}",
+   "seed_hex": "5eb00bbddcf069084889a8ab9155568165f5c453ccb85e70811aaed6f6da5fc19a5ac40b389cd370d086206dec8aa6c43daea6690f20ad3d8d48b2d2ce9e38e4"
+  },
+  "with_25th_word": {
+   "account_pubkey": "02f720b7325b775b73a01735efdbc9ccd991461106e218bd64dabe97dadb805257",
+   "account_xpub": "xpub6CYaZjrsx3Sa2sbnGAf6tvyJGq6293Vat3RZQfB2Fxx1emaEc9xPArhWuKKbDBo9c3TZRuK29Vf3utw9Erzv9bxdLcM2qDi2tkB6L9xerYH",
+   "device_pubkey": "02648e69c4eb5870c1344239f2b4c4ae3f610631135e32222fee0e4e570a2a8dc3",
+   "export": {
+    "body": {
+     "account_label": "My wallet",
+     "account_pubkey": "02f720b7325b775b73a01735efdbc9ccd991461106e218bd64dabe97dadb805257",
+     "account_ref": "std-1",
+     "device": "02648e69c4eb5870c1344239f2b4c4ae3f610631135e32222fee0e4e570a2a8dc3",
+     "instance": "02a64db41e2968c849c2a5615ba0d6e816734a6d3e6ea6ecd6f3acb7d59daa9102",
+     "mode": "standard",
+     "name": "Phone",
+     "type": "cold-signer-export",
+     "v": 1,
+     "xpub": "xpub6CYaZjrsx3Sa2sbnGAf6tvyJGq6293Vat3RZQfB2Fxx1emaEc9xPArhWuKKbDBo9c3TZRuK29Vf3utw9Erzv9bxdLcM2qDi2tkB6L9xerYH"
+    },
+    "sig": "304402207e143ef87d807634298546e295ce1764a67100806386d8caf025f859ab4de56202207ae226f2f3ddc61c4de1a0da54b508fff7ece4dd3c9614fc55482ffbae376592"
+   },
+   "export_canonical_body": "{\"account_label\":\"My wallet\",\"account_pubkey\":\"02f720b7325b775b73a01735efdbc9ccd991461106e218bd64dabe97dadb805257\",\"account_ref\":\"std-1\",\"device\":\"02648e69c4eb5870c1344239f2b4c4ae3f610631135e32222fee0e4e570a2a8dc3\",\"instance\":\"02a64db41e2968c849c2a5615ba0d6e816734a6d3e6ea6ecd6f3acb7d59daa9102\",\"mode\":\"standard\",\"name\":\"Phone\",\"type\":\"cold-signer-export\",\"v\":1,\"xpub\":\"xpub6CYaZjrsx3Sa2sbnGAf6tvyJGq6293Vat3RZQfB2Fxx1emaEc9xPArhWuKKbDBo9c3TZRuK29Vf3utw9Erzv9bxdLcM2qDi2tkB6L9xerYH\"}",
+   "export_digest_sha256": "f8889838922351f8992d8232e05b11cba71b2cb0ec5f56aca6844ead26c54f8d",
+   "first_address": "1CEmtf4KKkbr7pnEXWatJsRcBXx37Z2RkD",
+   "invite_text": "{\"account_label\":\"My wallet\",\"account_ref\":\"std-1\",\"instance\":\"02a64db41e2968c849c2a5615ba0d6e816734a6d3e6ea6ecd6f3acb7d59daa9102\",\"instance_name\":\"My wallet\",\"mode\":\"standard\",\"type\":\"cold-signer-invite\",\"v\":1}",
+   "keycheck_pubkey": "03b32d80b20892e6ba8db0215887668520b85b52518dca84cd34df9ea1d274651d",
+   "keycheck_request_text": "{\"v\":1,\"min_reader\":1,\"type\":\"cold-signer-keycheck-request\",\"network\":\"mainnet\",\"challenge\":\"BSV address ownership challenge v1\\nPurpose: Signer key check\\nVerifier: My wallet\\nNetwork: mainnet\\nNonce: 0123456789abcdef0123456789abcdef\\nIssued: 2026-11-13T10:00:00Z\\nExpires: 2026-11-13T10:15:00Z\",\"key\":{\"kind\":\"standard\",\"instance\":\"02a64db41e2968c849c2a5615ba0d6e816734a6d3e6ea6ecd6f3acb7d59daa9102\",\"account_ref\":\"std-1\",\"device\":\"02f720b7325b775b73a01735efdbc9ccd991461106e218bd64dabe97dadb805257\",\"change\":0,\"index\":0},\"script\":null}",
+   "keycheck_response_text": "{\"v\":1,\"min_reader\":1,\"type\":\"cold-signer-keycheck-response\",\"challenge_sha256\":\"e34da963f00d3444a6e8546b952d291cec3afeb5dbd9a5b8329628417e8279d2\",\"pubkey\":\"03b32d80b20892e6ba8db0215887668520b85b52518dca84cd34df9ea1d274651d\",\"signature\":\"Hy84xQ1uIYIrY58b9grKR7VVhyGW+f2b98cc+2sa+01DBDqjtjGCuGE3xqD1AIga3YLC1Co2u/2W24Y1IPn35Tg=\"}",
+   "keycheck_signature": "Hy84xQ1uIYIrY58b9grKR7VVhyGW+f2b98cc+2sa+01DBDqjtjGCuGE3xqD1AIga3YLC1Co2u/2W24Y1IPn35Tg=",
+   "passphrase": "vector 25th word",
+   "request_text": "{\"account_label\":\"My wallet\",\"account_ref\":\"std-1\",\"change_outputs\":[{\"derivation\":[1,1],\"index\":1,\"script_code\":\"76a914e3f8bc6fb0bdfda384695598a8f69ff47300fb2688ac\"}],\"device\":\"02f720b7325b775b73a01735efdbc9ccd991461106e218bd64dabe97dadb805257\",\"inputs\":[{\"derivation\":[0,0],\"index\":0,\"script_code\":\"76a9147b444390ecb5cb9bb03a76c74cae90c12ca8666f88ac\",\"value\":60000},{\"derivation\":[1,0],\"index\":1,\"script_code\":\"76a914ec3e450208ecb071a843440bb7d7843402b605ed88ac\",\"value\":40000}],\"instance\":\"02a64db41e2968c849c2a5615ba0d6e816734a6d3e6ea6ecd6f3acb7d59daa9102\",\"parents\":{\"19499e8cd3944ac3f1c0c5dd2df728265b7c9e32ea2e3efc4823ec0d384ea999\":\"01000000010707070707070707070707070707070707070707070707070707070707070707000000000151ffffffff0160ea0000000000001976a9147b444390ecb5cb9bb03a76c74cae90c12ca8666f88ac00000000\",\"5dca9605b603257c1803197beeaf62f5a888476540010017c7af90e0102e3e53\":\"01000000010808080808080808080808080808080808080808080808080808080808080808000000000151ffffffff01409c0000000000001976a914ec3e450208ecb071a843440bb7d7843402b605ed88ac00000000\"},\"profile_id\":\"std-profile\",\"tx\":\"020000000299a94e380dec2348fc3e2eea329e7c5b2628f72dddc5c0f1c34a94d38c9e49190000000000ffffffff533e2e10e090afc717000140654788a8f562afee7b1903187c2503b60596ca5d0000000000ffffffff0250c30000000000001976a914090909090909090909090909090909090909090988ac68bf0000000000001976a914e3f8bc6fb0bdfda384695598a8f69ff47300fb2688ac00000000\",\"type\":\"cold-signer-request\",\"v\":1}",
+   "response": {
+    "profile_id": "std-profile",
+    "signatures": [
+     {
+      "index": 0,
+      "pubkey": "03b32d80b20892e6ba8db0215887668520b85b52518dca84cd34df9ea1d274651d",
+      "signature": "3045022100b2733d6eb1687d84b418de36be8d1401db9e368ad0be6fbe5de346684cf0c5ae022008ab306e6f85eddd32a64d8e35b73fb8fcd0f11dad53704e8092b254aac207ac41"
+     },
+     {
+      "index": 1,
+      "pubkey": "03b521e94c4d2d3f80417f4c79a102d2580138908eaf4b096a32ca828ddf3bacf9",
+      "signature": "3044022021dfa15b43e2d72b491c524c45ed142875fdf61147b12a890a86909b828c063902203f11b4b4e42b7d46da69b2348e4cb31d44bd6d8ab0c209d87188fc7020350c5641"
+     }
+    ],
+    "signer_pubkey": "02f720b7325b775b73a01735efdbc9ccd991461106e218bd64dabe97dadb805257",
+    "type": "cold-signer-response",
+    "v": 1
+   },
+   "response_text": "{\"profile_id\":\"std-profile\",\"signatures\":[{\"index\":0,\"pubkey\":\"03b32d80b20892e6ba8db0215887668520b85b52518dca84cd34df9ea1d274651d\",\"signature\":\"3045022100b2733d6eb1687d84b418de36be8d1401db9e368ad0be6fbe5de346684cf0c5ae022008ab306e6f85eddd32a64d8e35b73fb8fcd0f11dad53704e8092b254aac207ac41\"},{\"index\":1,\"pubkey\":\"03b521e94c4d2d3f80417f4c79a102d2580138908eaf4b096a32ca828ddf3bacf9\",\"signature\":\"3044022021dfa15b43e2d72b491c524c45ed142875fdf61147b12a890a86909b828c063902203f11b4b4e42b7d46da69b2348e4cb31d44bd6d8ab0c209d87188fc7020350c5641\"}],\"signer_pubkey\":\"02f720b7325b775b73a01735efdbc9ccd991461106e218bd64dabe97dadb805257\",\"type\":\"cold-signer-response\",\"v\":1}",
+   "seed_hex": "b791e84b310184ed4445d50f49f8a164b15ab7f2ffb6a6832b5388265d6073cad4db2226ce5e5a0c3ac9eb4c3595cc4e04541a518c583594077de2c40159cba0"
+  }
+ },
+ "comment": "Standard account (m/44'/0'/0') vectors. The BIP39 test words; the second case adds a 25th word.",
+ "instance": "02a64db41e2968c849c2a5615ba0d6e816734a6d3e6ea6ecd6f3acb7d59daa9102",
+ "mnemonic": "abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon about"
+}

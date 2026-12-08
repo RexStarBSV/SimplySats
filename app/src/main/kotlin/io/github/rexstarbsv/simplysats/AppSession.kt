@@ -1,0 +1,161 @@
+// Copyright (c) 2026 SimplySats contributors. Licensed under the MIT licence, see LICENSE.
+
+package io.github.rexstarbsv.simplysats
+
+import io.github.rexstarbsv.simplysats.core.backup.PickerGuard
+import io.github.rexstarbsv.simplysats.core.check.CheckerPrefill
+import io.github.rexstarbsv.simplysats.core.data.current
+import io.github.rexstarbsv.simplysats.core.print.PrintStamp
+import io.github.rexstarbsv.simplysats.core.vm.InkanCheckerViewModel
+import io.github.rexstarbsv.simplysats.core.bridge.BridgeProbe
+import io.github.rexstarbsv.simplysats.core.bridge.BridgeWhy
+import io.github.rexstarbsv.simplysats.core.electrum.ServerCheckResult
+import io.github.rexstarbsv.simplysats.core.electrum.ServerWhy
+import io.github.rexstarbsv.simplysats.core.model.FiatRateStore
+import io.github.rexstarbsv.simplysats.core.model.LanguageStore
+import io.github.rexstarbsv.simplysats.core.model.MemoryFiatRateStore
+import io.github.rexstarbsv.simplysats.core.model.MemoryLanguageStore
+import io.github.rexstarbsv.simplysats.core.net.NetworkSettings
+import io.github.rexstarbsv.simplysats.core.print.SheetTexts
+import io.github.rexstarbsv.simplysats.core.vm.BridgeViewModel
+import io.github.rexstarbsv.simplysats.core.vm.ServersViewModel
+import io.github.rexstarbsv.simplysats.core.data.Services
+import io.github.rexstarbsv.simplysats.core.vm.Wipeable
+import io.github.rexstarbsv.simplysats.core.nav.AccessPolicy
+import io.github.rexstarbsv.simplysats.core.nav.Navigator
+import io.github.rexstarbsv.simplysats.core.nav.Route
+import io.github.rexstarbsv.simplysats.core.tor.TorProblem
+import io.github.rexstarbsv.simplysats.core.tor.TorStatus
+import io.github.rexstarbsv.simplysats.core.vm.BootViewModel
+import io.github.rexstarbsv.simplysats.core.vm.FreshMove
+import io.github.rexstarbsv.simplysats.core.vm.HomeViewModel
+import io.github.rexstarbsv.simplysats.core.vm.LockScreenViewModel
+import io.github.rexstarbsv.simplysats.core.vm.SettingsViewModel
+import io.github.rexstarbsv.simplysats.core.vm.SetupViewModel
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+
+/**
+ * The screens' state over one set of [Services]. The app builds it over the real vault ([AppHolder]); the debug
+ * gallery builds its own over fakes. Nothing here knows which.
+ */
+class AppSession(
+    val services: Services,
+    /** Where Tor is. The app passes the real service's state; the gallery's fakes have a route that is always up. */
+    val tor: StateFlow<TorStatus> = MutableStateFlow(TorStatus.READY),
+    /** Where the Language choice is kept: the app's preferences, or memory for the gallery and the tests. */
+    languages: LanguageStore = MemoryLanguageStore(),
+    /** Where the user's own fiat rate is kept: sealed in the vault, or memory for the gallery and the tests. */
+    fiat: FiatRateStore = MemoryFiatRateStore(),
+    /** Why the Tor start failed, when it did and the phone can tell; null otherwise. */
+    val torProblem: StateFlow<TorProblem?> = MutableStateFlow(null),
+) {
+    val policy = AccessPolicy(services.wallets, services.lock)
+    val nav = Navigator(policy)
+    val settings = SettingsViewModel(services, languages, fiat)
+
+    /** The texts of the printed sheet and the PDF in the language of the screen (see the paper rule); the screens keep it current. */
+    var sheetTexts: () -> SheetTexts = { SheetTexts.ENGLISH }
+    val setup = SetupViewModel(services)
+    val boot = BootViewModel(services, nav, policy)
+    val lockScreen = LockScreenViewModel(services, nav, policy) { secret ->
+        // opening the sealed rate costs one more key derivation: off the screen's thread, and dropped if the app locks first
+        Thread { settings.fiat.unlockWith(secret) }.apply { isDaemon = true }.start()
+    }
+    val home by lazy { HomeViewModel(services, settings) }
+
+    /** "Add your own relay bridge" on the Network screen. The app sets the real one; the gallery's fakes keep this inert one. */
+    var bridge: BridgeViewModel = BridgeViewModel(NetworkSettings()) { BridgeProbe.Failed(BridgeWhy.NO_ROUTE) }
+
+    /** "Minimum independent sources" and "Your own servers" on the Network screen; inert here until the app sets the real one. */
+    var servers: ServersViewModel = ServersViewModel(NetworkSettings()) { ServerCheckResult.Failed(ServerWhy.NO_ROUTE) }
+
+    /**
+     * "Change cold level" to fresh words: the wallet whose coins move to the new level 3 wallet once it is paired. Never
+     * saved; cleared when Setup is left without finishing ([abandonSetup]) and when the app locks.
+     */
+    val move = FreshMove()
+
+    /** Setup is left without being finished: what it held, and any pending fresh-words move, is dropped. */
+    fun abandonSetup(leftScreen: Boolean = false) {
+        move.clear()
+        setup.abandon(leftScreen)
+    }
+
+    /** Asks for one scan pass of the current wallet (the app runs it off the main thread); the gallery's fakes have none. */
+    var syncRequest: () -> Unit = {}
+
+    /** Online or not, the non-Tor switch and the "Go online?" question. Owned here, never saved. */
+    val net get() = services.net
+
+    /** The user asked for a refresh: offline, they are asked to go online first and the pass runs after they agree. */
+    fun refreshNow() {
+        if (net.ensure(::refreshNow)) syncRequest()
+    }
+
+    /** A pass that nobody asked for (the screen opened): only when already online, never a question. */
+    fun syncIfOnline() {
+        if (net.mode.online) syncRequest()
+    }
+
+    /** Whatever is held in memory only for spending (the coin selection secrets) is wiped here, when the app locks. */
+    var onLock: () -> Unit = {}
+
+    private val scoped = HashMap<Pair<Route, String>, Any>()
+
+    @Suppress("UNCHECKED_CAST")
+    fun <T : Any> scoped(route: Route, name: String, create: () -> T): T =
+        scoped.getOrPut(route to name, create) as T
+
+    /** The Inkan Checker's state, kept while its screen is on the stack. */
+    fun checker(): InkanCheckerViewModel = scoped(Route.InkanChecker, "inkanchecker") {
+        InkanCheckerViewModel { services.wallets.current()?.let { PrintStamp.forWallet(it.seal, it.hasPassphrase) } }
+    }
+
+    /** Whether a seal screen may offer to open the checker: not during setup or unlock, where the route is closed, nor while a second wallet is being set up or a level is being changed. */
+    fun canOpenChecker(): Boolean = nav.allows(Route.InkanChecker) && checkerMayLeave(nav.top)
+
+    /** Opens the Inkan Checker filled in with [p]. False, and nothing filled in, when the checker is closed. */
+    fun openChecker(p: CheckerPrefill): Boolean {
+        if (!canOpenChecker()) return false
+        checker().prefill(p)
+        return nav.navigate(Route.InkanChecker)
+    }
+
+    fun prune(stack: List<Route>) {
+        scoped.entries.filter { it.key.first !in stack }.forEach { (it.value as? Wipeable)?.wipe() }
+        scoped.keys.retainAll { it.first in stack }
+    }
+
+    /** Held while the system file picker is open. Never longer than [PickerGuard.MAX_MS]. */
+    val picker = PickerGuard(System::currentTimeMillis)
+
+    /** The screen is back. If the picker was left open for too long the app locks now, as it would have. */
+    fun onForeground() {
+        if (picker.expired()) onBackground()
+    }
+
+    /**
+     * The app left the screen: let go of anything shown or typed, words included, in every state (also on a first run,
+     * where no lock exists yet and the first wallet's words may be on screen), then lock the screen when a lock is set.
+     */
+    fun onBackground() {
+        // the system file picker is another app on top of this one: for a short while that is not leaving
+        if (picker.holding()) return
+        picker.end()
+        scoped.values.forEach { (it as? Wipeable)?.wipe() }
+        scoped.clear()
+        setup.wipe()
+        abandonSetup(leftScreen = true)
+        val lock = services.lock
+        if (!lock.isSet || nav.top == Route.Boot) return
+        lock.relock()
+        settings.fiat.lock()
+        onLock()
+        lockScreen.refresh()
+        nav.replaceAll(Route.Unlock)
+    }
+}
+
+/** Setup and Change level keep words in memory and a screen that holds the screen on; leaving them for the checker would end both. */
+internal fun checkerMayLeave(top: Route): Boolean = top != Route.Setup && top != Route.ChangeLevel

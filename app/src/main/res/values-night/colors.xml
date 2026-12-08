@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Copyright (c) 2026 SimplySats contributors. Licensed under the MIT licence, see LICENSE. -->
+<resources>
+    <color name="window_ground">#120d07</color>
+    <color name="splash_tile">#eab300</color>
+    <color name="splash_ink">#1a1007</color>
+    <color name="splash_ground">#120d07</color>
+</resources>

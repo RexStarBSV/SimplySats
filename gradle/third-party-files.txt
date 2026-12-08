@@ -1,0 +1,5 @@
+# Source files exempt from the MIT header check, one repo-relative path per line.
+inkan/src/main/kotlin/inkan/Encoding.kt
+inkan/src/main/kotlin/inkan/Inkan.kt
+inkan/src/main/kotlin/inkan/SealTables.kt
+inkan/src/main/kotlin/inkan/SealV3.kt

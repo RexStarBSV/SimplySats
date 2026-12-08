@@ -1,0 +1,92 @@
+{
+ "header": {
+  "set": "G6 dice-only rule",
+  "source": "own, MIT",
+  "rule": "entropy = first n bytes of SHA-256(ASCII(the roll digits 1-6, typed one after another)); n = 32 for 24 words, 16 for 12 words; nothing else is mixed in; at least 99 rolls for 24 words and 50 for 12",
+  "produced": "gold/generators/gen_g6_dice_only.sh (sha256sum, xxd, cut, awk; no SimplySats code, no random source). The word mapping is the one of gen_g6_dice.sh, checked there on the BIP 39 vectors.",
+  "cross_check": "SimplySats DiceOnly.words reproduces every word list byte for byte (DiceOnlyTest); the digest of the six-digit text 111111 is bcb15f821479b4d5772bd0ca866c00ad5f926e3580720659cc80d39c9d09802a (sha256sum)",
+  "date": "2026-12-01"
+ },
+ "vectors": [
+  {
+   "name": "DO1 24 words, exactly 99 rolls",
+   "word_count": 24,
+   "roll_count": 99,
+   "rolls": "123456123456123456123456123456123456123456123456123456123456123456123456123456123456123456123456123",
+   "sha256_of_digits": "5588d3630bd19f6375b7bd922457af34ea9c74f00807566a1cf808e445dc8c20",
+   "entropy": "5588d3630bd19f6375b7bd922457af34ea9c74f00807566a1cf808e445dc8c20",
+   "words": "few educate sugar bless boring random strategy waste mutual cargo type hawk prefer denial scan abstract filter extend dignity balcony dust unusual correct bubble"
+  },
+  {
+   "name": "DO2 24 words, 100 sixes",
+   "word_count": 24,
+   "roll_count": 100,
+   "rolls": "6666666666666666666666666666666666666666666666666666666666666666666666666666666666666666666666666666",
+   "sha256_of_digits": "495bd978198b68c4b68900f20bf8662f505fb07c7bdc4da8fc1094cc8f021305",
+   "entropy": "495bd978198b68c4b68900f20bf8662f505fb07c7bdc4da8fc1094cc8f021305",
+   "words": "enable tell fun credit repair girl surface cactus velvet garlic book gadget album subway vehicle knee ethics elevator aerobic civil similar library equal same"
+  },
+  {
+   "name": "DO3 24 words, 150 rolls",
+   "word_count": 24,
+   "roll_count": 150,
+   "rolls": "345612345612345612345612345612345612345612345612345612345612345612345612345612345612345612345612345612345612345612345612345612345612345612345612345612",
+   "sha256_of_digits": "8bc9a625dc6ce404b1b604b749fa471daa05f39c55a8ab4a6b16bb265321564e",
+   "entropy": "8bc9a625dc6ce404b1b604b749fa471daa05f39c55a8ab4a6b16bb265321564e",
+   "words": "mesh essay maximum rhythm soft across short scene resemble exist mushroom deputy park what image relax prize fashion shield iron gown mouse float second"
+  },
+  {
+   "name": "DO4 12 words, exactly 50 rolls",
+   "word_count": 12,
+   "roll_count": 50,
+   "rolls": "12345612345612345612345612345612345612345612345612",
+   "sha256_of_digits": "ee72ae915a4e6ea7ccbeb8e5e5eecef29a1d0d90f053183726a424b6d3b07325",
+   "entropy": "ee72ae915a4e6ea7ccbeb8e5e5eecef2",
+   "words": "unveil nice picture region tragic fault cream strike tourist control recipe tourist"
+  },
+  {
+   "name": "DO5 12 words, 99 rolls",
+   "word_count": 12,
+   "roll_count": 99,
+   "rolls": "456123456123456123456123456123456123456123456123456123456123456123456123456123456123456123456123456",
+   "sha256_of_digits": "d4099ceced9a072169b465475774711df1cfb67f6b2c8b256e3ef3e0d9b28145",
+   "entropy": "d4099ceced9a072169b465475774711d",
+   "words": "staff erupt depth swamp parrot mouse plug million elder roof brisk deposit"
+  },
+  {
+   "name": "DO6 12 words, 50 ones",
+   "word_count": 12,
+   "roll_count": 50,
+   "rolls": "11111111111111111111111111111111111111111111111111",
+   "sha256_of_digits": "3dac51a65ec9fcfc409a1b5f1defe92ba723843118ea511971ab46b36859495f",
+   "entropy": "3dac51a65ec9fcfc409a1b5f1defe92b",
+   "words": "diet glad hat rural panther lawsuit act drop gallery urge where fit"
+  }
+ ],
+ "refused": [
+  {
+   "name": "R1 24 words, 98 rolls",
+   "word_count": 24,
+   "roll_count": 98,
+   "rolls": "12345612345612345612345612345612345612345612345612345612345612345612345612345612345612345612345612"
+  },
+  {
+   "name": "R2 24 words, 50 rolls",
+   "word_count": 24,
+   "roll_count": 50,
+   "rolls": "12345612345612345612345612345612345612345612345612"
+  },
+  {
+   "name": "R3 12 words, 49 rolls",
+   "word_count": 12,
+   "roll_count": 49,
+   "rolls": "1234561234561234561234561234561234561234561234561"
+  },
+  {
+   "name": "R4 12 words, no rolls",
+   "word_count": 12,
+   "roll_count": 0,
+   "rolls": ""
+  }
+ ]
+}

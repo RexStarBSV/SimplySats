@@ -1,0 +1,12 @@
+# Licences of shipped artifacts whose POM is not in the offline dependency cache, so checkLicences cannot read it.
+# Exact group:artifact:version only, then the licence name. These came in with androidx.biometric 1.1.0; all of them
+# are AndroidX libraries published under the Apache License, Version 2.0 (the AOSP licence), as their published POMs state.
+# The two com.android.tools lines are the desugaring library of the app (coreLibraryDesugaring): their POMs are in the cache and
+# pinned, but the POM query of checkLicences does not return them, so the licence read in each POM is attested here.
+# Replace each line by the real POM read the next time the cache is filled online, and delete the line.
+androidx.biometric:biometric:1.1.0 Apache License, Version 2.0
+androidx.fragment:fragment:1.2.5 Apache License, Version 2.0
+androidx.appcompat:appcompat:1.2.0 Apache License, Version 2.0
+androidx.appcompat:appcompat-resources:1.2.0 Apache License, Version 2.0
+com.android.tools:desugar_jdk_libs:2.0.4 GNU General Public License, version 2, with the Classpath Exception
+com.android.tools:desugar_jdk_libs_configuration:2.0.4 BSD-3-Clause

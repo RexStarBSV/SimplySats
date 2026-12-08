@@ -1,0 +1,226 @@
+{
+ "header": {
+  "set": "G5 Watch-only QR and paper sheet contents",
+  "source": [
+   {
+    "title": "SimplySats spec sections 5.1, 8.2, 8.3 and the decisions of 2026-12-01 (paper print layout, opt-in printing)",
+    "licence": "own document"
+   },
+   {
+    "title": "BIP 32, Hierarchical Deterministic Wallets, section Test Vectors",
+    "url": "https://raw.githubusercontent.com/bitcoin/bips/master/bip-0032.mediawiki",
+    "pinned_commit": "bitcoin/bips c0644a054fd1568ecbfc9c2b656ad5200b16ff74 (last change to the file, 2026-03-05)",
+    "licence": "BSD-2-Clause (the BIP says: \"This BIP is licensed under the 2-clause BSD license.\"). Fits an MIT repo; keep this notice with the copied vectors."
+   }
+  ],
+  "licence_of_source": "Own work, MIT, Copyright (c) 2026 RexStarBSV. Values come from g1-simplysats-wallets.json.",
+  "how_produced": "generators/gen_g5_watch_qr.py, recomputing each value from the words with generators/indep.py.",
+  "how_cross_checked": "Each payload equals the G1 value, which bitcoinx and indep.py already agree on. The xpub parses back to depth 3, child 0' and the account public key.",
+  "format_decision": "The spec says each QR \"decodes to exactly the xpub / address shown\" and does not fix a wrapper. Proposed and used here: the plain Base58 xpub string (version 0488B21E) and the plain Base58 P2PKH address, ASCII, nothing before or after. No URI scheme, no amount, no label, no checksum wrapper. The opt-in xprv QR is the plain account xprv. QR version, error-correction level and module size are layout choices and not gold: the test decodes the rendered QR and compares the text, it never compares pixels. Any later wrapper is a new format version in the ledger; the plain forms stay readable.",
+  "rule": "The rendered standard sheet (text and every QR, decoded) must contain each must_never_appear_on_the_standard_sheet value nowhere. Single words are not checked alone because ordinary English on the sheet can match a word. The passphrase never appears on any sheet.",
+  "date": "2026-12-01"
+ },
+ "sheets": [
+  {
+   "wallet": "W24-B",
+   "word_count": 24,
+   "passphrase_used": false,
+   "qr": {
+    "watch_only_xpub": {
+     "payload": "xpub6DG4hM28j884yDYHGFU7G1omzrsszg2kqZ254MDDQ3Q6Kuwqtvbr7iJK4eXxEvHattZ4psWJVMVjyCo89ySNtfPfJdHhP7gQu4hWCZJyumk",
+     "payload_bytes_utf8": 111,
+     "must_decode_to": "exactly payload, no prefix, no URI, no trailing newline"
+    },
+    "receive_address": {
+     "payload": "18CquoRzbEYzK9LaNigoukKj4z3cY6Gy9g",
+     "receive_index": 0,
+     "must_decode_to": "exactly payload, no prefix, no URI, no trailing newline"
+    },
+    "opt_in_account_xprv": {
+     "payload": "xprv9zGiHqVEtkZmkjTpADw6tss3Sq3PbDJuUL6UFxobqhs7T7chMPHbZuyqDPs29bGdFW1vmt2PUKdUdACbyRBSR1GPFa4Yz3KFCne6vFQR4Hk",
+     "printed_only_when": "opt-in printing, typed confirmation (decision 2026-12-01)"
+    }
+   },
+   "printed_text": {
+    "path_line": "BIP39  m/44'/0'/0'  P2PKH  gap 20  BSV",
+    "path": "m/44'/0'/0'",
+    "word_count": "24",
+    "passphrase_used": "no"
+   },
+   "seal_inputs_for_slice_12": {
+    "wallet_seal": {
+     "kind": "account",
+     "data_utf8": "029de14ceb93ebc9504bef9b4cd37af16094acecfe51077d62062fe684aeb50293"
+    },
+    "receive_address_seal": {
+     "kind": "address",
+     "data_utf8": "18CquoRzbEYzK9LaNigoukKj4z3cY6Gy9g"
+    }
+   },
+   "must_never_appear_on_the_standard_sheet": {
+    "full_phrase": "hamster diagram private dutch cause delay private meat slide toddler razor book happy fancy gospel tennis maple dilemma loan word shrug inflict delay length",
+    "any_run_of_3_consecutive_words": [
+     "hamster diagram private",
+     "diagram private dutch",
+     "private dutch cause",
+     "dutch cause delay",
+     "cause delay private",
+     "delay private meat",
+     "private meat slide",
+     "meat slide toddler",
+     "slide toddler razor",
+     "toddler razor book",
+     "razor book happy",
+     "book happy fancy",
+     "happy fancy gospel",
+     "fancy gospel tennis",
+     "gospel tennis maple",
+     "tennis maple dilemma",
+     "maple dilemma loan",
+     "dilemma loan word",
+     "loan word shrug",
+     "word shrug inflict",
+     "shrug inflict delay",
+     "inflict delay length"
+    ],
+    "seed_hex": "17e4b5661796eeff8904550f8572289317ece7c1cc1316469f8f4c986c1ffd7b9f4c3aeac3e1713ffc21fa33707d09d57a2ece358d72111ef7c7658e7b33f2d5",
+    "master_xprv": "xprv9s21ZrQH143K2GkCPw791LqAr4t86cdAMr5KBLZpYFJHVwwfGaJFw9SZmcwB1yRa4frhhNUGhz3LXJeRVjPamiN4o25ij4tmwVBWXtA6MTx",
+    "account_xprv": "xprv9zGiHqVEtkZmkjTpADw6tss3Sq3PbDJuUL6UFxobqhs7T7chMPHbZuyqDPs29bGdFW1vmt2PUKdUdACbyRBSR1GPFa4Yz3KFCne6vFQR4Hk",
+    "passphrase": null
+   },
+   "must_never_appear_on_any_sheet": {
+    "passphrase": null
+   }
+  },
+  {
+   "wallet": "W24-D",
+   "word_count": 24,
+   "passphrase_used": true,
+   "qr": {
+    "watch_only_xpub": {
+     "payload": "xpub6CWP3oigSsNpBgLA45jC7p9JpE9uNWaLdJh92fngFkdY5rGiSYCysJeQjkujFGRoFPgH7y5ZjDzUX5asCLgvguKPtNWitNeT5UyfcxPV1or",
+     "payload_bytes_utf8": 111,
+     "must_decode_to": "exactly payload, no prefix, no URI, no trailing newline"
+    },
+    "receive_address": {
+     "payload": "1BocsZBfmaxTMoroPdA1V3HqN1PR1Rw5Ka",
+     "receive_index": 0,
+     "must_decode_to": "exactly payload, no prefix, no URI, no trailing newline"
+    },
+    "opt_in_account_xprv": {
+     "payload": "xprv9yX2eJBncVpWyCFgx4CBkgCaGCKQy3rVG5mYEHP4hR6ZD3wZtztjKWKvtTyQg4xsyvQxoHJ4N1RZJgyDCTuFXNmKBgvdULLgHLE1Hd5wnww",
+     "printed_only_when": "opt-in printing, typed confirmation (decision 2026-12-01)"
+    }
+   },
+   "printed_text": {
+    "path_line": "BIP39  m/44'/0'/0'  P2PKH  gap 20  BSV",
+    "path": "m/44'/0'/0'",
+    "word_count": "24",
+    "passphrase_used": "yes"
+   },
+   "seal_inputs_for_slice_12": {
+    "wallet_seal": {
+     "kind": "account",
+     "data_utf8": "0320979d2f382d02477f9fa7dbe631bb03a27a7003a40dd0647a50a8f6b681addb"
+    },
+    "receive_address_seal": {
+     "kind": "address",
+     "data_utf8": "1BocsZBfmaxTMoroPdA1V3HqN1PR1Rw5Ka"
+    }
+   },
+   "must_never_appear_on_the_standard_sheet": {
+    "full_phrase": "absurd avoid scissors anxiety gather lottery category door army half long cage bachelor another expect people blade school educate curtain scrub monitor lady beyond",
+    "any_run_of_3_consecutive_words": [
+     "absurd avoid scissors",
+     "avoid scissors anxiety",
+     "scissors anxiety gather",
+     "anxiety gather lottery",
+     "gather lottery category",
+     "lottery category door",
+     "category door army",
+     "door army half",
+     "army half long",
+     "half long cage",
+     "long cage bachelor",
+     "cage bachelor another",
+     "bachelor another expect",
+     "another expect people",
+     "expect people blade",
+     "people blade school",
+     "blade school educate",
+     "school educate curtain",
+     "educate curtain scrub",
+     "curtain scrub monitor",
+     "scrub monitor lady",
+     "monitor lady beyond"
+    ],
+    "seed_hex": "77413865f78ddae4aad80601385ae7ab9206b94ee6fd747a7fbc0d050351a81bdb980e956da1094fad9e979a6ccc361ed89f2947b9c341a136844eb03655aed0",
+    "master_xprv": "xprv9s21ZrQH143K2Q92NDUxhUbQhZjXKLSGQzrdLGmKUcfvpb3iBfuD2BNBezs3y7v3vaViTJ2cWmCbqGPunv1XJ2ws7aPVUfJZDHBy65NhJ4B",
+    "account_xprv": "xprv9yX2eJBncVpWyCFgx4CBkgCaGCKQy3rVG5mYEHP4hR6ZD3wZtztjKWKvtTyQg4xsyvQxoHJ4N1RZJgyDCTuFXNmKBgvdULLgHLE1Hd5wnww",
+    "passphrase": "Grüße, 25th wörd ㍍"
+   },
+   "must_never_appear_on_any_sheet": {
+    "passphrase": "Grüße, 25th wörd ㍍"
+   }
+  },
+  {
+   "wallet": "W12-A",
+   "word_count": 12,
+   "passphrase_used": false,
+   "qr": {
+    "watch_only_xpub": {
+     "payload": "xpub6BosfCnifzxcFwrSzQiqu2DBVTshkCXacvNsWGYJVVhhawA7d4R5WSWGFNbi8Aw6ZRc1brxMyWMzG3DSSSSoekkudhUd9yLb6qx39T9nMdj",
+     "payload_bytes_utf8": 111,
+     "must_decode_to": "exactly payload, no prefix, no URI, no trailing newline"
+    },
+    "receive_address": {
+     "payload": "1LqBGSKuX5yYUonjxT5qGfpUsXKYYWeabA",
+     "receive_index": 0,
+     "must_decode_to": "exactly payload, no prefix, no URI, no trailing newline"
+    },
+    "opt_in_account_xprv": {
+     "payload": "xprv9xpXFhFpqdQK3TmytPBqXtGSwS3DLjojFhTGht8gwAAii8py5X6pxeBnQ6ehJiyJ6nDjWGJfZ95WxByFXVkDxHXrqu53WCRGypk2ttuqncb",
+     "printed_only_when": "opt-in printing, typed confirmation (decision 2026-12-01)"
+    }
+   },
+   "printed_text": {
+    "path_line": "BIP39  m/44'/0'/0'  P2PKH  gap 20  BSV",
+    "path": "m/44'/0'/0'",
+    "word_count": "12",
+    "passphrase_used": "no"
+   },
+   "seal_inputs_for_slice_12": {
+    "wallet_seal": {
+     "kind": "account",
+     "data_utf8": "03774c910fcf07fa96886ea794f0d5caed9afe30b44b83f7e213bb92930e7df4bd"
+    },
+    "receive_address_seal": {
+     "kind": "address",
+     "data_utf8": "1LqBGSKuX5yYUonjxT5qGfpUsXKYYWeabA"
+    }
+   },
+   "must_never_appear_on_the_standard_sheet": {
+    "full_phrase": "abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon about",
+    "any_run_of_3_consecutive_words": [
+     "abandon abandon abandon",
+     "abandon abandon abandon",
+     "abandon abandon abandon",
+     "abandon abandon abandon",
+     "abandon abandon abandon",
+     "abandon abandon abandon",
+     "abandon abandon abandon",
+     "abandon abandon abandon",
+     "abandon abandon abandon",
+     "abandon abandon about"
+    ],
+    "seed_hex": "5eb00bbddcf069084889a8ab9155568165f5c453ccb85e70811aaed6f6da5fc19a5ac40b389cd370d086206dec8aa6c43daea6690f20ad3d8d48b2d2ce9e38e4",
+    "master_xprv": "xprv9s21ZrQH143K3GJpoapnV8SFfukcVBSfeCficPSGfubmSFDxo1kuHnLisriDvSnRRuL2Qrg5ggqHKNVpxR86QEC8w35uxmGoggxtQTPvfUu",
+    "account_xprv": "xprv9xpXFhFpqdQK3TmytPBqXtGSwS3DLjojFhTGht8gwAAii8py5X6pxeBnQ6ehJiyJ6nDjWGJfZ95WxByFXVkDxHXrqu53WCRGypk2ttuqncb",
+    "passphrase": null
+   },
+   "must_never_appear_on_any_sheet": {
+    "passphrase": null
+   }
+  }
+ ]
+}

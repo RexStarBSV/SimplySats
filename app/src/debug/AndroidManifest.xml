@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Copyright (c) 2026 SimplySats contributors. Licensed under the MIT licence, see LICENSE. -->
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+
+    <application>
+        <activity
+            android:name=".GalleryActivity"
+            android:exported="true" />
+
+        <provider
+            android:name=".app.ExtSocksProvider"
+            android:authorities="${applicationId}.extsocks"
+            android:exported="false" />
+    </application>
+</manifest>

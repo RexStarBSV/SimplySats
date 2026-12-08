@@ -1,0 +1,214 @@
+// Copyright (c) 2026 SimplySats contributors. Licensed under the MIT licence, see LICENSE.
+
+package io.github.rexstarbsv.simplysats.ui
+
+import android.annotation.SuppressLint
+import android.graphics.Typeface
+import android.graphics.drawable.GradientDrawable
+import android.os.Build
+import android.text.Editable
+import android.text.InputType
+import android.text.TextWatcher
+import android.view.ActionMode
+import android.view.Menu
+import android.view.MenuItem
+import android.view.View
+import android.view.inputmethod.EditorInfo
+import android.widget.EditText
+import android.view.ViewTreeObserver
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalLifecycleOwner
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleEventObserver
+import io.github.rexstarbsv.simplysats.R
+import io.github.rexstarbsv.simplysats.core.model.Reveal
+import androidx.compose.ui.graphics.toArgb
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.viewinterop.AndroidView
+import io.github.rexstarbsv.simplysats.core.model.FieldKind
+import io.github.rexstarbsv.simplysats.core.model.FieldPolicy
+import io.github.rexstarbsv.simplysats.core.model.FieldRules
+
+/**
+ * A text field for words, the 25th word, a PIN, a password, a private key or dice rolls. It is a platform text field because
+ * Compose 1.6 cannot ask the keyboard not to learn: it carries `IME_FLAG_NO_PERSONALIZED_LEARNING`, no suggestions and no
+ * auto-correct, no autofill, no copy, cut, paste or share (so nothing goes to the clipboard or its history), and no extracted
+ * text window. The rules are core's [FieldPolicy]; a source test checks that this file applies every one.
+ */
+@Composable
+fun PrivateField(
+    value: String,
+    onChange: (String) -> Unit,
+    label: String,
+    modifier: Modifier = Modifier,
+    kind: FieldKind,
+    mono: Boolean = false,
+    error: String? = null,
+    readOnly: Boolean = false,
+    /** Words that are typed from paper (Spend from paper) also get the show/hide toggle, hidden by default. */
+    hideable: Boolean = false,
+) {
+    val rules = FieldPolicy.rules(kind)
+    val toggle = rules.hidden || hideable
+    val c = MaterialTheme.colorScheme
+    val onChangeNow by rememberUpdatedState(onChange)
+    val density = LocalDensity.current.density
+    val text = c.onSurface.toArgb()
+    val muted = c.onSurfaceVariant.toArgb()
+    val line = (if (error != null) c.error else c.outline).toArgb()
+    val fill = c.surface.toArgb()
+    val startShown = LocalFieldsStartShown.current && toggle
+    val reveal = remember { Reveal(startShown) }
+    var shown by remember { mutableStateOf(startShown) }
+    val applied = remember { Applied(if (toggle) !startShown else rules.hidden) }
+    val hide = { reveal.screenLeft(); shown = false }
+    if (toggle) {
+        val owner = LocalLifecycleOwner.current
+        DisposableEffect(owner) {
+            val watcher = LifecycleEventObserver { _, event -> if (event == Lifecycle.Event.ON_PAUSE || event == Lifecycle.Event.ON_STOP) hide() }
+            owner.lifecycle.addObserver(watcher)
+            onDispose {
+                owner.lifecycle.removeObserver(watcher)
+                hide()
+            }
+        }
+    }
+    Column(modifier.fillMaxWidth()) {
+        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+            Text(
+                label, Modifier.weight(1f), style = MaterialTheme.typography.bodySmall,
+                color = if (error != null) c.error else c.onSurfaceVariant,
+            )
+            if (toggle) {
+                val word = stringResource(if (shown) R.string.field_hide else R.string.field_show)
+                val description = stringResource(if (shown) R.string.field_hide_description else R.string.field_show_description, label)
+                TextButton(
+                    onClick = { reveal.toggle(); shown = reveal.shown },
+                    modifier = Modifier.semantics { contentDescription = description },
+                    contentPadding = PaddingValues(horizontal = 8.dp, vertical = 0.dp),
+                ) { Text(word, style = MaterialTheme.typography.bodySmall) }
+            }
+        }
+        AndroidView(
+            modifier = Modifier.fillMaxWidth().padding(top = 4.dp),
+            factory = { ctx ->
+                EditText(ctx).apply {
+                    applyPrivateRules(rules, hidden = applied.hidden)
+                    typeface = if (mono) Typeface.MONOSPACE else Typeface.SANS_SERIF
+                    textSize = 16f
+                    val pad = (12 * density).toInt()
+                    setPadding(pad, pad, pad, pad)
+                    if (toggle) {
+                        setOnFocusChangeListener { _, focus -> reveal.fieldFocusChanged(focus); shown = reveal.shown }
+                        val windowFocus = ViewTreeObserver.OnWindowFocusChangeListener { focus -> reveal.windowFocusChanged(focus); shown = reveal.shown }
+                        addOnAttachStateChangeListener(object : View.OnAttachStateChangeListener {
+                            override fun onViewAttachedToWindow(v: View) = v.viewTreeObserver.addOnWindowFocusChangeListener(windowFocus)
+                            override fun onViewDetachedFromWindow(v: View) {
+                                v.viewTreeObserver.removeOnWindowFocusChangeListener(windowFocus)
+                                reveal.screenLeft(); shown = false
+                            }
+                        })
+                    }
+                    addTextChangedListener(object : TextWatcher {
+                        override fun beforeTextChanged(s: CharSequence?, start: Int, count: Int, after: Int) = Unit
+                        override fun onTextChanged(s: CharSequence?, start: Int, before: Int, count: Int) = Unit
+                        override fun afterTextChanged(s: Editable?) {
+                            val now = s?.toString().orEmpty()
+                            if (now != tag) {
+                                tag = now
+                                onChangeNow(now)
+                            }
+                        }
+                    })
+                }
+            },
+            update = { et ->
+                et.contentDescription = label
+                et.setTextColor(text)
+                et.setHintTextColor(muted)
+                et.background = GradientDrawable().apply {
+                    setColor(fill)
+                    setStroke((1 * density).toInt().coerceAtLeast(1), line)
+                    cornerRadius = 4 * density
+                }
+                et.isEnabled = !readOnly
+                val hidden = if (toggle) !shown else rules.hidden
+                if (hidden != applied.hidden) {
+                    applied.hidden = hidden
+                    val at = et.selectionStart
+                    et.applyPrivateRules(rules, hidden)
+                    et.typeface = if (mono) Typeface.MONOSPACE else Typeface.SANS_SERIF
+                    if (at >= 0) et.setSelection(at.coerceAtMost(et.text.length))
+                }
+                if (et.text.toString() != value) {
+                    et.tag = value
+                    et.setText(value)
+                    et.setSelection(value.length)
+                }
+            },
+        )
+        if (error != null) Text(error, style = MaterialTheme.typography.bodySmall, color = c.error)
+    }
+}
+
+/** Only the debug gallery sets this, to draw the shown state; a real screen always starts hidden. */
+val LocalFieldsStartShown = androidx.compose.runtime.compositionLocalOf { false }
+
+/** What the field draws now: the dots are on while [hidden], whatever the toggle did. */
+private class Applied(var hidden: Boolean)
+
+/**
+ * Puts every rule of [rules] on this field. Nothing here is optional for a secret kind. [hidden] only chooses between the
+ * dots and the letters; the private keyboard flags are the same either way.
+ */
+@SuppressLint("InlinedApi")
+internal fun EditText.applyPrivateRules(rules: FieldRules, hidden: Boolean = rules.hidden) {
+    setSingleLine(true)
+    inputType = when {
+        rules.digitsOnly && hidden -> InputType.TYPE_CLASS_NUMBER or InputType.TYPE_NUMBER_VARIATION_PASSWORD
+        rules.digitsOnly -> InputType.TYPE_CLASS_NUMBER
+        hidden -> InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_PASSWORD or InputType.TYPE_TEXT_FLAG_NO_SUGGESTIONS
+        else -> InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_VISIBLE_PASSWORD or InputType.TYPE_TEXT_FLAG_NO_SUGGESTIONS
+    }
+    var ime = EditorInfo.IME_ACTION_DONE or EditorInfo.IME_FLAG_NO_EXTRACT_UI
+    if (rules.noPersonalizedLearning) ime = ime or EditorInfo.IME_FLAG_NO_PERSONALIZED_LEARNING
+    imeOptions = ime
+    if (rules.noAutofill && Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+        importantForAutofill = View.IMPORTANT_FOR_AUTOFILL_NO_EXCLUDE_DESCENDANTS
+        setAutofillHints(*emptyArray<String>())
+    }
+    if (rules.noClipboardActions) {
+        isLongClickable = false
+        val deny = object : ActionMode.Callback {
+            override fun onCreateActionMode(mode: ActionMode?, menu: Menu?) = false
+            override fun onPrepareActionMode(mode: ActionMode?, menu: Menu?) = false
+            override fun onActionItemClicked(mode: ActionMode?, item: MenuItem?) = false
+            override fun onDestroyActionMode(mode: ActionMode?) = Unit
+        }
+        customSelectionActionModeCallback = deny
+        customInsertionActionModeCallback = deny
+    }
+    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
+        setAccessibilityDataSensitive(View.ACCESSIBILITY_DATA_SENSITIVE_YES)
+    }
+}

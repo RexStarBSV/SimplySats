@@ -1,0 +1,43 @@
+{
+ "header": {
+  "set": "G6-seals: SimplySats wallet and address seals (Inkan, BRC-145)",
+  "source": [
+   {
+    "title": "Inkan Standard anchor: SHA-256(\"inkan/v1\\u0000\" || u8(len(kind)) || kind || data), data is UTF-8 text",
+    "licence": "Apache-2.0 engine under inkan/, vectors CC0"
+   }
+  ],
+  "licence_of_source": "Own work, MIT. Inputs are the G1c wallets in g1-simplysats-wallets.json.",
+  "derivation": {
+   "wallet_seal": "kind \"account\"; data is the 33 byte compressed public key of the node at m/44'/0'/0' as 66 lower-case hex characters. No chain code, no private key.",
+   "address_seal": "kind \"address\"; data is the receive address at index 0 (m/44'/0'/0'/0/0), as text.",
+   "short_code": "\"ik1\" plus the first 16 hex characters of the anchor",
+   "rgb_sha256": "SHA-256 of the 128 by 128 by 3 channel bytes the Inkan engine renders for the anchor and kind (row-major, 0..255)"
+  },
+  "how_cross_checked": "The anchors of W24-B (both seals) equal printf 'inkan/v1\\0\\007account<data>' | sha256sum and the address twin, run in a shell outside the Kotlin code.",
+  "note": "W12-B and W12-E share an account key (the passphrase differs only by NFKD), so they share seals; so do W24-D and W24-E.",
+  "date": "2026-12-01"
+ },
+ "seals": [
+  {"wallet": "W12-A", "account_pubkey_hex": "03774c910fcf07fa96886ea794f0d5caed9afe30b44b83f7e213bb92930e7df4bd", "wallet_anchor": "20a2d9aea481c1e17f0021938095b6380eeda9fbc5b56840039e6afb131c9b7b", "wallet_short_code": "ik120a2d9aea481c1e1", "wallet_rgb_sha256": "b9019771ba6e9cc7781049f833376a102d1ca3c71e634def657d310ab13c20a3",
+   "receive_address_0": "1LqBGSKuX5yYUonjxT5qGfpUsXKYYWeabA", "address_anchor": "34b5dea3ae1355f8bff38351f821ace91a7ea6926d7f0f3cfcdd7bd25db10899", "address_short_code": "ik134b5dea3ae1355f8", "address_rgb_sha256": "2a10bc130f77d9d40f7e9ccab70d67280461e03ca4e9905364dc87875095f989"},
+  {"wallet": "W12-B", "account_pubkey_hex": "0331e9b0c6b7f3798bb1b5a6b90c5e2e27c2906cbfd063a3c97b6031ee062ef745", "wallet_anchor": "fbd947d2a3d2933d72606f8475bb1de6db56c02767e75b2ec78fa95c1d4b231a", "wallet_short_code": "ik1fbd947d2a3d2933d", "wallet_rgb_sha256": "267d17486f5bccaa5aa3e0ac9c4202177a9f12b9173dc3601f95d73db3994155",
+   "receive_address_0": "1PEha8dk5Me5J1rZWpgqSt5F4BroTBLS5y", "address_anchor": "2bd70c1c73488a6614a03655718bdda7220d7994c6939bfc6ef7d76bba6ea7cb", "address_short_code": "ik12bd70c1c73488a66", "address_rgb_sha256": "859b5eb9f5581a5b55dd22c01c86dc77d2475b5a73b1d0fcaa09326c1c65adf8"},
+  {"wallet": "W12-C", "account_pubkey_hex": "026a5d8527ccde4c7501c86d30c13e8701f425e466a697122667d4353b6e3965a7", "wallet_anchor": "cdfa29931735e937961c0184cd0a4ca17ec90d77a2840c21a48f044b01e007b6", "wallet_short_code": "ik1cdfa29931735e937", "wallet_rgb_sha256": "c1a5f6e43f10e14b029575824d4fb1a9bc6924aa615a25c6ab0c1619008364a8",
+   "receive_address_0": "1EBuf21icKTE5m3HWVndKx2bTxvqrWCqV6", "address_anchor": "e206830e7b4dd7685bd1bb16e53868d8caa9cf89bd2586e98c570bc4a8c20eda", "address_short_code": "ik1e206830e7b4dd768", "address_rgb_sha256": "122917d5dd11770b3789d4348b0a4325419725ca6cdb7a5a1dd71b4ccad28287"},
+  {"wallet": "W12-D", "account_pubkey_hex": "03f0d7b76a8ec9b20ed457e77e30394e09d743ce55640bba1b97ffe83906041196", "wallet_anchor": "887451e413b4aa14921e7af2037d7c3eed24c1e7fc6af41e85cec7f9af6f71d5", "wallet_short_code": "ik1887451e413b4aa14", "wallet_rgb_sha256": "a79a8e60de7f2342c25294a0e4ea0ca02e71ddb11ad3479c4d4dc53df0ff85d5",
+   "receive_address_0": "13CWxqB1Xgq3HGbkTBWPJGvSwWwzTHHfq7", "address_anchor": "cbfeaa542b19da064acc42a0f1ee407c6a9bad314fc2930870ae852201d2c8a5", "address_short_code": "ik1cbfeaa542b19da06", "address_rgb_sha256": "fc7059e772f5724f9740c06f911e262b839bc6bfc1efd8d365d1b2cde0564da6"},
+  {"wallet": "W12-E", "account_pubkey_hex": "0331e9b0c6b7f3798bb1b5a6b90c5e2e27c2906cbfd063a3c97b6031ee062ef745", "wallet_anchor": "fbd947d2a3d2933d72606f8475bb1de6db56c02767e75b2ec78fa95c1d4b231a", "wallet_short_code": "ik1fbd947d2a3d2933d", "wallet_rgb_sha256": "267d17486f5bccaa5aa3e0ac9c4202177a9f12b9173dc3601f95d73db3994155",
+   "receive_address_0": "1PEha8dk5Me5J1rZWpgqSt5F4BroTBLS5y", "address_anchor": "2bd70c1c73488a6614a03655718bdda7220d7994c6939bfc6ef7d76bba6ea7cb", "address_short_code": "ik12bd70c1c73488a66", "address_rgb_sha256": "859b5eb9f5581a5b55dd22c01c86dc77d2475b5a73b1d0fcaa09326c1c65adf8"},
+  {"wallet": "W24-A", "account_pubkey_hex": "03f21b556fcdf82a0db2288e794a3751967b6e85998036a96769dd4daf2c07891e", "wallet_anchor": "cede2161c6e40b8b7b12b52bfd9983da954ff28f1112f631bd207d99ca3d1ef0", "wallet_short_code": "ik1cede2161c6e40b8b", "wallet_rgb_sha256": "e53dccc3766363e1995af30c6c4314e4ccc5455347304d1849815afcbf1cffa7",
+   "receive_address_0": "1KBdbBJRVYffWHWWZ1moECfdVBSEnDpLHi", "address_anchor": "51e8b718d4da6a838ad695eca361b739576407411743965b9cc7987cab450fc1", "address_short_code": "ik151e8b718d4da6a83", "address_rgb_sha256": "42a22ddd3b9a100b13d287d856fab3989cb6d36a5290b7c67405066e68161c2b"},
+  {"wallet": "W24-B", "account_pubkey_hex": "029de14ceb93ebc9504bef9b4cd37af16094acecfe51077d62062fe684aeb50293", "wallet_anchor": "114f6d63d83dfc34f62fb2c564d7e2d0531460f03259f2566a543e7795caefcc", "wallet_short_code": "ik1114f6d63d83dfc34", "wallet_rgb_sha256": "6488583deaba21bc736cbd5c62c7365228af6cce3f3346c32a23a3dd1030a9cc",
+   "receive_address_0": "18CquoRzbEYzK9LaNigoukKj4z3cY6Gy9g", "address_anchor": "ceea3b4a080bf083645ca9694cd6df0642f0f7414ac940207c8315f3303a706c", "address_short_code": "ik1ceea3b4a080bf083", "address_rgb_sha256": "952912f56b782d912f69ba8dabf2a5e6802e4d21c6d6330f359d877b5b6ca619"},
+  {"wallet": "W24-C", "account_pubkey_hex": "029c5225322e8cb78c1512cc06dc291f22047fc02523aba71c4ee6387bf1a0ec45", "wallet_anchor": "8ac53793f7306378118d38364af01c2f3181e3c5e1b0e36406fb6e7fbf6a6575", "wallet_short_code": "ik18ac53793f7306378", "wallet_rgb_sha256": "340cd543ad709149a4a7200262a979e2c91045bd69555d9e0976495563365e37",
+   "receive_address_0": "1KNDWbXWpPWfZoEXL3mCmUkSTiWDyQNYJu", "address_anchor": "15bf61cc3248da01529572f5dd3d58421bdfa5721bd9ee768e000d39c74a56df", "address_short_code": "ik115bf61cc3248da01", "address_rgb_sha256": "c00b6c99d80dcf816437ee752793c65f4366a6c9d3e9095f61ce13d6226a7ea5"},
+  {"wallet": "W24-D", "account_pubkey_hex": "0320979d2f382d02477f9fa7dbe631bb03a27a7003a40dd0647a50a8f6b681addb", "wallet_anchor": "4f127d90600aeee7083619bd17ffd6569fff853b905aacd9f102051c785806db", "wallet_short_code": "ik14f127d90600aeee7", "wallet_rgb_sha256": "b7a042b0f1847c820a066241d7f2712ea45608fbc4a2f770eb26aef1201157a4",
+   "receive_address_0": "1BocsZBfmaxTMoroPdA1V3HqN1PR1Rw5Ka", "address_anchor": "db1b278fb69e0a1f239ee0bcb9f6cf5c3b5fd548a496a10e2ae7185bb6cd43c0", "address_short_code": "ik1db1b278fb69e0a1f", "address_rgb_sha256": "feef7ad998c2cccf696f5ffb9a8f294fde22464dabf37f4a45e2058f0056a1d3"},
+  {"wallet": "W24-E", "account_pubkey_hex": "0320979d2f382d02477f9fa7dbe631bb03a27a7003a40dd0647a50a8f6b681addb", "wallet_anchor": "4f127d90600aeee7083619bd17ffd6569fff853b905aacd9f102051c785806db", "wallet_short_code": "ik14f127d90600aeee7", "wallet_rgb_sha256": "b7a042b0f1847c820a066241d7f2712ea45608fbc4a2f770eb26aef1201157a4",
+   "receive_address_0": "1BocsZBfmaxTMoroPdA1V3HqN1PR1Rw5Ka", "address_anchor": "db1b278fb69e0a1f239ee0bcb9f6cf5c3b5fd548a496a10e2ae7185bb6cd43c0", "address_short_code": "ik1db1b278fb69e0a1f", "address_rgb_sha256": "feef7ad998c2cccf696f5ffb9a8f294fde22464dabf37f4a45e2058f0056a1d3"}
+ ]
+}

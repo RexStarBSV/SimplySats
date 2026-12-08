@@ -1,0 +1,160 @@
+{
+  "note": "Test vectors for keys, transactions and proofs. Deterministic (RFC 6979). A reimplementation is correct iff it reproduces every value here.",
+  "headers": {
+    "note": "Real BSV mainnet block headers 0-3 (from WhatsOnChain), reconstructed as 80-byte headers and hash-verified. hash is DISPLAY (big-endian) order; the header stores prev/merkle internal (LE). PoW: sha256d(header) as a little-endian 256-bit number <= target(bits).",
+    "genesis_bits": "1d00ffff",
+    "genesis_target_hex": "00000000ffff0000000000000000000000000000000000000000000000000000",
+    "genesis_work": "4295032833",
+    "chain_total_work": "17180131332",
+    "pow_fail_hex": "0100000000000000000000000000000000000000000000000000000000000000000000003ba3edfd7a7b12b27ac72c3e67768f617fc81bc3888a51323a9fb8aa4b1e5e4a29ab5f49ffff001d1dac2b7d",
+    "headers": [
+      {
+        "height": 0,
+        "hex": "0100000000000000000000000000000000000000000000000000000000000000000000003ba3edfd7a7b12b27ac72c3e67768f617fc81bc3888a51323a9fb8aa4b1e5e4a29ab5f49ffff001d1dac2b7c",
+        "hash": "000000000019d6689c085ae165831e934ff763ae46a2a6c172b3f1b60a8ce26f",
+        "bits": "1d00ffff",
+        "prev": "0000000000000000000000000000000000000000000000000000000000000000"
+      },
+      {
+        "height": 1,
+        "hex": "010000006fe28c0ab6f1b372c1a6a246ae63f74f931e8365e15a089c68d6190000000000982051fd1e4ba744bbbe680e1fee14677ba1a3c3540bf7b1cdb606e857233e0e61bc6649ffff001d01e36299",
+        "hash": "00000000839a8e6886ab5951d76f411475428afc90947ee320161bbf18eb6048",
+        "bits": "1d00ffff",
+        "prev": "000000000019d6689c085ae165831e934ff763ae46a2a6c172b3f1b60a8ce26f"
+      },
+      {
+        "height": 2,
+        "hex": "010000004860eb18bf1b1620e37e9490fc8a427514416fd75159ab86688e9a8300000000d5fdcc541e25de1c7a5addedf24858b8bb665c9f36ef744ee42c316022c90f9bb0bc6649ffff001d08d2bd61",
+        "hash": "000000006a625f06636b8bb6ac7b960a8d03705d1ace08b1a19da3fdcc99ddbd",
+        "bits": "1d00ffff",
+        "prev": "00000000839a8e6886ab5951d76f411475428afc90947ee320161bbf18eb6048"
+      },
+      {
+        "height": 3,
+        "hex": "01000000bddd99ccfda39da1b108ce1a5d70038d0a967bacb68b6b63065f626a0000000044f672226090d85db9a9f2fbfe5f0f9609b387af7be5b7fbb7a1767c831c9e995dbe6649ffff001d05e0ed6d",
+        "hash": "0000000082b5015589a3fdf2d4baff403e6f0be035a5d9742c1cae6295464449",
+        "bits": "1d00ffff",
+        "prev": "000000006a625f06636b8bb6ac7b960a8d03705d1ace08b1a19da3fdcc99ddbd"
+      }
+    ]
+  },
+  "merkle": {
+    "note": "Merkle proof vectors. Real: BSV block 170 (2 tx: coinbase + Satoshi->Hal), proofs for both indices resolve to the block's merkleroot. Synthetic: an independent 4-leaf tree (2 levels) for multi-level climbing. txid + every sibling are DISPLAY hex; verify le()-reverses them, climbs sha256d(pos&1==0 ? h+sib : sib+h), compares to header[36:68].",
+    "block170": {
+      "header_hex": "0100000055bd840a78798ad0da853f68974f3d183e2bd1db6a842c1feecf222a00000000ff104ccb05421ab93e63f8c3ce5c2c2e9dbb37de2764b3a3175c8166562cac7d51b96a49ffff001d283e9e70",
+      "block_hash": "00000000d1145790a8694403d4063f323d499e655c83426834d4ce2f8dd4a2ee",
+      "merkleroot": "7dac2c5666815c17a3b36427de37bb9d2e2c5ccec3f8633eb91a4205cb4c10ff",
+      "coinbase_txid": "b1fea52486ce0c62bb442b530a3f0132b826c74e473d1f2c220bfa78111c5082",
+      "hal_txid": "f4184fc596403b9d638783cf57adfe4c75c605f6356fbc91338530e9831e9e16",
+      "proof_hal": {
+        "txid": "f4184fc596403b9d638783cf57adfe4c75c605f6356fbc91338530e9831e9e16",
+        "pos": 1,
+        "siblings": [
+          "b1fea52486ce0c62bb442b530a3f0132b826c74e473d1f2c220bfa78111c5082"
+        ]
+      },
+      "proof_coinbase": {
+        "txid": "b1fea52486ce0c62bb442b530a3f0132b826c74e473d1f2c220bfa78111c5082",
+        "pos": 0,
+        "siblings": [
+          "f4184fc596403b9d638783cf57adfe4c75c605f6356fbc91338530e9831e9e16"
+        ]
+      }
+    },
+    "synthetic4": {
+      "leaves": [
+        "0000000000000000000000000000000000000000000000000000000000000011",
+        "0000000000000000000000000000000000000000000000000000000000000022",
+        "0000000000000000000000000000000000000000000000000000000000000033",
+        "0000000000000000000000000000000000000000000000000000000000000044"
+      ],
+      "root": "c65c7d8b7f2d56809e15d5034bf60f9b7ff55a0f81fc1183f2d01d6cf1a5139c",
+      "target_index": 2,
+      "siblings": [
+        "0000000000000000000000000000000000000000000000000000000000000044",
+        "72e03f56a66ff1cdc70fb30bdd74e314cb9cedc1c4f3f934af5d966d489d7e98"
+      ]
+    }
+  },
+  "bump": {
+    "note": "Real BRC-74 BUMPs (merkle paths of real mainnet transactions from public proof services; folded roots computed by an independent implementation). hal is block 170's Satoshi->Hal tx; its root == block170 merkleroot, tying to the header vector. Node hashes are stored INTERNAL (LE) on the wire; root() reverses to display.",
+    "hal_txid": "f4184fc596403b9d638783cf57adfe4c75c605f6356fbc91338530e9831e9e16",
+    "proofs": [
+      {
+        "name": "f4184fc596403b9d638783cf57adfe4c75c605f6356fbc91338530e9831e9e16",
+        "bump_hex": "aa0102000282501c1178fa0b222c1f3d474ec726b832013f0a532b44bb620cce8624a5feb10102169e1e83e930853391bc6f35f605c6754cfead57cf8387639d3b4096c54f18f4",
+        "block_height": 170,
+        "tree_height": 1,
+        "root": "7dac2c5666815c17a3b36427de37bb9d2e2c5ccec3f8633eb91a4205cb4c10ff",
+        "n_bytes": 71
+      },
+      {
+        "name": "4e0bc8e17036550995c0b2c29f7340fecc134fa9cbe7969a6f50c81e94a7ded1",
+        "bump_hex": "fec2830e00070262022b77615eecaae52110191b9ecbd6855a490040bbe5ee9524ad1b061fc944a7946302d1dea7941ec8506f9a96e7cba94f13ccfe40739fc2b2c09509553670e1c80b4e01300007e9f235523ba77642c61753fb6626b14866c93e9b07177329db6e96e999180b011901010d01010701010200aadd12816ca177cf621de81453126e51900f9980891df18da8e2194d6208dcfe0100004a8cd0ef57613f3b7df3663c71df88bc48db589bc289323a859242a8cdc200bf",
+        "block_height": 951234,
+        "tree_height": 7,
+        "root": "cb7dd63e49a780b236b4361e20d24e954cc4acd90c05eabe7993e6452af27f46",
+        "n_bytes": 189
+      },
+      {
+        "name": "dc3e3d87a5858dab30b0398fd50e9c9164b15337e59dfa99050ff1dc494cf2b6",
+        "bump_hex": "fe78920e000c020002b6f24c49dcf10f0599fa9de53753b164919c0ed58f39b030ab8d85a5873d3edc01025948def64792d878b774c9ff5a338d617d9a6995929d2f59569db0576428bb8f01010043fc0e6202ac1969ca50cf0dda7043d83bd3fe0a8d127c5530ef953cd15cd34a010100efb0d300a6e681e47132b72c540112d4c6986bcb6dcd39ab179a71d01ef556300101007bdb126cc3e108345a583f4828443e9ed68addd77c5ad882e92a0b7f155e7a200101000404624d0cd5e211ec0441ab8f6484f614b1da4602f16ab33b230e244be81a92010100cdd35290b0d857155652c2c244187b0ead8ffc4e904b297f547d2f118c4fc2cd010100672072996acb5e0702e7675864c54db64efa296633eac185c3db915b6d243315010100934f8f4125b21228ad45ad7eaa59c03badc47252be37715884de07405a5c76690101007a8a8df7deadb34a1da68f131aff893c368e5ccb68e7803bc7115d81044ee1b201010015db98c5bcafc8d3dcaa7261de04fbd81fa98e412fb957273ae1ba1bbc440f7c010100b4d84891a696e7a1af4a36d780f57cdae7baa247b46f41c55af25ef32e84ace0010100627412e34a6f949080b7e82338a4649349bc1b01357dc9ea5739abbc465a8ff0",
+        "block_height": 955000,
+        "tree_height": 12,
+        "root": "c9606c93dce3dd1e67498adb3c148a5b28ebf58c199ed3cde7c6dd4ce3a149e0",
+        "n_bytes": 460
+      }
+    ]
+  },
+  "beef": {
+    "note": "A real BRC-62 V1 BEEF (magic efbe0001) built from block 170's raw Satoshi->Hal tx + its BRC-74 BUMP; round-trips through an independent BEEF parser. 1 BUMP, 1 tx (hasBump, index 0).",
+    "beef_hex": "0100beef01aa0102000282501c1178fa0b222c1f3d474ec726b832013f0a532b44bb620cce8624a5feb10102169e1e83e930853391bc6f35f605c6754cfead57cf8387639d3b4096c54f18f4010100000001c997a5e56e104102fa209c6a852dd90660a20b2d9c352423edce25857fcd3704000000004847304402204e45e16932b8af514961a1d3a1a25fdf3f4f7732e9d624c6c61548ab5fb8cd410220181522ec8eca07de4860a4acdd12909d831cc56cbbac4622082221a8768d1d0901ffffffff0200ca9a3b00000000434104ae1a62fe09c5f51b13905f07f06b99a2f7159b2225f374cd378d71302fa28414e7aab37397f554a7df5f142c21c1b7303b8a0626f1baded5c72a704f7e6cd84cac00286bee0000000043410411db93e1dcdb8a016b49840f8c53bc1eb68a382e97b1482ecad7b148a6909a5cb2e0eaddfb84ccf9744464f82e160bfa9b8b64f9d4c03f999b8643f656b412a3ac000000000100",
+    "txid": "f4184fc596403b9d638783cf57adfe4c75c605f6356fbc91338530e9831e9e16",
+    "raw_tx_hex": "0100000001c997a5e56e104102fa209c6a852dd90660a20b2d9c352423edce25857fcd3704000000004847304402204e45e16932b8af514961a1d3a1a25fdf3f4f7732e9d624c6c61548ab5fb8cd410220181522ec8eca07de4860a4acdd12909d831cc56cbbac4622082221a8768d1d0901ffffffff0200ca9a3b00000000434104ae1a62fe09c5f51b13905f07f06b99a2f7159b2225f374cd378d71302fa28414e7aab37397f554a7df5f142c21c1b7303b8a0626f1baded5c72a704f7e6cd84cac00286bee0000000043410411db93e1dcdb8a016b49840f8c53bc1eb68a382e97b1482ecad7b148a6909a5cb2e0eaddfb84ccf9744464f82e160bfa9b8b64f9d4c03f999b8643f656b412a3ac00000000",
+    "block_height": 170,
+    "n_bumps": 1,
+    "n_txs": 1,
+    "version_v1": "efbe0001"
+  },
+  "txbuild": {
+    "note": "P2PKH build+sign+serialize, bitcoinx-authoritative. Spend one UTXO -> dest + change.",
+    "spend_privkey_hex": "0000000000000000000000000000000000000000000000000000000000c0ffee",
+    "spend_pubkey": "032a5bbcb0eede528e6abe5f2ec50ad7887eb5677af383a460b05ee23bf892dfe5",
+    "utxo": {
+      "txid": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+      "vout": 0,
+      "value": 100000,
+      "script_pubkey": "76a914f9981f750e294ebd1c1bf6b36d2d4f45e2a7907088ac"
+    },
+    "outputs": [
+      {
+        "value": 60000,
+        "script": "76a914fb9c3c256aa8793d7f82465f9d4bb7c2c913a67488ac"
+      },
+      {
+        "value": 39800,
+        "script": "76a914f9981f750e294ebd1c1bf6b36d2d4f45e2a7907088ac"
+      }
+    ],
+    "fee": 200,
+    "unsigned_hex": "0100000001aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa0000000000ffffffff0260ea0000000000001976a914fb9c3c256aa8793d7f82465f9d4bb7c2c913a67488ac789b0000000000001976a914f9981f750e294ebd1c1bf6b36d2d4f45e2a7907088ac00000000",
+    "sighash": "b64ab6b645a9254ee816ad30bb0f2cb4af0f4e2450ed11f48426152c11dcca27",
+    "signature_with_flag": "3045022100b419d3865dd2b6d51099d4f82e4ad5ce3d702875ebe4bbab2d57e447e090926702207f8deff311cac8c9d3445bf9091aeed266a5f03e836839b9bcc16ce5ea0f316941",
+    "script_sig": "483045022100b419d3865dd2b6d51099d4f82e4ad5ce3d702875ebe4bbab2d57e447e090926702207f8deff311cac8c9d3445bf9091aeed266a5f03e836839b9bcc16ce5ea0f31694121032a5bbcb0eede528e6abe5f2ec50ad7887eb5677af383a460b05ee23bf892dfe5",
+    "raw_tx_hex": "0100000001aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa000000006b483045022100b419d3865dd2b6d51099d4f82e4ad5ce3d702875ebe4bbab2d57e447e090926702207f8deff311cac8c9d3445bf9091aeed266a5f03e836839b9bcc16ce5ea0f31694121032a5bbcb0eede528e6abe5f2ec50ad7887eb5677af383a460b05ee23bf892dfe5ffffffff0260ea0000000000001976a914fb9c3c256aa8793d7f82465f9d4bb7c2c913a67488ac789b0000000000001976a914f9981f750e294ebd1c1bf6b36d2d4f45e2a7907088ac00000000",
+    "txid": "a605f58d77116075066eabc1df1e25648c99db7eb4ad31fb38bc776319b77219"
+  },
+  "roundtrip_tx": {
+    "note": "A plain two-input transaction whose serialisation round-trips byte for byte.",
+    "tx_hex": "01000000028fe63a0a0151e5a9d5d0228c875135a8e4807f95e5c4b386aad017ea6282a8ca00000000050001ff01ffffffffffe87ae1e22e59e1cb790d86ae6366065ce1d2cd188b3c9093c2233535fb6dba7e00000000050001ff01ffffffffff0250c30000000000001976a9146ec0a3b242271bafc4bf8e982224b21744a73c8588ace0220200000000001976a9142389779946bfd392a49a5e4abd26ad8d29df25f288ac00000000"
+  },
+  "kdf": {
+    "note": "Argon2id (version 0x13) known answer from a reference Argon2 implementation: the passphrase's UTF-8 bytes, the salt's UTF-8 bytes, 32-byte output.",
+    "passphrase": "correct horse battery staple",
+    "salt_utf8": "0123456789abcdef",
+    "memory_kib": 65536,
+    "iterations": 3,
+    "parallelism": 1,
+    "key_hex": "94c86f541abdb3d9aabfea59aa03963549483e9c0b1a79336e76b54cee6c917e"
+  }
+}

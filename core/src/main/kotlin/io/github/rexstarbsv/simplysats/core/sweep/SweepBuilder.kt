@@ -1,0 +1,82 @@
+// Copyright (c) 2026 SimplySats contributors. Licensed under the MIT licence, see LICENSE.
+
+package io.github.rexstarbsv.simplysats.core.sweep
+
+import io.github.rexstarbsv.simplysats.core.Bip143
+import io.github.rexstarbsv.simplysats.core.ExtendedFormat
+import io.github.rexstarbsv.simplysats.core.Hex
+import io.github.rexstarbsv.simplysats.core.PreBroadcast
+import io.github.rexstarbsv.simplysats.core.Secp256k1
+import io.github.rexstarbsv.simplysats.core.Tx
+import io.github.rexstarbsv.simplysats.core.TxBuilder
+import java.math.BigInteger
+
+/**
+ * One transaction that moves every coin it is given to one output: all inputs in, one P2PKH output to the wallet.
+ * Pure. The coins are P2PKH coins of keys the user holds (a paper key, or the keys of an old wallet); a coin of 1
+ * satoshi or less is never an input (it may carry an ordinal, and is no use as a fee). The fee is the phone's fixed
+ * rate on the size of the real transaction, so what the review shows is what is signed. The signed bytes are parsed
+ * again and held to [PreBroadcast] and to the reviewed numbers before anything is sent.
+ */
+object SweepBuilder {
+    /** The key that signs one input; [publicKey] is the encoding whose hash the coin's lock holds (33 bytes, or 65 for an uncompressed key). */
+    class SigningKey(val privateKey: BigInteger, val publicKey: ByteArray) {
+        override fun toString(): String = "SigningKey(hidden)"
+    }
+
+    class Input(val utxo: TxBuilder.Utxo, val key: SigningKey)
+
+    /** The reviewed numbers: what comes in, what the network takes, what the wallet gets. */
+    class Estimate(val totalSats: Long, val feeSats: Long, val outputSats: Long, val inputCount: Int, val sizeBytes: Int)
+
+    /** The coins do not cover the fee with something left to keep. */
+    class TooSmall(val totalSats: Long, val feeSats: Long) : IllegalArgumentException("the coins are too small for the fee")
+
+    class Signed(val tx: Tx, val raw: ByteArray, val coins: List<ExtendedFormat.Coin>, val estimate: Estimate) {
+        val txid: String get() = tx.txidHex()
+    }
+
+    /** Coins that are never swept: 1 satoshi or less. */
+    fun spendable(sats: Long): Boolean = sats > 1L
+
+    fun estimate(inputs: List<Input>, feePerKb: Long = TxBuilder.DEFAULT_FEE_PER_KB): Estimate {
+        require(inputs.isNotEmpty()) { "nothing to sweep" }
+        require(inputs.all { spendable(it.utxo.valueSats) && it.utxo.valueSats <= ExtendedFormat.MAX_SATS }) { "a coin is not spendable" }
+        val total = inputs.sumOf { it.utxo.valueSats }
+        require(total <= ExtendedFormat.MAX_SATS) { "more coins than there are" }
+        val extra = inputs.count { it.key.publicKey.size == 65 } * 32
+        val size = TxBuilder.estimateSizeBytes(inputs.size, 1, extra)
+        val fee = (size * feePerKb + 999L) / 1000L
+        val out = total - fee
+        if (out <= 1L) throw TooSmall(total, fee)
+        return Estimate(total, fee, out, inputs.size, size)
+    }
+
+    /** Builds, signs and checks the sweep of [inputs] to [destScript]; [expected] (the reviewed numbers) must come out the same. */
+    fun sign(inputs: List<Input>, destScript: ByteArray, expected: Estimate? = null, feePerKb: Long = TxBuilder.DEFAULT_FEE_PER_KB): Signed {
+        val sorted = inputs.sortedWith(compareBy({ it.utxo.txidHex }, { it.utxo.vout }))
+        val est = estimate(sorted, feePerKb)
+        if (expected != null) check(est.feeSats == expected.feeSats && est.outputSats == expected.outputSats && est.totalSats == expected.totalSats) {
+            "the sweep differs from the one reviewed"
+        }
+        val unsigned = TxBuilder.buildUnsigned(sorted.map { it.utxo }, listOf(TxBuilder.Output(destScript, est.outputSats)))
+        var tx = unsigned
+        for ((i, input) in sorted.withIndex()) {
+            val hash = Bip143.sighash(unsigned, i, input.utxo.valueSats, input.utxo.scriptPubKey)
+            val sig = Secp256k1.signDer(input.key.privateKey, hash) + byteArrayOf(TxBuilder.SIGHASH_FLAG.toByte())
+            tx = tx.withInputScript(i, TxBuilder.p2pkhUnlockingScript(sig, input.key.publicKey))
+        }
+        val raw = tx.serialize()
+        val parsed = Tx.parseExact(raw)
+        val coins = sorted.map { ExtendedFormat.Coin(it.utxo.valueSats, it.utxo.scriptPubKey) }
+        PreBroadcast.check(parsed, coins)
+        check(parsed.outputs.size == 1 && parsed.outputs[0].value == est.outputSats && parsed.outputs[0].script.contentEquals(destScript)) {
+            "the signed sweep does not pay the reviewed amount to the wallet"
+        }
+        check(parsed.inputs.size == sorted.size && coins.sumOf { it.valueSats } - parsed.outputs[0].value == est.feeSats) {
+            "the signed sweep does not carry the reviewed fee"
+        }
+        check(Hex.encode(parsed.serialize()) == Hex.encode(raw)) { "the signed bytes do not read back the same" }
+        return Signed(parsed, raw, coins, est)
+    }
+}

@@ -1,0 +1,100 @@
+SimplySats
+Copyright (c) 2026 RexStarBSV and SimplySats contributors
+
+SimplySats is a fork and redesign of the SimplyCash wallet, which is released
+under the MIT licence:
+
+    Copyright (c) 2018 Simply Cash Limited
+
+SimplySats is not affiliated with Simply Cash Limited, and it is not produced by the Tor Project. The MIT licence text for
+SimplySats is in the LICENSE file.
+
+Third-party libraries
+---------------------
+
+The app ships the following libraries. Each is used under its own licence.
+This list covers everything that is compiled into the app; the checkLicences
+build task keeps it honest. The licence texts are in THIRD-PARTY-NOTICES.
+LICENSE, NOTICE and THIRD-PARTY-NOTICES are inside the app (More > About and
+licences shows them) and beside the source.
+
+Apache License, Version 2.0 (https://www.apache.org/licenses/LICENSE-2.0)
+
+  androidx (AndroidX libraries, The Android Open Source Project)
+    activity, annotation, arch.core, autofill, collection, compose.animation,
+    appcompat, biometric, fragment, compose.foundation, compose.material (ripple, icons core),
+    compose.material3, camera, compose.runtime, compose.ui, concurrent, core, cursoradapter,
+    customview, drawerlayout, emoji2, exifinterface, interpolator, lifecycle, loader,
+    profileinstaller, savedstate, startup, tracing, vectordrawable, versionedparcelable,
+    viewpager
+  org.jetbrains.kotlin (Kotlin standard library, JetBrains s.r.o.)
+  org.jetbrains.kotlinx (kotlinx.coroutines, JetBrains s.r.o.)
+  org.jetbrains (annotations, JetBrains s.r.o.)
+  com.google.guava (listenablefuture, Google LLC)
+  com.google.zxing (ZXing core, ZXing authors)
+  com.google.auto.value (auto-value-annotations, Google LLC)
+
+Inkan engine, Apache License, Version 2.0
+
+  inkan/ (the Kotlin port of the Inkan Standard, BRC-145, Copyright 2026 RexStarBSV), vendored with its own
+  LICENSE and a NOTICE that lists the files kept here (the main sources are unchanged; the test classes of the
+  Inkan repository are not included). It draws every seal in the app and computes the release seal. The Inkan mark (logo
+  artwork) is not licensed and is not used. The conformance vectors under inkan/src/test/resources/test-vectors
+  are CC0 (see the LICENSE in that directory).
+
+Bouncy Castle Licence (MIT style, https://www.bouncycastle.org/licence.html)
+
+  org.bouncycastle (bcprov, The Legion of the Bouncy Castle Inc.)
+
+GNU General Public License, version 2, with the Classpath Exception
+
+  com.android.tools:desugar_jdk_libs 2.0.4 (Google; the code comes from OpenJDK, Oracle and/or its affiliates). The
+  build compiles it into the app so newer Java APIs work on older Android versions; its classes sit under the
+  package prefix j$. Source for 2.0.4: https://github.com/google/desugar_jdk_libs/tree/0afb816e1090b754d7d8ad04731cd0ff8424145e
+  (the commit whose VERSION_JDK11.txt says 2.0.4 and whose CHANGELOG.md describes it; Google publishes no tag for it). The licence text, with the Classpath
+  Exception, is in THIRD-PARTY-NOTICES.
+
+libyuv, BSD-3-Clause (Copyright 2011 The LibYuv Project Authors)
+
+  Compiled into libimage_processing_util_jni.so of CameraX (androidx.camera:camera-core 1.3.4), which the scanner
+  uses. The text is in THIRD-PARTY-NOTICES.
+
+Native Tor library (libsimplysats_tor.so, built from tor-shim/)
+
+  tor-shim/ compiles Arti, the Rust Tor implementation of the Tor Project (MIT OR Apache-2.0), into the app.
+  It links many more Rust crates, each under its own licence: MIT, Apache-2.0, BSD-3-Clause, BSD-2-Clause, ISC,
+  Zlib, Unicode-3.0, CC0-1.0, Unlicense or 0BSD, and MPL-2.0 for option-ext and priority-queue (both used
+  unchanged; their source is on crates.io). SQLite, which rusqlite compiles in, is public domain. The list with
+  exact versions, the licence each crate is used under and every licence text is THIRD-PARTY-NOTICES, made from
+  tor-shim/Cargo.lock by tools/third_party_notices.py. That script fails the build when a crate has a licence
+  outside its allow-list.
+
+Bundled decryption tool (app/src/main/assets/decrypt/)
+
+  age v1.2.1 (filippo.io/age), BSD-3-Clause, Copyright 2019 The age Authors. Built from its published source for
+  Windows, Linux and macOS so a backup file can be opened on a computer. Each binary also carries the Go runtime
+  and golang.org/x/crypto, golang.org/x/sys, golang.org/x/term and filippo.io/edwards25519 (BSD-3-Clause, The Go
+  Authors). The licence texts ship beside the binaries as AGE-LICENSE.txt and GO-LICENSES.txt.
+
+Build and test only, not shipped:
+
+  JUnit 4.13.2 (Eclipse Public License 1.0), used by the :core unit tests.
+
+----------
+
+Data files
+
+
+core/src/main/resources/bip39-english.txt is the BIP 39 English word list,
+copied from python-mnemonic (the Trezor project):
+
+    Copyright (c) 2013 Pavol Rusnak, MIT licence
+
+The gold vectors in gold/ include test data used under their own licences:
+
+  - python-mnemonic test vectors: MIT, Copyright (c) 2013-2016 Pavol Rusnak.
+  - BIP 32 test vectors: BSD-2-Clause (the BIP's own licence).
+  - BIP 38 test vectors: public domain.
+  - Bitcoin Core key_io_valid entries: MIT, Copyright (c) The Bitcoin Core developers.
+  - bsv 0.27.0 and bitcore-lib test vector: MIT, Copyright (c) Yours Inc. and BitPay, Inc.
+

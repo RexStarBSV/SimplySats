@@ -1,0 +1,6 @@
+# The SHA-256 of the release signing certificate, as one line of 64 lower-case hex digits.
+# It is filled once, right after the keystore is made, from `keytool -list -v` on the release keystore (never from an APK), and never changed:
+# every release must be signed with this certificate or an update cannot install over the earlier one.
+# tools/release-files.py refuses a build signed with any other certificate, and refuses to run while this file holds no value
+# (a rehearsal passes --unpinned).
+f3e858a6d1db9fd7d30728ca6f9a9465945ff1b58f34c7c19c6267a55f2e4cf7

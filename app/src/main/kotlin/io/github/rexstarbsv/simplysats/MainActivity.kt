@@ -1,0 +1,98 @@
+// Copyright (c) 2026 SimplySats contributors. Licensed under the MIT licence, see LICENSE.
+
+package io.github.rexstarbsv.simplysats
+
+import android.content.Context
+import android.os.Build
+import android.os.Bundle
+import android.provider.Settings
+import android.view.View
+import android.view.WindowManager
+import androidx.activity.compose.setContent
+import androidx.activity.viewModels
+import androidx.fragment.app.FragmentActivity
+import androidx.compose.runtime.LaunchedEffect
+import io.github.rexstarbsv.simplysats.app.AndroidLanguageStore
+import io.github.rexstarbsv.simplysats.app.AppLocale
+import io.github.rexstarbsv.simplysats.app.FingerprintGate
+import io.github.rexstarbsv.simplysats.core.model.LanguageChoice
+import io.github.rexstarbsv.simplysats.ui.AppRoot
+import io.github.rexstarbsv.simplysats.ui.observe
+import io.github.rexstarbsv.simplysats.ui.theme.SimplySatsTheme
+
+/** A FragmentActivity, because the phone's fingerprint prompt needs one. */
+class MainActivity : FragmentActivity() {
+    private val holder: AppHolder by viewModels()
+
+    /** The language this activity was made with; a different choice later recreates it (Android 13 and newer: the system does). */
+    private var madeWith = LanguageChoice.SYSTEM
+
+    override fun attachBaseContext(newBase: Context) {
+        super.attachBaseContext(AppLocale.wrap(newBase))
+    }
+
+    override fun onCreate(savedInstanceState: Bundle?) {
+        super.onCreate(savedInstanceState)
+        madeWith = AndroidLanguageStore(this).load()
+        window.setFlags(WindowManager.LayoutParams.FLAG_SECURE, WindowManager.LayoutParams.FLAG_SECURE)
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
+            // FLAG_SECURE does not stop an accessibility service: from Android 14 the window says its content is sensitive
+            window.decorView.setAccessibilityDataSensitive(View.ACCESSIBILITY_DATA_SENSITIVE_YES)
+        }
+        handOverFromSystemSplash()
+        val session = holder.session
+        setContent {
+            val settings = session.settings.observe()
+            LaunchedEffect(settings.language) {
+                if (Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU && settings.language != madeWith) recreate()
+            }
+            SimplySatsTheme(settings.theme) {
+                AppRoot(session, onExit = { finish() }, onFingerprint = { askFingerprint() })
+            }
+        }
+    }
+
+    /**
+     * Android 12 and newer show the static icon on the ground colour while the app starts. When the first frame is
+     * ready the splash dissolves over the in-app animation, which begins with the tile at 55 percent, so there is no
+     * hard jump. With "remove animations" on it goes at once, and the in-app first frame is the same static icon.
+     * Older Android has no system splash: the window shows the ground colour and the same animation plays.
+     */
+    private fun handOverFromSystemSplash() {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.S) return
+        val animated = Settings.Global.getFloat(contentResolver, Settings.Global.ANIMATOR_DURATION_SCALE, 1f) != 0f
+        splashScreen.setOnExitAnimationListener { splash ->
+            if (animated) {
+                splash.animate().alpha(0f).setDuration(SPLASH_FADE_MS).withEndAction { splash.remove() }.start()
+            } else {
+                splash.remove()
+            }
+        }
+    }
+
+    override fun onStart() {
+        super.onStart()
+        holder.session.onForeground()
+    }
+
+    override fun onStop() {
+        super.onStop()
+        if (!isChangingConfigurations) holder.session.onBackground()
+    }
+
+    private fun askFingerprint() {
+        holder.fingerprint.authenticate(this) { outcome ->
+            val screen = holder.session.lockScreen
+            when (outcome) {
+                FingerprintGate.Outcome.Passed -> screen.fingerprintPassed()
+                FingerprintGate.Outcome.Rejected -> screen.fingerprintFailed()
+                FingerprintGate.Outcome.KeyLost -> screen.fingerprintUnavailable()
+                FingerprintGate.Outcome.Dismissed -> Unit
+            }
+        }
+    }
+
+    private companion object {
+        const val SPLASH_FADE_MS = 200L
+    }
+}

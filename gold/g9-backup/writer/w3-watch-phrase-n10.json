@@ -1,0 +1,15 @@
+{
+  "format": "simplysats-backup",
+  "version": 1,
+  "created": "2026-12-01",
+  "wallets": [
+    {
+      "name": "Signer",
+      "cold_level": 3,
+      "kind": "watch",
+      "xpub": "xpub6CAzShWx2MuZwVxHdXQhSbyGb3DM6vLeNeqNVqFJBpbioYB2NytmBPSL4BKWpvSnKz2T36obQMghidDz4MnicBTuecFTiSQ1CJM9xkfFiAw",
+      "seal": "ik1c1a5b5771178cf74",
+      "created": "2026-11-28"
+    }
+  ]
+}

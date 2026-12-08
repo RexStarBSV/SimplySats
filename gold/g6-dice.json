@@ -1,0 +1,52 @@
+{
+ "header": {
+  "set": "G6 dice rule",
+  "source": "own, MIT",
+  "rule": "entropy = HMAC-SHA512(key = random bytes, message = SHA-256(ASCII(digits 1-6 of the rolls)))[0:n]; n = 32 for 24 words, 16 for 12 words; no usable rolls leaves the random bytes unchanged",
+  "produced": "gold/generators/gen_g6_dice.sh (sha256sum, openssl, xxd, awk; no SimplySats code). The word mapping of the script was checked on the BIP 39 vectors for 00..00 (16 bytes), 7f..7f (16 bytes) and 00..1f (32 bytes).",
+  "cross_check": "SimplySats NewWords.generate reproduces every word list byte for byte (DiceRuleTest)",
+  "date": "2026-12-01"
+ },
+ "vectors": [
+  {
+   "name": "D1 24 words, 110 rolls",
+   "rolls": "11111111112345623456234562345623456234562345623456234562345623456234562345623456234562345623456234562345623456",
+   "random_bytes": "000102030405060708090a0b0c0d0e0f101112131415161718191a1b1c1d1e1f",
+   "sha256_of_digits": "9e3945d2064b93874486556d748883e0749eb30f391b63e2e268d302cd0ca85f",
+   "entropy": "aed173ad54ac8a80292cc0cf6ada33f80b1ea74e55aa11c3a63c4ff7190fde92",
+   "words": "put merit twice power silly divorce pigeon object sorry fine mind useless rapid father deer relief balcony brush monitor paper immense margin kid endorse"
+  },
+  {
+   "name": "D2 12 words, 50 sixes",
+   "rolls": "66666666666666666666666666666666666666666666666666",
+   "random_bytes": "000102030405060708090a0b0c0d0e0f",
+   "sha256_of_digits": "c3b1ff3cd66b3fccf08055e88fffcd863927e7a6b763886c62289ed50490b2dd",
+   "entropy": "85a30dc40bfba3c010977d1c29b1de99",
+   "words": "mad blur illegal blood riot theme drastic use bring eternal jeans credit"
+  },
+  {
+   "name": "D3 24 words, spaces and characters that are not dice digits are dropped",
+   "rolls": "3 1 4 1 5 9 2 6 5 3 5 8 9 7 9 3 2 3 8 4 6 2 6 4 3 3 8 3 2 7 9 5 0 2 8 8 4 1 9 7 1 6",
+   "random_bytes": "6465666768696a6b6c6d6e6f707172737475767778797a7b7c7d7e7f80818283",
+   "sha256_of_digits": "5427e42e26b1f24ce0ee146cbff6d9dc0b66b6b8e59805f83a48181dfa925d0e",
+   "entropy": "57f9c0affa32e3530ab92adc5ab6d48fbbe639f248f059c998f4a7330f24b1cd",
+   "words": "fitness sock cloud virtual comfort praise cliff census sword stick release buyer salmon brother since bulk flush error diamond example couch myself shrimp ready"
+  },
+  {
+   "name": "D4 24 words, no rolls: the random bytes alone",
+   "rolls": "",
+   "random_bytes": "000102030405060708090a0b0c0d0e0f101112131415161718191a1b1c1d1e1f",
+   "sha256_of_digits": null,
+   "entropy": "000102030405060708090a0b0c0d0e0f101112131415161718191a1b1c1d1e1f",
+   "words": "abandon amount liar amount expire adjust cage candy arch gather drum bullet absurd math era live bid rhythm alien crouch range attend journey unaware"
+  },
+  {
+   "name": "D5 12 words, only characters that are not dice digits: the random bytes alone",
+   "rolls": "0789 abc",
+   "random_bytes": "000102030405060708090a0b0c0d0e0f",
+   "sha256_of_digits": null,
+   "entropy": "000102030405060708090a0b0c0d0e0f",
+   "words": "abandon amount liar amount expire adjust cage candy arch gather drum buyer"
+  }
+ ]
+}

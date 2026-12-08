@@ -1,0 +1,514 @@
+{
+ "header": {
+  "set": "G11 sheet page: the Print ID of a print job and the page seal of each page",
+  "source": [
+   {
+    "title": "Inkan Standard anchor: SHA-256(\"inkan/v1\\u0000\" || u8(len(kind)) || kind || data), data is UTF-8 text",
+    "licence": "Apache-2.0 engine under inkan/, vectors CC0"
+   }
+  ],
+  "licence_of_source": "Own work, MIT. Wallet seal codes come from g6-seals.json; which wallets use a 25th word comes from g1-simplysats-wallets.json.",
+  "derivation": {
+   "print_id": "SHA-256 of the UTF-8 text \"simplysats/print-id/v1\" LF \"wallet=\" ref LF \"time=\" UTC time to the second LF \"random=\" 8 random bytes in hex; the first 5 bytes are read as 40 bits, 5 bits per character of the alphabet ABCDEFGHJKLMNPQRSTUVWXYZ23456789, printed XXXX-XXXX. ref is the wallet seal short code, or \"none\" for a wallet with a 25th word (its seal is never printed).",
+   "page_seal": "Inkan seal of kind \"ss:page\" over the UTF-8 data \"ID|n|m|ref\": ID is the 8-character Print ID in upper case without its hyphen, n and m are the page number and the page count in decimal with no padding, ref is the 16 lower-case hex characters of the wallet seal short code after \"ik1\", or \"-\" when no wallet seal is printed. The anchor is the 32 bytes of the Inkan digest; the picture is the Inkan seal of that kind and anchor.",
+   "secrets": "None: no word, key, passphrase or xpub is an input. The Print ID is not a secret and is not needed to restore. Nothing is stored."
+  },
+  "receive_card": "A receive card prints no wallet seal and is handed to payers, so its Print ID and page seal use \"-\" for the wallet for every wallet: the card carries no link to the wallet.",
+  "pixels": "pixels_sha256 is the SHA-256 of the 128 by 128 by 3 channel bytes (row-major, 0..255) the Inkan engine renders for the anchor and the kind ss:page, as in g6-seals.json.",
+  "how_cross_checked": "This generator uses only hashlib and the byte layout of the Inkan anchor; the Kotlin test reproduces every Print ID and anchor through the app code and the Inkan engine. The anchor of any row also equals printf 'inkan/v1\\0\\007ss:page<data>' | sha256sum.",
+  "print_id_text": "XXXX-XXXX: 8 upper-case characters of ABCDEFGHJKLMNPQRSTUVWXYZ23456789 in two groups of 4 joined by a hyphen. Bits: the first 5 bytes of the digest read big-endian as 40 bits, 5 bits per character, most significant first. Time: UTC, YYYY-MM-DDTHH:MM:SSZ (seconds, no fraction). Random: 8 bytes as lower-case hex. Lines are separated by LF with no trailing LF.",
+  "reason": "Since 2026-12-05 every paper backup page is individually marked, so copies and pages can be told apart and a page whose Print ID or page number was changed shows. From 2026-12-05 (not yet released) the page seal has the short namespaced kind ss:page (BRC-145 form) and the short data ID|n|m|ref, so little has to be typed into the Inkan Checker.",
+  "date": "2026-12-05"
+ },
+ "prints": [
+  {
+   "wallet": "W12-A",
+   "wallet_ref": "ik120a2d9aea481c1e1",
+   "time_utc": "2026-12-05T09:30:00Z",
+   "time_millis": 1796463000000,
+   "random_hex": "0eab3249210fad49",
+   "print_id_input": "simplysats/print-id/v1\nwallet=ik120a2d9aea481c1e1\ntime=2026-12-05T09:30:00Z\nrandom=0eab3249210fad49",
+   "print_id": "JPKS-G5S8",
+   "pages": [
+    {
+     "page": 1,
+     "of": 2,
+     "data": "JPKSG5S8|1|2|20a2d9aea481c1e1",
+     "anchor": "c7b894cdabf164f544943cf44085d651f1d88c3d95c9985c75024eec2ae3a450",
+     "short_code": "ik1c7b894cdabf164f5",
+     "pixels_sha256": "8b85e42a9f8e778e8be7cdb8e771d3b2d72e3f5ca5764a2811dec6fd5e25393f"
+    },
+    {
+     "page": 2,
+     "of": 2,
+     "data": "JPKSG5S8|2|2|20a2d9aea481c1e1",
+     "anchor": "f851cd4653f454cb317d1d93058e492f1e0530a19c64c64232213deee97884b2",
+     "short_code": "ik1f851cd4653f454cb",
+     "pixels_sha256": "2e92b2658ba19fab3f3657b382b0502135a7f28da99e9dc0b914701f34cca97f"
+    }
+   ]
+  },
+  {
+   "wallet": "W12-B",
+   "wallet_ref": null,
+   "time_utc": "2026-12-05T10:30:01Z",
+   "time_millis": 1796466601000,
+   "random_hex": "7fbd2bc19933a98a",
+   "print_id_input": "simplysats/print-id/v1\nwallet=none\ntime=2026-12-05T10:30:01Z\nrandom=7fbd2bc19933a98a",
+   "print_id": "MXE2-A2UM",
+   "pages": [
+    {
+     "page": 1,
+     "of": 3,
+     "data": "MXE2A2UM|1|3|-",
+     "anchor": "63b051363b05e510afd2149ea9ef6e7fc89d73e3dee8c6cdfb27453fc7bfaa73",
+     "short_code": "ik163b051363b05e510",
+     "pixels_sha256": "cc3fb2c3ec19427cfcb95d3e882d8ce493090975d92e1ed6a9b278d8e3278197"
+    },
+    {
+     "page": 2,
+     "of": 3,
+     "data": "MXE2A2UM|2|3|-",
+     "anchor": "4cfbc853090eb5a41ca9a00b4cac7a7162ec3d81bb2c6d5a6b8d61d988b9b8a6",
+     "short_code": "ik14cfbc853090eb5a4",
+     "pixels_sha256": "7717bc993bf149839e43c3640c15defdcfaed2ed43b78f2e4a14afe527543652"
+    },
+    {
+     "page": 3,
+     "of": 3,
+     "data": "MXE2A2UM|3|3|-",
+     "anchor": "7b8c7783a5d392f4507d394a154b19d19be079f512addfcf2d273e7ea82911c7",
+     "short_code": "ik17b8c7783a5d392f4",
+     "pixels_sha256": "18a4423a9fbdb6af4fcd12408e2b3894e3a4fd51ec2b1a4eb2c1a3831ce4bd64"
+    }
+   ]
+  },
+  {
+   "wallet": "W12-C",
+   "wallet_ref": "ik1cdfa29931735e937",
+   "time_utc": "2026-12-05T11:30:02Z",
+   "time_millis": 1796470202000,
+   "random_hex": "aad3e857c21a825a",
+   "print_id_input": "simplysats/print-id/v1\nwallet=ik1cdfa29931735e937\ntime=2026-12-05T11:30:02Z\nrandom=aad3e857c21a825a",
+   "print_id": "7QJQ-YXW4",
+   "pages": [
+    {
+     "page": 1,
+     "of": 2,
+     "data": "7QJQYXW4|1|2|cdfa29931735e937",
+     "anchor": "2509dd96a978743240885c5fb92c9c646911f8bbfb0d81be693c89bcf79bbfb4",
+     "short_code": "ik12509dd96a9787432",
+     "pixels_sha256": "d81fe37518fa24487466bb7bce07d99a50947e1d6f1a73b6ceaa340cf82fded4"
+    },
+    {
+     "page": 2,
+     "of": 2,
+     "data": "7QJQYXW4|2|2|cdfa29931735e937",
+     "anchor": "a1be16f3e773e219dc8f3cd989db08af97d8196c43f2427d6f214052de113fee",
+     "short_code": "ik1a1be16f3e773e219",
+     "pixels_sha256": "2c4893cd36622ffff0172e51a249f864151f7703820ad956cd75f8a0fa9f2829"
+    }
+   ]
+  },
+  {
+   "wallet": "W12-D",
+   "wallet_ref": null,
+   "time_utc": "2026-12-05T12:30:03Z",
+   "time_millis": 1796473803000,
+   "random_hex": "81594ed4f8176c95",
+   "print_id_input": "simplysats/print-id/v1\nwallet=none\ntime=2026-12-05T12:30:03Z\nrandom=81594ed4f8176c95",
+   "print_id": "37F6-CJ4J",
+   "pages": [
+    {
+     "page": 1,
+     "of": 3,
+     "data": "37F6CJ4J|1|3|-",
+     "anchor": "11b73d095327be716c09090d670ca10068a63af32c46ae9d2a890d38f4fae72d",
+     "short_code": "ik111b73d095327be71",
+     "pixels_sha256": "899927378475fd2c4e3d1ba01b044e9aa3f8e4db0100ab427cff674a75ac897b"
+    },
+    {
+     "page": 2,
+     "of": 3,
+     "data": "37F6CJ4J|2|3|-",
+     "anchor": "5da2a5174e35f2266b3cd486c2e74476f2ba6ef69353441558d24f49e4ebf534",
+     "short_code": "ik15da2a5174e35f226",
+     "pixels_sha256": "b162b8efca47ec7a62d6f31d74e0dd4ebbf3bf988727f7d93ee1875b4f2dbc3c"
+    },
+    {
+     "page": 3,
+     "of": 3,
+     "data": "37F6CJ4J|3|3|-",
+     "anchor": "5a75e278d0673819b71313a809be0dc8b5b27b24e0c4be985c8634185422bc89",
+     "short_code": "ik15a75e278d0673819",
+     "pixels_sha256": "fd3ebcfe8960e0153321b3d0c1797b330ab8d04d6677babdbb6484bec5f72281"
+    }
+   ]
+  },
+  {
+   "wallet": "W12-E",
+   "wallet_ref": null,
+   "time_utc": "2026-12-05T13:30:04Z",
+   "time_millis": 1796477404000,
+   "random_hex": "59d0f79064d7f72a",
+   "print_id_input": "simplysats/print-id/v1\nwallet=none\ntime=2026-12-05T13:30:04Z\nrandom=59d0f79064d7f72a",
+   "print_id": "KBVY-X9G8",
+   "pages": [
+    {
+     "page": 1,
+     "of": 3,
+     "data": "KBVYX9G8|1|3|-",
+     "anchor": "4c14d0fa847d08730c464542379359f961deede6bca726a08b79cae73af4a660",
+     "short_code": "ik14c14d0fa847d0873",
+     "pixels_sha256": "2e8abc4cb88acf38f4dcd1654da68791140a8bfa2ee438ca85ecdbfcbd3f22f0"
+    },
+    {
+     "page": 2,
+     "of": 3,
+     "data": "KBVYX9G8|2|3|-",
+     "anchor": "a97d134d974422f49786b1c2dde12a212e91445993fd67859c9127d44902affd",
+     "short_code": "ik1a97d134d974422f4",
+     "pixels_sha256": "7e9a5be8bad602fc1cf4be70e91abdc31289c39557bbe04c77f6228cce13652d"
+    },
+    {
+     "page": 3,
+     "of": 3,
+     "data": "KBVYX9G8|3|3|-",
+     "anchor": "a8de9663a03882fa160031e1bab8c62ca64acecadd90e0ed8629b842ad4fe32b",
+     "short_code": "ik1a8de9663a03882fa",
+     "pixels_sha256": "82a8538de8e7581042df775e0170b8cc115b9121081977acacb58fa49a362d37"
+    }
+   ]
+  },
+  {
+   "wallet": "W24-A",
+   "wallet_ref": "ik1cede2161c6e40b8b",
+   "time_utc": "2026-12-05T14:30:05Z",
+   "time_millis": 1796481005000,
+   "random_hex": "17b81a726ed243ca",
+   "print_id_input": "simplysats/print-id/v1\nwallet=ik1cede2161c6e40b8b\ntime=2026-12-05T14:30:05Z\nrandom=17b81a726ed243ca",
+   "print_id": "QFXN-J2EG",
+   "pages": [
+    {
+     "page": 1,
+     "of": 2,
+     "data": "QFXNJ2EG|1|2|cede2161c6e40b8b",
+     "anchor": "8b83645f7ac179a0892bbf5defafa1634ab5e4b3e455fc6e16d78454868634a6",
+     "short_code": "ik18b83645f7ac179a0",
+     "pixels_sha256": "6b1821493b66f75f71c49eaf9548af72cba92b58830ee5a7dec1507437a309ac"
+    },
+    {
+     "page": 2,
+     "of": 2,
+     "data": "QFXNJ2EG|2|2|cede2161c6e40b8b",
+     "anchor": "f5406dfeffca9bba199b0a33a1858310c49f68f4d423dc8863a10b9b78b17a3e",
+     "short_code": "ik1f5406dfeffca9bba",
+     "pixels_sha256": "50aa6bdcf6d68aeaaad97713277c191238b89b5281b74bb88740206b45a50c7a"
+    }
+   ]
+  },
+  {
+   "wallet": "W24-B",
+   "wallet_ref": "ik1114f6d63d83dfc34",
+   "time_utc": "2026-12-05T15:30:06Z",
+   "time_millis": 1796484606000,
+   "random_hex": "8e906800e7d73fa7",
+   "print_id_input": "simplysats/print-id/v1\nwallet=ik1114f6d63d83dfc34\ntime=2026-12-05T15:30:06Z\nrandom=8e906800e7d73fa7",
+   "print_id": "XC77-Z7WN",
+   "pages": [
+    {
+     "page": 1,
+     "of": 2,
+     "data": "XC77Z7WN|1|2|114f6d63d83dfc34",
+     "anchor": "f1d83f6a7a3aedd5fe7679fa2e66fb7347f455522d6c63e94944792813e328d7",
+     "short_code": "ik1f1d83f6a7a3aedd5",
+     "pixels_sha256": "27a56bfe8882bdf7b554acabf6d08db25587a3e6031befb8efdb8b8eb5e7b625"
+    },
+    {
+     "page": 2,
+     "of": 2,
+     "data": "XC77Z7WN|2|2|114f6d63d83dfc34",
+     "anchor": "54951b39083919df7ce552706a61fdbffe67c136e713001539866e39ac40ee26",
+     "short_code": "ik154951b39083919df",
+     "pixels_sha256": "a9d1c1cd553af8128b4ae6d0694ed33f19c6b77cbe971941a6ad111b6b04e264"
+    }
+   ]
+  },
+  {
+   "wallet": "W24-C",
+   "wallet_ref": null,
+   "time_utc": "2026-12-05T16:30:07Z",
+   "time_millis": 1796488207000,
+   "random_hex": "88fe9170ccc791cf",
+   "print_id_input": "simplysats/print-id/v1\nwallet=none\ntime=2026-12-05T16:30:07Z\nrandom=88fe9170ccc791cf",
+   "print_id": "LQ73-C725",
+   "pages": [
+    {
+     "page": 1,
+     "of": 3,
+     "data": "LQ73C725|1|3|-",
+     "anchor": "53d0f7b5933bc8efe986cbb0cb8efdca332d248e98eca3a4e0fac3b0678055c5",
+     "short_code": "ik153d0f7b5933bc8ef",
+     "pixels_sha256": "8e48c8c4f7f2057b93084fc7ee0fdccefa82e8ed209d17c9707097b0c385e0d5"
+    },
+    {
+     "page": 2,
+     "of": 3,
+     "data": "LQ73C725|2|3|-",
+     "anchor": "c2afadee2f8ef8ca5fad06b01ebe9fed35ad53c719e3df5a74e4db318bbdfe90",
+     "short_code": "ik1c2afadee2f8ef8ca",
+     "pixels_sha256": "7cb9c947cdf639af9ae0ff567a35379303bdd465379b941b965571d89559e93e"
+    },
+    {
+     "page": 3,
+     "of": 3,
+     "data": "LQ73C725|3|3|-",
+     "anchor": "4d4730bae396e7ae2d967746123736bec7300e9033d19a84b62635fe612d62f9",
+     "short_code": "ik14d4730bae396e7ae",
+     "pixels_sha256": "151d6717d24c527309856d940ce8af67253d6aae75dc77f30ede4e742d76e1f7"
+    }
+   ]
+  },
+  {
+   "wallet": "W24-D",
+   "wallet_ref": null,
+   "time_utc": "2026-12-05T17:30:08Z",
+   "time_millis": 1796491808000,
+   "random_hex": "4b5078acd359b608",
+   "print_id_input": "simplysats/print-id/v1\nwallet=none\ntime=2026-12-05T17:30:08Z\nrandom=4b5078acd359b608",
+   "print_id": "WDUP-XUCQ",
+   "pages": [
+    {
+     "page": 1,
+     "of": 3,
+     "data": "WDUPXUCQ|1|3|-",
+     "anchor": "e7dcb6ba2444f00787bb7caf259be0a46bec35fb8a058d17c70297b7919d3f58",
+     "short_code": "ik1e7dcb6ba2444f007",
+     "pixels_sha256": "b00fa897553266940f000c34725d60f62ecea6f87a7aa7386b9b2c6620304e39"
+    },
+    {
+     "page": 2,
+     "of": 3,
+     "data": "WDUPXUCQ|2|3|-",
+     "anchor": "9e2a2c84e92d8f5d99eafd61f274b3113afc65ea203e383f76ca41e840e349ec",
+     "short_code": "ik19e2a2c84e92d8f5d",
+     "pixels_sha256": "1ba28ba86f49ce4963792b30258dfe33037ecb58225013fc453fdcb15328abdd"
+    },
+    {
+     "page": 3,
+     "of": 3,
+     "data": "WDUPXUCQ|3|3|-",
+     "anchor": "d0d0d015bbf0f3c1bff45a7eef0b4e48bd400b643c42083f6dbe29cd92e24f78",
+     "short_code": "ik1d0d0d015bbf0f3c1",
+     "pixels_sha256": "0ba9911ef8388eb065b63c1054f7e17e73bbc09d2b20a0ed105c096622388e96"
+    }
+   ]
+  },
+  {
+   "wallet": "W24-E",
+   "wallet_ref": null,
+   "time_utc": "2026-12-05T18:30:09Z",
+   "time_millis": 1796495409000,
+   "random_hex": "2e3c5b5c2a32e7bf",
+   "print_id_input": "simplysats/print-id/v1\nwallet=none\ntime=2026-12-05T18:30:09Z\nrandom=2e3c5b5c2a32e7bf",
+   "print_id": "G4F7-ZDCD",
+   "pages": [
+    {
+     "page": 1,
+     "of": 3,
+     "data": "G4F7ZDCD|1|3|-",
+     "anchor": "2c4796de25ade1544b51c87977c9e300e242863d00eee81b53af504487de96eb",
+     "short_code": "ik12c4796de25ade154",
+     "pixels_sha256": "dbb5e7cb11b9147c0b152221d4a98c191f164a46e28f3d2f25ad0bc059943e7e"
+    },
+    {
+     "page": 2,
+     "of": 3,
+     "data": "G4F7ZDCD|2|3|-",
+     "anchor": "b1800c23514e06d91426bfb01d91378644dbb66ebd6f3ff215f259c6fccfe043",
+     "short_code": "ik1b1800c23514e06d9",
+     "pixels_sha256": "9e0065b1e2cfad40260593986dfd23a4c989e9355a22116847fe708b81d15992"
+    },
+    {
+     "page": 3,
+     "of": 3,
+     "data": "G4F7ZDCD|3|3|-",
+     "anchor": "f90b5e1f3edb529272114ade85a65d3141e06a1c290e048a99a6baf935802a43",
+     "short_code": "ik1f90b5e1f3edb5292",
+     "pixels_sha256": "981788ad759139993b9279fd44b81003c5059af1e8c5aea891a6dcb12ffa2d70"
+    }
+   ]
+  }
+ ],
+ "extra_pages": [
+  {
+   "print_id": "JPKS-G5S8",
+   "page": 1,
+   "of": 1,
+   "wallet_ref": "ik120a2d9aea481c1e1",
+   "data": "JPKSG5S8|1|1|20a2d9aea481c1e1",
+   "anchor": "cf6b93a961ee36239df370ed073a5f194b7898112f8a23fe0721c887598ff397",
+   "pixels_sha256": "38931611ab5c0b1e3093876bd7fa46b0ced386e9d4140ed053219913f8ec2469"
+  },
+  {
+   "print_id": "JPKS-G5S8",
+   "page": 1,
+   "of": 24,
+   "wallet_ref": "ik120a2d9aea481c1e1",
+   "data": "JPKSG5S8|1|24|20a2d9aea481c1e1",
+   "anchor": "4986fd4e25359cdab2fba9b10325485943b71035122d5edfe8adfb70833a3979",
+   "pixels_sha256": "cd2331744943ba9e85f6cb7efc626cb6898d0de58e3f65f4e86819559d2c6633"
+  },
+  {
+   "print_id": "JPKS-G5S8",
+   "page": 24,
+   "of": 24,
+   "wallet_ref": "ik120a2d9aea481c1e1",
+   "data": "JPKSG5S8|24|24|20a2d9aea481c1e1",
+   "anchor": "b947b787a36e41623c941d238ae908b6a508f4873fd971409672d0208a3dd172",
+   "pixels_sha256": "815c918fab4549ed40f081d4a7b4092c3acacd81d53d4cdc61ec6175b7bc1819"
+  }
+ ],
+ "receive_cards": [
+  {
+   "wallet": "W12-A",
+   "wallet_ref": null,
+   "time_utc": "2026-12-05T10:00:00Z",
+   "time_millis": 1796464800000,
+   "random_hex": "8b55efde173acf8f",
+   "print_id_input": "simplysats/print-id/v1\nwallet=none\ntime=2026-12-05T10:00:00Z\nrandom=8b55efde173acf8f",
+   "print_id": "T4YK-GL8N",
+   "page": 1,
+   "of": 1,
+   "data": "T4YKGL8N|1|1|-",
+   "anchor": "3c0ac31a6db97442b30e7f8b3c71fbac71e61ef04494c55fb6e07328b43debcb",
+   "pixels_sha256": "e53138c4fe2de16b5f577df1347d1fef99b0cd30326b9883ac8c697e60e98fc3"
+  },
+  {
+   "wallet": "W12-B",
+   "wallet_ref": null,
+   "time_utc": "2026-12-05T11:00:01Z",
+   "time_millis": 1796468401000,
+   "random_hex": "2daabcb9f9d50a66",
+   "print_id_input": "simplysats/print-id/v1\nwallet=none\ntime=2026-12-05T11:00:01Z\nrandom=2daabcb9f9d50a66",
+   "print_id": "WB5W-S975",
+   "page": 1,
+   "of": 1,
+   "data": "WB5WS975|1|1|-",
+   "anchor": "88758092339358b5de08063e20e82353bbe8af2b7fa033b130d8800c38035c2b",
+   "pixels_sha256": "e2a10d9f5b486b86239a074daee02928ebfad1eea92d104662f591a37fef548d"
+  },
+  {
+   "wallet": "W12-C",
+   "wallet_ref": null,
+   "time_utc": "2026-12-05T12:00:02Z",
+   "time_millis": 1796472002000,
+   "random_hex": "0ec5abe2ec0adb6f",
+   "print_id_input": "simplysats/print-id/v1\nwallet=none\ntime=2026-12-05T12:00:02Z\nrandom=0ec5abe2ec0adb6f",
+   "print_id": "LJR2-A38Z",
+   "page": 1,
+   "of": 1,
+   "data": "LJR2A38Z|1|1|-",
+   "anchor": "4dea57642789de0d3b3973768e46d4385cb44ecbeab1964ef9f101ed27d283cd",
+   "pixels_sha256": "a367ce0d06749055ee4b8f1325ac4b14da859b0c7c2b1de10609c441e6c41cf1"
+  },
+  {
+   "wallet": "W12-D",
+   "wallet_ref": null,
+   "time_utc": "2026-12-05T13:00:03Z",
+   "time_millis": 1796475603000,
+   "random_hex": "9649e24327a76fb6",
+   "print_id_input": "simplysats/print-id/v1\nwallet=none\ntime=2026-12-05T13:00:03Z\nrandom=9649e24327a76fb6",
+   "print_id": "DZMH-88DN",
+   "page": 1,
+   "of": 1,
+   "data": "DZMH88DN|1|1|-",
+   "anchor": "a7fa4e031b8a2b55043aab69d0b8ad0a4abfcbe0c6cea475b46eb0b8d6702573",
+   "pixels_sha256": "ea4e79b9eed538f549cf6af54fdf95b6c7770bb1e451739ef2100eee4fadaed4"
+  },
+  {
+   "wallet": "W12-E",
+   "wallet_ref": null,
+   "time_utc": "2026-12-05T14:00:04Z",
+   "time_millis": 1796479204000,
+   "random_hex": "b891da221b285753",
+   "print_id_input": "simplysats/print-id/v1\nwallet=none\ntime=2026-12-05T14:00:04Z\nrandom=b891da221b285753",
+   "print_id": "Y7RL-9S5M",
+   "page": 1,
+   "of": 1,
+   "data": "Y7RL9S5M|1|1|-",
+   "anchor": "3f4231e17821a9bd9c3f87d4eb04f4da122596eb6ddcb8528d91c1aa32efe92d",
+   "pixels_sha256": "64b24ab31fab76ea2cbdba72ce23138bb9b2759ce3a3cfba381d33d01d7ca31a"
+  },
+  {
+   "wallet": "W24-A",
+   "wallet_ref": null,
+   "time_utc": "2026-12-05T15:00:05Z",
+   "time_millis": 1796482805000,
+   "random_hex": "4876f6b9d3703b0c",
+   "print_id_input": "simplysats/print-id/v1\nwallet=none\ntime=2026-12-05T15:00:05Z\nrandom=4876f6b9d3703b0c",
+   "print_id": "M3UY-GV3U",
+   "page": 1,
+   "of": 1,
+   "data": "M3UYGV3U|1|1|-",
+   "anchor": "6e258c69fd55a6b1cc882ec81a620f4a15380f1d4f9b19b370cdf9939569215e",
+   "pixels_sha256": "ebcfd332fe293587449759583d2c197213e523c8995f72cf9ce981d1467dac8f"
+  },
+  {
+   "wallet": "W24-B",
+   "wallet_ref": null,
+   "time_utc": "2026-12-05T16:00:06Z",
+   "time_millis": 1796486406000,
+   "random_hex": "53dc565f264c2510",
+   "print_id_input": "simplysats/print-id/v1\nwallet=none\ntime=2026-12-05T16:00:06Z\nrandom=53dc565f264c2510",
+   "print_id": "K4TK-E3TB",
+   "page": 1,
+   "of": 1,
+   "data": "K4TKE3TB|1|1|-",
+   "anchor": "f85e32b761f8b0f617ecadc8999b61bae5a961c1104132a301b43cf607d6ab4b",
+   "pixels_sha256": "be8eb8c09363efc9b31b72c510538420283697c890de533397c9b8c7067a83f4"
+  },
+  {
+   "wallet": "W24-C",
+   "wallet_ref": null,
+   "time_utc": "2026-12-05T17:00:07Z",
+   "time_millis": 1796490007000,
+   "random_hex": "6e66e7c59ab9a7ba",
+   "print_id_input": "simplysats/print-id/v1\nwallet=none\ntime=2026-12-05T17:00:07Z\nrandom=6e66e7c59ab9a7ba",
+   "print_id": "X5S2-ZB5M",
+   "page": 1,
+   "of": 1,
+   "data": "X5S2ZB5M|1|1|-",
+   "anchor": "24f81b215c9f4439fd3517a5dd6f5b152e9f2bf4d51e9778f2faac8d11181a2b",
+   "pixels_sha256": "7159618720d894e1e044d546f0b994f13e33e2849b2a48035e01735078db2283"
+  },
+  {
+   "wallet": "W24-D",
+   "wallet_ref": null,
+   "time_utc": "2026-12-05T18:00:08Z",
+   "time_millis": 1796493608000,
+   "random_hex": "1444708893333df6",
+   "print_id_input": "simplysats/print-id/v1\nwallet=none\ntime=2026-12-05T18:00:08Z\nrandom=1444708893333df6",
+   "print_id": "8LQC-XVT3",
+   "page": 1,
+   "of": 1,
+   "data": "8LQCXVT3|1|1|-",
+   "anchor": "f21d13742c8d61e851441aa2726dc247133c611b268e04d39ece0d92dfa50aa2",
+   "pixels_sha256": "467630cdcf6525ae9ed5379d0a1df8c42114b91d6fa6c4bb03cc6c49c6bd7f3c"
+  },
+  {
+   "wallet": "W24-E",
+   "wallet_ref": null,
+   "time_utc": "2026-12-05T19:00:09Z",
+   "time_millis": 1796497209000,
+   "random_hex": "3cde7c4f48b1bdef",
+   "print_id_input": "simplysats/print-id/v1\nwallet=none\ntime=2026-12-05T19:00:09Z\nrandom=3cde7c4f48b1bdef",
+   "print_id": "FVWM-EDLZ",
+   "page": 1,
+   "of": 1,
+   "data": "FVWMEDLZ|1|1|-",
+   "anchor": "cb8efd16908bb5b454589e35f869d6601f9188f295045a119e0d0cf79a85e42c",
+   "pixels_sha256": "86c019186bfc77344cee42592f90a598ba3829255507abf3e19657ea910e1af3"
+  }
+ ]
+}

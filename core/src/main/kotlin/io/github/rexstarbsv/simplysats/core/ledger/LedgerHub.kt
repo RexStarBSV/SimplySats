@@ -1,0 +1,237 @@
+// Copyright (c) 2026 SimplySats contributors. Licensed under the MIT licence, see LICENSE.
+
+package io.github.rexstarbsv.simplysats.core.ledger
+
+import io.github.rexstarbsv.simplysats.core.WatchOnlyScan
+import io.github.rexstarbsv.simplysats.core.data.AddressBook
+import io.github.rexstarbsv.simplysats.core.data.HistorySource
+import io.github.rexstarbsv.simplysats.core.data.LedgerStatus
+import io.github.rexstarbsv.simplysats.core.data.LedgerView
+import io.github.rexstarbsv.simplysats.core.data.SealProvider
+import io.github.rexstarbsv.simplysats.core.data.SecondSourceOutcome
+import io.github.rexstarbsv.simplysats.core.data.WalletNetwork
+import io.github.rexstarbsv.simplysats.core.model.AddressEntry
+import io.github.rexstarbsv.simplysats.core.model.Balance
+import io.github.rexstarbsv.simplysats.core.model.Chain
+import io.github.rexstarbsv.simplysats.core.model.GapStatus
+import io.github.rexstarbsv.simplysats.core.model.HistoryRow
+import io.github.rexstarbsv.simplysats.core.model.ProofState
+import io.github.rexstarbsv.simplysats.core.model.RouteState
+import io.github.rexstarbsv.simplysats.core.model.WalletInfo
+import io.github.rexstarbsv.simplysats.core.vault.DeviceSeal
+
+/**
+ * The scan as the screens read it: balance, the receive address and the address lists, the history rows, and the
+ * notes of the last run, for every saved wallet that has an xpub. A wallet whose backup gate has not passed has no
+ * ledger: nothing is asked about it and it is given no address. [create] builds a wallet's ledger the first time it
+ * is wanted.
+ */
+class LedgerHub(
+    private val wallets: () -> List<WalletInfo>,
+    private val xpubOf: (String) -> String?,
+    private val seals: SealProvider,
+    private val store: LedgerStore,
+    private val clock: () -> Long = System::currentTimeMillis,
+    private val create: (id: String, xpub: String) -> WalletLedger,
+) : AddressBook, HistorySource, LedgerView {
+    private companion object { const val RETRY_AFTER_MILLIS = 5_000L }
+
+    private val ledgers = HashMap<String, WalletLedger>()
+    private val viewedAtOpen = HashMap<String, Long>()
+    private val restoring = HashSet<String>()
+    private val unavailableAt = HashMap<String, Long>()
+
+    /** What asking for a wallet's ledger found: it, no ledger by design, or a saved state that cannot be read now. */
+    private sealed interface Opened {
+        class Have(val ledger: WalletLedger) : Opened
+        data object None : Opened
+        data object Unreadable : Opened
+    }
+
+    @Synchronized
+    private fun open(id: String): Opened {
+        ledgers[id]?.let { return Opened.Have(it) }
+        val info = wallets().firstOrNull { it.id == id } ?: return Opened.None
+        if (!info.backupPassed && id !in restoring) return Opened.None
+        val xpub = xpubOf(id) ?: return Opened.None
+        unavailableAt[id]?.let { if (clock() - it < RETRY_AFTER_MILLIS) return Opened.Unreadable }
+        val made = try { create(id, xpub) }
+        catch (e: StateUnavailable) { return unavailable(id) }
+        catch (e: DeviceSeal.SealFault) { return unavailable(id) }
+        unavailableAt.remove(id)
+        return Opened.Have(made.also { ledgers[id] = it })
+    }
+
+    private fun unavailable(id: String): Opened { unavailableAt[id] = clock(); return Opened.Unreadable }
+
+    fun ledger(id: String): WalletLedger? = (open(id) as? Opened.Have)?.ledger
+
+    /** True when this wallet has a saved history that cannot be read now (busy Keystore, a seal fault, a state that will not open). */
+    fun unreadable(id: String): Boolean = open(id) === Opened.Unreadable
+
+    /** Retry: the next read asks the saved state again at once, not after the pause. */
+    @Synchronized
+    override fun retryHistory(walletId: String) { unavailableAt.remove(walletId) }
+
+    /** The app is closing: every pass under way ends where it is, incomplete. */
+    @Synchronized
+    fun cancelAll() = ledgers.values.forEach { it.cancel() }
+
+    /** Drops what is held for wallets that are not in [keep] (every wallet folder, readable or not), and their state files. */
+    @Synchronized
+    fun prune(keep: Set<String>) {
+        if (keep.isEmpty()) return
+        ledgers.keys.retainAll(keep)
+        store.prune(keep)
+    }
+
+    /** The scan's figures; zero when the wallet has no scan by design; null when its saved history cannot be read ([unreadable]). */
+    fun balance(id: String): Balance? = when (val o = open(id)) {
+        is Opened.Have -> o.ledger.snapshot().let { Balance(it.proven, it.reported, it.immature) }
+        Opened.None -> Balance(0, 0)
+        Opened.Unreadable -> null
+    }
+
+    private fun view(id: String) = ledger(id)?.snapshot()
+
+    private fun entry(l: WalletLedger, snap: LedgerSnapshot, chain: Chain, index: Long, isGap: Boolean): AddressEntry {
+        val address = l.address(chain.index.toLong(), index)
+        val coins = snap.state.coins.filter { it.chain == chain.index.toLong() && it.index == index }
+        val paying = snap.state.txs.filter { t -> t.paid.contains(chain.index.toLong() to index) }
+        val state = when {
+            coins.isEmpty() && paying.isEmpty() -> ProofState.UNUSED
+            coins.any { it.state == CoinState.REPORTED } -> ProofState.REPORTED
+            coins.any { it.state == CoinState.IMMATURE } -> ProofState.IMMATURE
+            coins.isNotEmpty() -> ProofState.PROVEN
+            paying.any { it.state != CoinState.REPORTED } -> ProofState.PROVEN
+            else -> ProofState.REPORTED
+        }
+        return AddressEntry(chain, index.toInt(), address, state, coins.sumOf { it.sats }, seals.address(address), isGap)
+    }
+
+    override fun receiveAddress(walletId: String): AddressEntry? {
+        val l = ledger(walletId) ?: return null
+        val snap = l.snapshot()
+        return entry(l, snap, Chain.RECEIVE, snap.receive.index, false)
+    }
+
+    override fun nextAddress(walletId: String): AddressEntry? {
+        val l = ledger(walletId) ?: return null
+        if (!l.newAddress()) return null
+        return receiveAddress(walletId)
+    }
+
+    override fun outstanding(walletId: String): List<AddressEntry> {
+        val l = ledger(walletId) ?: return emptyList()
+        val snap = l.snapshot()
+        return snap.receive.outstandingIndices.map { entry(l, snap, Chain.RECEIVE, it, false) }
+    }
+
+    override fun list(walletId: String, chain: Chain): List<AddressEntry> {
+        val l = ledger(walletId) ?: return emptyList()
+        val snap = l.snapshot()
+        return when (chain) {
+            Chain.RECEIVE -> {
+                val v = snap.receive
+                val maxPaid = snap.state.txs.flatMap { it.paid }.filter { it.first == 0L }.maxOfOrNull { it.second } ?: -1L
+                val last = minOf(maxOf(v.index + 4, maxPaid), ReceiveGuard.maxIndex(v.provenUsed))
+                (0..last).map { entry(l, snap, Chain.RECEIVE, it, it > v.index) }
+            }
+            Chain.CHANGE -> {
+                val lowest = ReceiveGuard.lowestUnusedChange(snap.state.usedChange)
+                val top = maxOf(snap.state.usedChange.maxOrNull() ?: -1L, lowest)
+                (0..top + 3).map { entry(l, snap, Chain.CHANGE, it, it > top) }
+            }
+        }
+    }
+
+    override fun gap(walletId: String): GapStatus {
+        val v = view(walletId)?.receive ?: return GapStatus(0, ReceiveGuard.LIMIT, ReceiveGuard.LIMIT)
+        return GapStatus(v.outstanding, v.remaining, ReceiveGuard.LIMIT, v.warn, v.stopped, v.mayHaveBeenUsed)
+    }
+
+    override fun xpub(walletId: String): String = xpubOf(walletId).orEmpty()
+
+    override fun page(walletId: String, offset: Int, limit: Int): List<HistoryRow> {
+        val l = ledger(walletId) ?: return emptyList()
+        val snap = l.snapshot()
+        if (offset == 0) {
+            viewedAtOpen[walletId] = snap.state.viewedMillis
+            l.markViewed()
+        }
+        val viewed = viewedAtOpen[walletId] ?: snap.state.viewedMillis
+        val rows = snap.state.txs.sortedWith(
+            compareBy<StoredTx> { if (it.height == 0) 0 else 1 }
+                .thenByDescending { if (it.height == 0) it.firstSeenMillis else it.height.toLong() }
+                .thenBy { it.txid },
+        )
+        return rows.drop(offset).take(limit).map { t ->
+            HistoryRow(
+                txid = t.txid,
+                timeMillis = t.timeSeconds?.let { it * 1000 } ?: t.firstSeenMillis,
+                delta = t.delta,
+                state = when (t.state) {
+                    CoinState.PROVEN -> ProofState.PROVEN
+                    CoinState.IMMATURE -> ProofState.IMMATURE
+                    CoinState.REPORTED -> ProofState.REPORTED
+                },
+                height = t.height.takeIf { it > 0 },
+                seen = t.firstSeenMillis <= viewed,
+            )
+        }
+    }
+
+    override fun status(walletId: String): LedgerStatus {
+        val l = ledger(walletId) ?: return LedgerStatus(Notice.NONE, null, false)
+        val s = l.snapshot()
+        val held = l.pending()
+        val going = l.sending()
+        val beyond = s.beyondWindow
+        return LedgerStatus(s.notice, s.ageMillis, s.running, l.rebuilt, s.sources.badProof.size,
+            sentNotSeen = held.count { it.handedOver && (!it.mayHaveGoneOut || it.id in going) },
+            mayHaveGoneOut = held.count { it.mayHaveGoneOut && it.id !in going },
+            restorePending = s.restorePending, beyondWindowCoins = beyond.size, beyondWindowSats = beyond.sumOf { it.sats },
+            restoreSources = s.sources.restoreAsked, unprovenRows = s.state.txs.count { it.state != CoinState.PROVEN },
+            checkedReceive = l.checkedReceive, checkedChange = l.checkedChange,
+            setAsideHistory = s.setAside.count { it.reason == WatchOnlyScan.SetAsideReason.HISTORY_TOO_LONG },
+            setAsideCrowded = s.setAside.count { it.reason == WatchOnlyScan.SetAsideReason.TOO_MANY_TRANSACTIONS },
+            setAsideLong = s.setAside.filter { it.reason == WatchOnlyScan.SetAsideReason.TRANSACTION_TOO_LARGE }.map { it.txid }.distinct().size,
+            setAsideBudget = s.setAside.count { it.reason == WatchOnlyScan.SetAsideReason.BUSY_BUDGET },
+            coinsUnread = s.setAside.filter { it.reason == WatchOnlyScan.SetAsideReason.COINS_NOT_READ }.sumOf { it.unread },
+            coinsUnreadSats = s.setAside.filter { it.reason == WatchOnlyScan.SetAsideReason.COINS_NOT_READ }.sumOf { it.unreadSats },
+            setAsideLongBy = s.setAside.filter { it.reason == WatchOnlyScan.SetAsideReason.TRANSACTION_TOO_LARGE }.flatMap { it.by }.toSet(),
+            progress = l.progress(),
+            heldCoins = s.held.size, heldSats = s.heldSats, heldSinceMillis = s.held.minOfOrNull { it.lastProvenMillis })
+    }
+
+    override fun deferRestore(walletId: String) {
+        synchronized(this) { restoring += walletId }
+        ledger(walletId)?.deferRestore()
+    }
+
+    override fun acknowledgeUnread(walletId: String) { ledger(walletId)?.acknowledgeUnread() }
+
+    override fun cancel(walletId: String) { ledger(walletId)?.cancel() }
+
+    override fun refresh(walletId: String) {
+        ledger(walletId)?.refresh()
+    }
+
+    override fun releaseHeld(walletId: String): Int = ledger(walletId)?.releaseMayHaveGoneOut() ?: 0
+
+    override fun secondSource(walletId: String): SecondSourceOutcome =
+        ledger(walletId)?.checkWithSecondSource() ?: SecondSourceOutcome.NoCoins
+
+    /** A restore of words just typed: the wallet is not saved yet, and its scan is the one thing asked about it. */
+    override fun restore(walletId: String) {
+        synchronized(this) { restoring += walletId }
+        ledger(walletId)?.restore()
+    }
+}
+
+/** The wallet network of the app: the scan's balance, null when the saved history cannot be read, and the route as the inner one says. */
+class LedgerNetwork(private val inner: WalletNetwork, private val hub: LedgerHub) : WalletNetwork {
+    override fun balance(id: String): Balance? = hub.balance(id)
+    override fun route(): RouteState = inner.route()
+    override fun retryRoute() = inner.retryRoute()
+}

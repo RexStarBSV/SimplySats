@@ -1,0 +1,586 @@
+{
+ "header": {
+  "set": "G3b Import from SimplyCash: m/44'/145'/0' (or a custom path) under standard BIP 32 and under the pre-0.0.80 non-compliant derivation",
+  "source": [
+   {
+    "title": "Upstream wallet source (read only, never run): src/providers/wallet/wallet.ts (parseRecoveryString, makeRecoveryString, getHDPrivateKeyFromRecoveryString, formatMnemonic, autocorrectMnemonic, r_pathIsValid, r_recover, the pre-0.0.80 migration) and package.json (bsv 0.27.0)",
+    "url": "local copy of the upstream MIT repository",
+    "pinned_commit": "local tree as downloaded for the spec",
+    "licence": "MIT, Copyright (c) 2018 Simply Cash Limited. Only behaviour is described; no code is copied."
+   },
+   {
+    "title": "bsv 0.27.0 npm package: lib/hdprivatekey.js (deriveNonCompliantChild) and test/hdkeys.js",
+    "url": "https://unpkg.com/bsv@0.27.0/lib/hdprivatekey.js ; https://unpkg.com/bsv@0.27.0/test/hdkeys.js",
+    "pinned_commit": "npm bsv@0.27.0 (the exact version in the upstream wallet package.json)",
+    "licence": "MIT, Copyright (c) 2018-2019 Yours Inc. and Copyright (c) 2013-2017 BitPay, Inc. (package LICENSE). Fits an MIT repo; keep the notices.",
+    "sha256_of_fetched_bytes": "675cf8df28c92c07fa593fbdbbd8487ee70cfa237bd56a5f7ce6cdb47d99c3ac"
+   },
+   {
+    "title": "BIP 39, Mnemonic code for generating deterministic keys (algorithm text)",
+    "url": "https://raw.githubusercontent.com/bitcoin/bips/master/bip-0039.mediawiki",
+    "pinned_commit": "bitcoin/bips 0d1b892ddb21c22def4af4541bfed7a2a3480e4a (2026-07-24)",
+    "licence": "MIT (the BIP says: \"This BIP falls under the MIT License.\").",
+    "sha256_of_fetched_bytes": "afcbcbed36fe9eb734bd607398a8c124683ded2a75c3830e1b16c47b043a9134"
+   },
+   {
+    "title": "BIP 32, Hierarchical Deterministic Wallets, section Test Vectors",
+    "url": "https://raw.githubusercontent.com/bitcoin/bips/master/bip-0032.mediawiki",
+    "pinned_commit": "bitcoin/bips c0644a054fd1568ecbfc9c2b656ad5200b16ff74 (last change to the file, 2026-03-05)",
+    "licence": "BSD-2-Clause (the BIP says: \"This BIP is licensed under the 2-clause BSD license.\"). Fits an MIT repo; keep this notice with the copied vectors.",
+    "sha256_of_fetched_bytes": "e5e00a8289db2f681052cf24a745320afc225e66b25d1e489a7c884d2fc7f11f"
+   }
+  ],
+  "licence_of_source": "Produced here. Own work, MIT, Copyright (c) 2026 RexStarBSV. The algorithm is described in g3-noncompliant-library.json.",
+  "how_produced": "generators/gen_g3_import.py. Word sets were found by a deterministic search (entropy rule and j recorded per entry) so that some hardened step of the path has a parent private key with a leading zero byte. Seed is standard BIP 39 (the library does PBKDF2 over NFKD words and NFKD \"mnemonic\" + passphrase, 2048 rounds, as BIP 39). Addresses: P2PKH, compressed keys, version 0x00, shown as legacy Base58 (bsv 0.27.0 toString). The upstream app derived 30 per chain (corrected 2026-12-01); 5 are listed here.",
+  "how_cross_checked": "Standard derivation: bitcoinx 0.9 and generators/indep.py agree on every xpub and address. Non-compliant derivation: indep.py and the bitcoinx-based variant agree on every xpub and address, and both reproduce the library's own vector (g3-noncompliant-library.json). 7 of 10 entries differ between the derivations, exactly those with a leading-zero parent.",
+  "rule": "The import derives both, scans both (chain 0 and chain 1, gap limit 30 each, corrected 2026-12-01) and sweeps what it finds. When derivations_differ is false the two sets of keys are the same and are scanned once. SimplySats must reproduce every xpub and address here.",
+  "date": "2026-12-01"
+ },
+ "imports": [
+  {
+   "id": "IMP-01",
+   "what": "zero byte in the master key (depth 0)",
+   "search": {
+    "entropy_rule": "SHA-256(UTF-8 \"simplysats-gold/g3/IMP-01/\" + decimal j)[:16]",
+    "j": 11
+   },
+   "entropy": "63226740d597d42dd677f9bb61775991",
+   "words": "glimpse basket south private later black flush you rocket arm stool castle",
+   "passphrase": "",
+   "path": "m/44'/145'/0'",
+   "recovery_string": "glimpse basket south private later black flush you rocket arm stool castle:m/44'/145'/0':",
+   "seed": "f47d01bfc511af9fa0eed70ee9b1e4d7ba3afcc6deb6141c19dac1251bd8c68bdbad23de7e327b7a2a6821de3d4df21c8d5f89d5719f53ed2b01c997f31ade00",
+   "leading_zero_parents": [
+    {
+     "parent_path": "m",
+     "parent_depth": 0,
+     "leading_zero_bytes": 1,
+     "parent_private_key": "009925036d94c8f89ad17beb405c6aa7163485297aaa77e98f2e23d1acb21666"
+    }
+   ],
+   "derivations_differ": true,
+   "standard": {
+    "account_xpub": "xpub6BiinuYVQc8QqEd7Ao2nyi5cwjecBkHYQa1GFTeXUvwxTtotJmRdxLZcApNDLHQ5fzbmmvXZ54oe9DDJLUbi7YCoFxo9CyNeB6zfB9YN5hB",
+    "chain0_receive": [
+     "14PXoKd325b13Q8hH9MQqHhCEjtV9xjtHR",
+     "1MGnK96a2PJhviHA8KNi6w7LPR9Wv8yCCR",
+     "1CuWozYSL5zMdiFwvRkctmQJxaepvnqshf",
+     "12aZE8LH5m4cSMQoEPN2tihhu7wmebyZjf",
+     "14M1snm5rx2eYH8mgxcLZLEDVdaGXkUHiC"
+    ],
+    "chain1_change": [
+     "12NSKWAvWh1NwEuy8vTWiuxkyovw6JckYY",
+     "1BQXoH8Tiz96jB4aXD2dDPgwr2ehybrY4f",
+     "1FwVf1N5ht7v8Unxjsnm96GKiZe8fGDpMx",
+     "194uJvG7V2qsdkMVBUTr2MuedR2nTHM1zG",
+     "1Pho1TGQYTdYM24TjDCmh29aEimU821kYc"
+    ]
+   },
+   "noncompliant": {
+    "account_xpub": "xpub6BypD4UKfx8A49JRjDwsKi8KRcW48EM9ehWLXTU5E9DqMJkrDDyQLqABUxnVKinANUSkddFJp6wbFiYjWc9BGymffMjsWjEWyhV68ztbUtM",
+    "chain0_receive": [
+     "19cCT1S8TRqsYfhp9fo7UoiawvKRPuM3R",
+     "17D5FDMeq8q1LKm5v8meTAHTpe1pxFeXeB",
+     "1Azg5cErCUErE4zQUtdx5FfyVxbEna41um",
+     "1BxLcXFD7fCBuotQXYV7DYmT2suSXdgZze",
+     "1NzAuGv5FghyMT1dF5pXZHtWqsis4UEaY5"
+    ],
+    "chain1_change": [
+     "1HsQC2wrv37qyaBzDubF546HRVfxcvhyeq",
+     "1CL4oX268ejuJSrugqUkLqbcyEr4SBc8sC",
+     "1HhPTErFQWkjdgCJPG16NJxNtjY7XxvgDk",
+     "1MYk1G2FPZehmfnXr3w61gbTNJ78LQznSQ",
+     "1JYv16LjYaC1PQZsFdCnDT1Hw3zHtUUj8R"
+    ]
+   }
+  },
+  {
+   "id": "IMP-02",
+   "what": "zero byte in m/44' (depth 1)",
+   "search": {
+    "entropy_rule": "SHA-256(UTF-8 \"simplysats-gold/g3/IMP-02/\" + decimal j)[:16]",
+    "j": 13
+   },
+   "entropy": "3c1174c205c1d87454b3dc1138830d1f",
+   "words": "despair merry correct argue budget demand fan knee bachelor series select dinner",
+   "passphrase": "",
+   "path": "m/44'/145'/0'",
+   "recovery_string": "despair merry correct argue budget demand fan knee bachelor series select dinner:m/44'/145'/0':",
+   "seed": "960ade113c048b58aa155332120a98a85cd832d47f863fba2bca43659c09391c9ee58f35e64c41768f65a7d4025841e5532711109f12f904eec881d30f451bc5",
+   "leading_zero_parents": [
+    {
+     "parent_path": "m/44'",
+     "parent_depth": 1,
+     "leading_zero_bytes": 1,
+     "parent_private_key": "00257b47f4b210960430e896c6e90860d10ae55c919d2724e2a0d892e51da927"
+    }
+   ],
+   "derivations_differ": true,
+   "standard": {
+    "account_xpub": "xpub6C8d6QRtSq5JuuryX2jeTbeRKihd96RSUgJxDrUekDCQDyeVS6z6eN18XLkhufVb7r1m1rowBSJ3eHxcJN7ZPDFhgTLS8PF443ZKfQRnY6i",
+    "chain0_receive": [
+     "17PzE86sPguXRVp75Vb3oLyTuNwERvmkh9",
+     "14cWFW4eRLxZafyKaJES9Q4hXbvASECbNM",
+     "12dPwp5XrQxq4LKLNMpKZxKjH1DRCgFFTH",
+     "1JE8hMk7USbihyXMrdG6mkx2rzZ3km8V2c",
+     "1LyvG8V1x7f1k2KceGM8tBUietVhx5ePo4"
+    ],
+    "chain1_change": [
+     "17PxriFcGdk1TAYKRiVnGjndC25Q5poT4U",
+     "1DctxchnPJVyMG7Mekkrx9sJVk9hLR1dCr",
+     "16FuqxEoe8NauHTQ1StAtumB7d9o64nDT5",
+     "1CaDd36K73ykNoYhw7GvCH85kWN4QQ85n5",
+     "13PyWXQ7espJBmcfb2KihpUdEaQGDy2ecW"
+    ]
+   },
+   "noncompliant": {
+    "account_xpub": "xpub6CvqaUM8QfHNzk1aGw5c2265JwrAJZxkXdeanp3mxumDJS6vQ7hu2qrGSfDeMRbNXUk1MFXvpwsFHEJac5KTcQBcfKpVpJW5LxZwsimJNSj",
+    "chain0_receive": [
+     "1CzUQsP2FjXj3DMCCTfthSSemfd2qsyA5C",
+     "1DAAT6kHxZ19HMfKZfafCcW2JffyMCmY4U",
+     "1KiZFPtS1Ww3w8hqDFQx5fqZe7hF3x8GTV",
+     "1CxYYBKHoo8YtrmWXSZcDsTrF33C7sPZK2",
+     "165tk1eVg7BZVoMVM1dic2jpjiL3Hd27no"
+    ],
+    "chain1_change": [
+     "15WWhq2Ffi4J3xi7g8Yq6JMGRQRPMgTaBh",
+     "1MATsNFDLTQ92VtUnkLDyj1JfY9xq1UUAP",
+     "15aXn4FpinDuyAi93Gp3aCX5iUMBgiMSgg",
+     "156Hu6tpymGropgHiArDRnf34i2ZCbH7AT",
+     "1QCKjGcBqPYiMCvpUhYgHXk7wyynNnRUyA"
+    ]
+   }
+  },
+  {
+   "id": "IMP-03",
+   "what": "zero byte in m/44'/145' (depth 2)",
+   "search": {
+    "entropy_rule": "SHA-256(UTF-8 \"simplysats-gold/g3/IMP-03/\" + decimal j)[:16]",
+    "j": 160
+   },
+   "entropy": "8bb9bb36caa05cf6115c98e1c8db9f4e",
+   "words": "merry soccer soap next alarm kitchen earth narrow tide egg treat order",
+   "passphrase": "",
+   "path": "m/44'/145'/0'",
+   "recovery_string": "merry soccer soap next alarm kitchen earth narrow tide egg treat order:m/44'/145'/0':",
+   "seed": "ba0e5ff25f9cfda53c99201097a7e33ec3bd6c10ce5b142d443b9162fc62410184a84ead0956bcd6e1bc9f7eb631a71592ab6f55a36ee1138993c0e32b77a3e9",
+   "leading_zero_parents": [
+    {
+     "parent_path": "m/44'/145'",
+     "parent_depth": 2,
+     "leading_zero_bytes": 1,
+     "parent_private_key": "00ce38d3b49f44af335920945736da2e1066e394f9eb4202f6f4204975fb4e43"
+    }
+   ],
+   "derivations_differ": true,
+   "standard": {
+    "account_xpub": "xpub6CkXdQJsuosrGo5fjBbXauL4UrLN2WdKvoquJwJhNWe7MYGzM7rYWtMTeAx19UTtmQveYfosPUwP3hbgRCznCjnf3njsnsGgqrP7jep5ijg",
+    "chain0_receive": [
+     "1MiGUtihJus7ynFgFxE2HsGVWZTLsNxv3i",
+     "1NZzUi2L88vwKbcvBCTeLqJ12h4C5FLDbc",
+     "1KYTNdfqMpHbG4vqm1WM4SgwYYLiLXXssf",
+     "13Sj3B6iFPBxdjdNf9wWqhdGerAPmp6T7L",
+     "1Gi2rxhmLHE3ptag3M13AQTLJQsf4sjxK2"
+    ],
+    "chain1_change": [
+     "16n95ZcQJFgHyrwLNyYrNsTGbtsm1cKFfw",
+     "1FoFHkNNt4tPy3QV5Ai9FKHji2LmPSWGFF",
+     "13aogoPR779RtW9Z6gGjsEpSjLcXdPsiQ3",
+     "1BmuKvpRo2SLwcJqNF1qx8M7Y3zq4E12QR",
+     "16WQqwkizMhXZPB4Aro7TpGU8bH4eySyKr"
+    ]
+   },
+   "noncompliant": {
+    "account_xpub": "xpub6CkXdQJsuosrFA47FYkE1uppLTTmeoMNiPETu9XHweKG86xRL7SsJH4geRQgxaBAUVqrzPyVQ3DoytzkZCgtZba4rDHiHbZqa69tiUDTuXz",
+    "chain0_receive": [
+     "15UQEBuJv33vVshhPd91ZMf23Hc1hrFpj1",
+     "1PLscSeuyB5e3pdRWeCndyWThSm2Qmpg6K",
+     "14aRmFCK9dqrqf7am7jkAGYAMrvHoUyKgL",
+     "1Nfcj8VijxjULWML259DutzGWuMM5y1ENh",
+     "1GhqJbQvxys1Eh2Fnbgy8sXuswfQg18vGf"
+    ],
+    "chain1_change": [
+     "1EHdwzV1GPPKsXxAk1cZiYSZCLjhR8SL1V",
+     "1Hy1K42z6aUWchLHXf2dhvycunVoi2wSkr",
+     "16rT2fFqwBykTU582yQBauXh5USUeS5AE2",
+     "18wEMY2Y2jBzK7gjmHgVgfv88fsiyuG7KK",
+     "1EyUkF4g2ZRB2VigRjGQt4eRAyqjhKQyb2"
+    ]
+   }
+  },
+  {
+   "id": "IMP-04",
+   "what": "two leading zero bytes in one parent key",
+   "search": {
+    "entropy_rule": "SHA-256(UTF-8 \"simplysats-gold/g3/IMP-04/\" + decimal j)[:16]",
+    "j": 35569
+   },
+   "entropy": "af8e966afe367a4ee1cfc13119eea3cd",
+   "words": "question input one wise guilt cherry mango wealth country sorry pottery onion",
+   "passphrase": "",
+   "path": "m/44'/145'/0'",
+   "recovery_string": "question input one wise guilt cherry mango wealth country sorry pottery onion:m/44'/145'/0':",
+   "seed": "8a55f684af32b6569d4cf600a6a83965f7a69e907c4f3ef064d95e5fa1213b1c65d9cf3e8b279a45596e77591265254b6299973a63b5f17a7529116dd29ef8c0",
+   "leading_zero_parents": [
+    {
+     "parent_path": "m/44'",
+     "parent_depth": 1,
+     "leading_zero_bytes": 2,
+     "parent_private_key": "00003266fbf6dc699460fedae98b22a5f96822b67698a32f0f281013071486ee"
+    }
+   ],
+   "derivations_differ": true,
+   "standard": {
+    "account_xpub": "xpub6BjonTwhgtreZN8NzkcYK3zofjuFHzMJtV8qVNQHcSjWKaBe1Bs65PjRLhmAwcpJakNbyQznjNz7YjndPWKFGTPMa2RCPrULTQYjqPLBT98",
+    "chain0_receive": [
+     "16FXGouvshGozJN5mTyeEirDUSpJ7RsjuP",
+     "19kKBaadrdiGKZDMZuRsSqS2d8c2U9Cgy3",
+     "1GQvd12Apx4LWHbPWjkFpGUKoFky8i79UU",
+     "15AGpkzXqQWDCFRKRxg11kj4EduJF5Aiqu",
+     "16RfsxcS6v5k4CVW5erQp8PHucuuWs4AmG"
+    ],
+    "chain1_change": [
+     "13ByebYpaXP8JStWymwY2bNyPyp6QzMXKz",
+     "16kFDnLp6avv4TXMiowtfgR5gncpx2MWfT",
+     "13hzVZpNBdNxgqYagoQXLHiBcpjoWBXyhS",
+     "18vPmwReuht8cKtVZgPuLs9uditXicDZMn",
+     "1MJuXAmgMCX24Qxh6gMk8sdj7V6XvceVtS"
+    ]
+   },
+   "noncompliant": {
+    "account_xpub": "xpub6D2dwzrSjAxLPGHD7X2ivuXeFr4Rr5apX1HG9bHRWmZgAyA2J5dm4jLiMZai3R1zVf61hojmFnhtuLuYAy1UPLXvy3PaaFzHU33KpW3WgeR",
+    "chain0_receive": [
+     "167AKSfUdbJBzMuKgPCNW4Up2ErL29mhx2",
+     "15SBfp7MWrdcrdF1QyMWbEJMcJEiPa6A7T",
+     "1GzvX7qkTRRB1LBGiNKfvzkPpaU5sNvXJM",
+     "1BfR4kNqu4QVHGpvMA4oELKmr3jDRy8D2E",
+     "1nEdFyfkqwwm8tN4HrNz5D3wcWHUPiGpM"
+    ],
+    "chain1_change": [
+     "1MMEuVHKtEZCC8H2fQeQ8uSx5KhNj1zn2f",
+     "1PCzKJMwgiwTvXz7FDy4XKSctZi2kjAFSr",
+     "16zeSXpg6TnYFmiebko1MEKsaAQH2LpzUg",
+     "1LKbdALyNpti4ivg38u36YFZKLHhgRynvs",
+     "1FR8kxoYqLYB5HuuABwWZTrTgHJx6gHbcX"
+    ]
+   }
+  },
+  {
+   "id": "IMP-05",
+   "what": "zero byte, with a passphrase that holds colons and non-ASCII",
+   "search": {
+    "entropy_rule": "SHA-256(UTF-8 \"simplysats-gold/g3/IMP-05/\" + decimal j)[:16]",
+    "j": 104
+   },
+   "entropy": "9ec9660a8c64d0d0fe2070f9002d3bea",
+   "words": "paddle enroll live boat escape half weasel asthma weekend accident exclude stereo",
+   "passphrase": "pass:wörd:25",
+   "path": "m/44'/145'/0'",
+   "recovery_string": "paddle enroll live boat escape half weasel asthma weekend accident exclude stereo:m/44'/145'/0':pass:wörd:25",
+   "seed": "4d1a37a7ae14411ec853cb080bf38ba6d5739e50e5d6e4dcaaeb86dcb29e97ee6e6d430aa0cfef710e8d8340ace68e21d0b81e28ae158e20af1f7a6317e56fb3",
+   "leading_zero_parents": [
+    {
+     "parent_path": "m/44'",
+     "parent_depth": 1,
+     "leading_zero_bytes": 1,
+     "parent_private_key": "00166d613a9f5ededdd52cd8e5a57ffba55126d43317f07d5ab5ac8c0915fc90"
+    }
+   ],
+   "derivations_differ": true,
+   "standard": {
+    "account_xpub": "xpub6BjhthMWFu5opZyyackAxKdQAzGe3G7BLLAJvdCh7K4DJmzRirqUHF7QjHkapDWYf63DGqoz3HwqRFuTzV9DQfsffkNQk51HzUATgjU4swH",
+    "chain0_receive": [
+     "15pwNR6DpAzsZVEXXT7UF3XsS1ysPBdzP2",
+     "1DLT8ptPNUL7iTdJFgZ8LMNWhsqVPjge8Y",
+     "1EFW4kMPgPvP6nHoZd61yQSWZw5ixU3LFT",
+     "19Wr64VLs7MhEmBYAag5WAXkAfrMFfnF3c",
+     "13K385KGg9fgVGu1a4cQXcam27dynPYqCG"
+    ],
+    "chain1_change": [
+     "1LjRmd71pN5tukQxMYu1rJLkqCPqgFddUh",
+     "16wVUzZ29t2jUERaDz82xmvL6ceeQVRXVE",
+     "1AqQACZ3QUYquCFFYTjyvYtmJddmtzjonX",
+     "18PyrNWtnq8VmZNGsjyJ5fuj6p5XsuXzpF",
+     "1Btzgadg7Savn6Kh8hiW9sYHufDSRQ8fgu"
+    ]
+   },
+   "noncompliant": {
+    "account_xpub": "xpub6Czh3N9YT7Z1jmkcavndLFbRcMovSRVhuu2geCxTCorVjGZByEYDX4BUzZjvVzro6x2Vn353N9XvMVSSB3k9yus2YqZmneq4725CwvTErvT",
+    "chain0_receive": [
+     "1Bg9V88Hhpav35rTP9i9EtBMZfAk5MjtiK",
+     "1AnFS54oTEJse2TRhoEQmyx2sC4zChwkCR",
+     "1Tz6U8SAbgwXh53qC1MCspeE7x3h3hxCi",
+     "1Q1DhAea1vYSNXV6EEiwPJumfoabUqP12K",
+     "1GXSv5kU11NHwyEtU3CN7GSgKgq5cnmtpN"
+    ],
+    "chain1_change": [
+     "1B8x47tQe6U74Wo5kwyq5oYXWRiT5zmwJm",
+     "1NDRQYkXeAUKpirXn6puNZnuCjg1PPpuM6",
+     "14E5yfpRCxuPCqd4rP3kguQAk1TBiX9e7Q",
+     "1HZdtc9cNbhFbGUGTG8a7qK7ByikjheWKX",
+     "1UkuTTQz7cnEd2qKp34M5f5FG6pzkmPgH"
+    ]
+   }
+  },
+  {
+   "id": "IMP-06",
+   "what": "zero byte, 24 words",
+   "search": {
+    "entropy_rule": "SHA-256(UTF-8 \"simplysats-gold/g3/IMP-06/\" + decimal j)[:32]",
+    "j": 68
+   },
+   "entropy": "155cf02f08d1dd1adc2207bc8cce6c6880e748e37105edcf6148756a58a18b45",
+   "words": "best travel armed balance build miracle identify domain route grid only speed attack piece miss camera universe kitchen faith turn pitch express code refuse",
+   "passphrase": "",
+   "path": "m/44'/145'/0'",
+   "recovery_string": "best travel armed balance build miracle identify domain route grid only speed attack piece miss camera universe kitchen faith turn pitch express code refuse:m/44'/145'/0':",
+   "seed": "8c48f482c77addf7b7731eb63823bf10f27e1b54498110fafb2bcd7eb2fa2c66ef0705ef3c6a42c1dbddba2ec011937704bd66e24b9fc09a12f4d4c314ef8ad8",
+   "leading_zero_parents": [
+    {
+     "parent_path": "m/44'/145'",
+     "parent_depth": 2,
+     "leading_zero_bytes": 1,
+     "parent_private_key": "0030da75007d3df4352436810e71650c4d158eccbc33e400f0164c4c8be58e8b"
+    }
+   ],
+   "derivations_differ": true,
+   "standard": {
+    "account_xpub": "xpub6DU8iUYADnVbjkaBz5JFVVAT8GmqKfdEvREDb9R4BnMFXGkRjdLWzhVbQmJvmXbRfqbQy4m5W1H8UiW7BFGd5uvQHU8AfkB5jD4DwmYw8D9",
+    "chain0_receive": [
+     "1A4rfBcr2VtsUz2GZbUKnN1tF5hJB7taMF",
+     "1PFSfEeoYABsToBM5hHCCAm6JGWd3RMwJP",
+     "15L57QdwJjU6hUs2ypvSar5Tsrnjyscnrj",
+     "1BLkqPpja51jfzZMzZCx3RRK8Wb64joivx",
+     "12PZpkc3DxsW5d3PhDJUpjme1zGdZXvE9w"
+    ],
+    "chain1_change": [
+     "1JC3YGiT2HHZ9bb6XBuSrf3RvQMMVAuJXP",
+     "16vL8g1MnG6DhzQJEAhEQQqJAvZYw9pnN6",
+     "1AJmD1k2HYNHdFmgkpu8UfwKhkbT6riwE8",
+     "1PNj9MCdvXzTGXEacdYXwCRmRjEg8HGRJy",
+     "1BLtJiPP2usMgkiyRGt4kTht7XQj1wVA5W"
+    ]
+   },
+   "noncompliant": {
+    "account_xpub": "xpub6DU8iUYADnVbib4sd6y5xaR4gKryeQg1b7N4J95bGtP7Gn7dVVsMNxTCyN1iJeURXVQYJSsyYT84ChabVi46DMK1zozEMoyAzSB8QNyD3uP",
+    "chain0_receive": [
+     "14GE6gdHXbttQ3oVATgTqzMGVg7o1kJTKa",
+     "1PLA5YCMhXP7SuZRXGiTeqjRkWz8i9gwRj",
+     "1GH7P6nAB8P6SzhRFLDugmCJfVtsdyA3A3",
+     "14xNMkMh6gM3okwCDTAgVLTJRqanT3bUzB",
+     "1MDBfcxbjRxQjFAN2iL2QBDswNAmdPQTjL"
+    ],
+    "chain1_change": [
+     "12YxmeTv3bsYsRcmsW7WwDnGapVAZzbhqv",
+     "19Qh9w7uBh2479yyj9k1XBZmvDgsLDDssR",
+     "1CjrdVpLEfwm1RmoEryKw8BJLauy9BFtud",
+     "15gYgXgC6AHkC93TcNt3dU9Z5r4ftspXLq",
+     "16Ham6UA4ZC76WsS7oBGWDFuNPUJrhS65g"
+    ]
+   }
+  },
+  {
+   "id": "IMP-07",
+   "what": "zero byte on a custom path m/44'/0'/0' named in a recovery string",
+   "search": {
+    "entropy_rule": "SHA-256(UTF-8 \"simplysats-gold/g3/IMP-07/\" + decimal j)[:16]",
+    "j": 125
+   },
+   "entropy": "0c2ebe9954a45196d1ebef4ee68ed679",
+   "words": "around invest play power eagle slice element law exclude crucial remain victory",
+   "passphrase": "",
+   "path": "m/44'/0'/0'",
+   "recovery_string": "around invest play power eagle slice element law exclude crucial remain victory:m/44'/0'/0':",
+   "seed": "0f9ab0a9d249767f55e106a062f4474419302677773e981a96f7d0db4831f4f1e7292a79884e5b2f018370adc090f0f4f577b0c04201af3baf2d9c594b237c10",
+   "leading_zero_parents": [
+    {
+     "parent_path": "m/44'/0'",
+     "parent_depth": 2,
+     "leading_zero_bytes": 1,
+     "parent_private_key": "00b3d4e9b3e42c7fe51846cc5632c559224afe24e5ea3489e700e4e73155fe88"
+    }
+   ],
+   "derivations_differ": true,
+   "standard": {
+    "account_xpub": "xpub6DGAtUY5wFdUkUE9NLGabaz7BX4tPhkXCUAetQVmYz5uLkPeU3KpzkAHBbp6XhvenefLC3gpaxwwrEXrXZP3jDjAKFpFNZxmZFQdaB81uRn",
+    "chain0_receive": [
+     "19NChh8UG4PN811qZ4XUqwooXhRDZU1WTf",
+     "1MXRoFRjFRE85o1cPMEjLpf28gZ3jeGnHS",
+     "13HhUnYtzE3iyTLFPhYJFs2snd7gTP98uN",
+     "14HAc7LYiTxydd9fGWgTM1P4XzVhnc8syi",
+     "1CWb1BidkiMgVvs7Fnckos6TMWuER2YP3D"
+    ],
+    "chain1_change": [
+     "16wWubi7mja1Dv7MbZiKLh7DhQKpgWnopg",
+     "1krTmBzXjnqcmca3Bitr9Rumnv8ZWFW1D",
+     "1QHc7QbhdWhmvhWAUE8dPfBKjxtzWkTXsF",
+     "1FPBEndURv9C2SzyWVtvAzUQ9dWsvPE6s8",
+     "1MrUck4MjzZC1sXM8Lrqk5331NhWr6XLF6"
+    ]
+   },
+   "noncompliant": {
+    "account_xpub": "xpub6DGAtUY5wFdUkAVE8w8o79Fz43nPtohsvP8j1KLoaLYfBkKypS4FGoK9zCGPHqpPxxMKHuWFAcshdmgUoSeTK9wR1uqj7bBjteXNdRX9njF",
+    "chain0_receive": [
+     "1DFSJMMGYSRycG6VQPiJK8HAi9Xn38hKm4",
+     "1NqLvruYcabnx4fdpGM762bv3M39keVNwX",
+     "1GKX7bJkYYZWLu83rCzKSY4gYpEJpzAT4p",
+     "18sE25MoSyrNdpPKCrniXtJM2B3TZ68awZ",
+     "1KDjhqYSqXkw7escGqAaK4H7zG1Apne1aA"
+    ],
+    "chain1_change": [
+     "1K4CrYBMg55RV4YX3zRPtfHgGd5z6boHuh",
+     "1ApqjSZ25Dn3fB4pE3wz42cBkg1jyT7pqy",
+     "16abmEHdTAwHtj28Hmu7qJvJVakbTQsy5T",
+     "1QKe6obbq3JUvteZaXsSqcEVyzXcH5CwAz",
+     "1L7nHt6ygNRAzKnxQrvctdGzhuTjB6XRBW"
+    ]
+   }
+  },
+  {
+   "id": "IMP-08",
+   "what": "no zero byte: both derivations agree",
+   "search": {
+    "entropy_rule": "SHA-256(UTF-8 \"simplysats-gold/g3/IMP-08/\" + decimal j)[:16]",
+    "j": 0
+   },
+   "entropy": "5eadefcaf41dc0350e2045d883fadb74",
+   "words": "gadget hunt verify trial swing box decade anger sudden cabin replace try",
+   "passphrase": "",
+   "path": "m/44'/145'/0'",
+   "recovery_string": "gadget hunt verify trial swing box decade anger sudden cabin replace try:m/44'/145'/0':",
+   "seed": "0ca2fcaeeb1c46d551d418797d391e1b7d328259ebd598390fc21c483e32877b4e583e5dc45279fe1e9c73f53a0f91b7b53c0bd52381f11c0eeeca7141883bf5",
+   "leading_zero_parents": [],
+   "derivations_differ": false,
+   "standard": {
+    "account_xpub": "xpub6Bs6cs9yXPYBwP53EudKJu27Vz9qx2StMQqqE9datkH3dNcJRAyUotLhDkZ3toP3MVegUq1YChYoEr6QHiikt6BgcqC5odx5HtQpBQ4Tjn5",
+    "chain0_receive": [
+     "17oKUcdKLUpZWWY5iYPcTVNkLV8gFfcsnH",
+     "1GcEoRW6AaHd5PDU2dNJ8M8LCMhd2NnB6k",
+     "1NF8fBt3ZgDXtQWPYvk9BmCHVkGbzLz1wS",
+     "136XoK18UEYvg2PDkGGaLEtvCQMBuAtjWq",
+     "13EoBG5SfqXLWApU5kKnPjY1YwQvvwsXqN"
+    ],
+    "chain1_change": [
+     "1M7BpevfbecBh3D695xrfUUXodUjtatZ6g",
+     "1ANihojUnb95e3R6kpHWP9mhdEf4K3f8hs",
+     "1Ed5SfApWj7HrxQA11TqtysFi99BfcUq2x",
+     "1NoRnvAtQgX6hHu7M9RnTHo5sYEhwvtczr",
+     "1Cc5b44rphQYCHUzhCFRkeMYPQMHKWtD1i"
+    ]
+   },
+   "noncompliant": {
+    "account_xpub": "xpub6Bs6cs9yXPYBwP53EudKJu27Vz9qx2StMQqqE9datkH3dNcJRAyUotLhDkZ3toP3MVegUq1YChYoEr6QHiikt6BgcqC5odx5HtQpBQ4Tjn5",
+    "chain0_receive": [
+     "17oKUcdKLUpZWWY5iYPcTVNkLV8gFfcsnH",
+     "1GcEoRW6AaHd5PDU2dNJ8M8LCMhd2NnB6k",
+     "1NF8fBt3ZgDXtQWPYvk9BmCHVkGbzLz1wS",
+     "136XoK18UEYvg2PDkGGaLEtvCQMBuAtjWq",
+     "13EoBG5SfqXLWApU5kKnPjY1YwQvvwsXqN"
+    ],
+    "chain1_change": [
+     "1M7BpevfbecBh3D695xrfUUXodUjtatZ6g",
+     "1ANihojUnb95e3R6kpHWP9mhdEf4K3f8hs",
+     "1Ed5SfApWj7HrxQA11TqtysFi99BfcUq2x",
+     "1NoRnvAtQgX6hHu7M9RnTHo5sYEhwvtczr",
+     "1Cc5b44rphQYCHUzhCFRkeMYPQMHKWtD1i"
+    ]
+   }
+  },
+  {
+   "id": "IMP-09",
+   "what": "no zero byte, with a passphrase: both derivations agree",
+   "search": {
+    "entropy_rule": "SHA-256(UTF-8 \"simplysats-gold/g3/IMP-09/\" + decimal j)[:16]",
+    "j": 0
+   },
+   "entropy": "6ba2fd6a751fc61e8d9514f6c24a0519",
+   "words": "hill blood fold tuition wise aunt curve penalty walnut banner life crater",
+   "passphrase": "TREZOR",
+   "path": "m/44'/145'/0'",
+   "recovery_string": "hill blood fold tuition wise aunt curve penalty walnut banner life crater:m/44'/145'/0':TREZOR",
+   "seed": "ee3dffd8e8c5525bf093c5d4026304db639911577c6bbfcc76fb9abb8cf4b2b9d76887be572b100a47e67bf9f683b78caadf9832dc11b78e8be2683d0604cb4f",
+   "leading_zero_parents": [],
+   "derivations_differ": false,
+   "standard": {
+    "account_xpub": "xpub6CNj51z6sjCeuJTiZufDSnBxTPDXNj7pe3zB5ZuBMay5yxHdGBePsJgiuf9Nrop27TEAjQw4qA98RSqyhTaqwvq8aKc3YCZMHRVayxMnmQy",
+    "chain0_receive": [
+     "1QA6gRdDsQatzctaB1xtzYYJSpY18oemT",
+     "1QFuqmU2HKQmaDZu6ZKUtp6EtFZ76heroy",
+     "1BKbictfZbSavBd7U9riTKNRrgrvAfu213",
+     "1KHgxUh74V7pCw47pkwLe7XDCm5pK71uuF",
+     "1EwrHvnXGizM7jtTDaezV3zzwYaEz6Hr5w"
+    ],
+    "chain1_change": [
+     "1D3obJpmGYxRQgAeuy2RJqis9PpznLaCU8",
+     "12sPG6ZX8mSAQubPz6jNrzAFfMzLAGzRJx",
+     "1PAjpiDFDGpHWdBeGFrK3AXmmgYYWrhrQx",
+     "1QB1QaWavbAg4tFq3bs6uxfptWG5kw9o3j",
+     "13nasbg9whVkLjgZ2KeC7cN99r6Kemhp4T"
+    ]
+   },
+   "noncompliant": {
+    "account_xpub": "xpub6CNj51z6sjCeuJTiZufDSnBxTPDXNj7pe3zB5ZuBMay5yxHdGBePsJgiuf9Nrop27TEAjQw4qA98RSqyhTaqwvq8aKc3YCZMHRVayxMnmQy",
+    "chain0_receive": [
+     "1QA6gRdDsQatzctaB1xtzYYJSpY18oemT",
+     "1QFuqmU2HKQmaDZu6ZKUtp6EtFZ76heroy",
+     "1BKbictfZbSavBd7U9riTKNRrgrvAfu213",
+     "1KHgxUh74V7pCw47pkwLe7XDCm5pK71uuF",
+     "1EwrHvnXGizM7jtTDaezV3zzwYaEz6Hr5w"
+    ],
+    "chain1_change": [
+     "1D3obJpmGYxRQgAeuy2RJqis9PpznLaCU8",
+     "12sPG6ZX8mSAQubPz6jNrzAFfMzLAGzRJx",
+     "1PAjpiDFDGpHWdBeGFrK3AXmmgYYWrhrQx",
+     "1QB1QaWavbAg4tFq3bs6uxfptWG5kw9o3j",
+     "13nasbg9whVkLjgZ2KeC7cN99r6Kemhp4T"
+    ]
+   }
+  },
+  {
+   "id": "IMP-10",
+   "what": "the common test words, default path, no passphrase",
+   "entropy": "00000000000000000000000000000000",
+   "words": "abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon about",
+   "passphrase": "",
+   "path": "m/44'/145'/0'",
+   "recovery_string": "abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon about:m/44'/145'/0':",
+   "seed": "5eb00bbddcf069084889a8ab9155568165f5c453ccb85e70811aaed6f6da5fc19a5ac40b389cd370d086206dec8aa6c43daea6690f20ad3d8d48b2d2ce9e38e4",
+   "leading_zero_parents": [],
+   "derivations_differ": false,
+   "standard": {
+    "account_xpub": "xpub6ByHsPNSQXTWZ7PLESMY2FufyYWtLXagSUpMQq7Un96SiThZH2iJB1X7pwviH1WtKVeDP6K8d6xxFzzoaFzF3s8BKCZx8oEDdDkNnp4owAZ",
+    "chain0_receive": [
+     "1mW6fDEMjKrDHvLvoEsaeLxSCzZBf3Bfg",
+     "18Cp2ivkLHyJwHMm9NzDRBh6Gi7m4MC2we",
+     "15Ax9BJRJ4TABF85UsPpz9QvuBpiJhCfsw",
+     "1H53u5dU1axLgun9VxUjQZMBMxW65DazhB",
+     "18rTBsgLJosVgZodepiQ1wFoGFhhMK3iwL"
+    ],
+    "chain1_change": [
+     "1Kx5UGy1vYzZLDFnCb3i7Ey22GvvtZAofn",
+     "1KppryE5x4uenFWhia92bgRdkeTyS3qQMx",
+     "1Af595W3Us1EHWB3dyLu5PVwGoKQswMN1Y",
+     "1NetkCMA8f4SduHt55hkHpiG3fWb88Zju7",
+     "1BwQpYH4K2pAzNt7gzUuYMLanh3RMr1rSy"
+    ]
+   },
+   "noncompliant": {
+    "account_xpub": "xpub6ByHsPNSQXTWZ7PLESMY2FufyYWtLXagSUpMQq7Un96SiThZH2iJB1X7pwviH1WtKVeDP6K8d6xxFzzoaFzF3s8BKCZx8oEDdDkNnp4owAZ",
+    "chain0_receive": [
+     "1mW6fDEMjKrDHvLvoEsaeLxSCzZBf3Bfg",
+     "18Cp2ivkLHyJwHMm9NzDRBh6Gi7m4MC2we",
+     "15Ax9BJRJ4TABF85UsPpz9QvuBpiJhCfsw",
+     "1H53u5dU1axLgun9VxUjQZMBMxW65DazhB",
+     "18rTBsgLJosVgZodepiQ1wFoGFhhMK3iwL"
+    ],
+    "chain1_change": [
+     "1Kx5UGy1vYzZLDFnCb3i7Ey22GvvtZAofn",
+     "1KppryE5x4uenFWhia92bgRdkeTyS3qQMx",
+     "1Af595W3Us1EHWB3dyLu5PVwGoKQswMN1Y",
+     "1NetkCMA8f4SduHt55hkHpiG3fWb88Zju7",
+     "1BwQpYH4K2pAzNt7gzUuYMLanh3RMr1rSy"
+    ]
+   }
+  }
+ ]
+}

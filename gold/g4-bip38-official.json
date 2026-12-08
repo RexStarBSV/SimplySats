@@ -1,0 +1,200 @@
+{
+ "header": {
+  "set": "G4b BIP 38 official test vectors (9): no EC multiply uncompressed (3) and compressed (2); EC multiply uncompressed without (2) and with (2) lot/sequence",
+  "source": [
+   {
+    "title": "BIP 38, Passphrase-protected private key, section Test vectors",
+    "url": "https://raw.githubusercontent.com/bitcoin/bips/master/bip-0038.mediawiki",
+    "pinned_commit": "bitcoin/bips 885c7062cd5142b2aa6ed0ab29108cd90612bc5c (2026-05-20)",
+    "licence": "Public domain (the BIP says: \"This proposal is hereby placed in the public domain.\"). Fits an MIT repo.",
+    "sha256_of_fetched_bytes": "4b9b605ceab78c69d209033db24f252730e680e0b351476f5163d67fc2063c85"
+   }
+  ],
+  "licence_of_source": "Public domain. Fits an MIT repo.",
+  "how_produced": "Parsed from the \"Test vectors\" section of the BIP text. The third no-EC passphrase is written in the BIP as glyphs plus code points; it is stored here from the code points (U+03D2 U+0301 U+0000 U+10400 U+1F4A9). BIP 38 normalises passphrases with NFC. Address, private key hex and, for EC multiply, passfactor, passpoint, seedb and factorb are added from decryption where the BIP does not print them.",
+  "how_cross_checked": "generators/indep.py (written from the BIP text: hashlib scrypt, AES-256 from the cryptography package, pure Python EC) decrypts all 9, re-encrypts the no-EC keys byte for byte, rebuilds every passphrase code from the passphrase and owner entropy, re-encrypts every EC key from its seedb, and rebuilds both confirmation codes. A second decrypt path written separately (pycryptodome scrypt and AES, bitcoinx keys, Base58 and addresses; no shared code) decrypts all 9 to the same WIF and address. The bip38 1.4.1 package (MIT, Meheret Tesfaye Batu), a third-party implementation, decrypts all 9 to the same result (recorded per vector).",
+  "rule": "SimplySats must decrypt each to exactly wif and address, and refuse a wrong passphrase as \"Wrong passphrase\" (spec 6.5).",
+  "date": "2026-12-01"
+ },
+ "vectors": [
+  {
+   "kind": "No compression, no EC multiply",
+   "test": 1,
+   "passphrase": "TestingOneTwoThree",
+   "passphrase_codepoints": "U+0054 U+0065 U+0073 U+0074 U+0069 U+006E U+0067 U+004F U+006E U+0065 U+0054 U+0077 U+006F U+0054 U+0068 U+0072 U+0065 U+0065",
+   "encrypted": "6PRVWUbkzzsbcVac2qwfssoUJAN1Xhrg6bNk8J7Nzm5H7kxEbn2Nh2ZoGg",
+   "wif": "5KN7MzqK5wt2TP1fQCYyHBtDrXdJuXbUzm4A9rKAteGu3Qi5CVR",
+   "private_key": "cbf4b9f70470856bb4f40f80b87edb90865997ffee6df315ab166d713af433a5",
+   "address": "1Jq6MksXQVWzrznvZzxkV6oY57oWXD9TXB",
+   "compressed": false,
+   "cross_check": {
+    "independent_impl": "agrees",
+    "second_decrypt_path": "agrees",
+    "bip38_package_1_4_1": "agrees",
+    "independent_impl_encrypt": "agrees"
+   }
+  },
+  {
+   "kind": "No compression, no EC multiply",
+   "test": 2,
+   "passphrase": "Satoshi",
+   "passphrase_codepoints": "U+0053 U+0061 U+0074 U+006F U+0073 U+0068 U+0069",
+   "encrypted": "6PRNFFkZc2NZ6dJqFfhRoFNMR9Lnyj7dYGrzdgXXVMXcxoKTePPX1dWByq",
+   "wif": "5HtasZ6ofTHP6HCwTqTkLDuLQisYPah7aUnSKfC7h4hMUVw2gi5",
+   "private_key": "09c2686880095b1a4c249ee3ac4eea8a014f11e6f986d0b5025ac1f39afbd9ae",
+   "address": "1AvKt49sui9zfzGeo8EyL8ypvAhtR2KwbL",
+   "compressed": false,
+   "cross_check": {
+    "independent_impl": "agrees",
+    "second_decrypt_path": "agrees",
+    "bip38_package_1_4_1": "agrees",
+    "independent_impl_encrypt": "agrees"
+   }
+  },
+  {
+   "kind": "No compression, no EC multiply",
+   "test": 3,
+   "passphrase": "ϓ\u0000𐐀💩",
+   "passphrase_codepoints": "U+03D2 U+0301 U+0000 U+10400 U+1F4A9",
+   "encrypted": "6PRW5o9FLp4gJDDVqJQKJFTpMvdsSGJxMYHtHaQBF3ooa8mwD69bapcDQn",
+   "wif": "5Jajm8eQ22H3pGWLEVCXyvND8dQZhiQhoLJNKjYXk9roUFTMSZ4",
+   "address": "16ktGzmfrurhbhi6JGqsMWf7TyqK9HNAeF",
+   "compressed": false,
+   "private_key": "64eeab5f9be2a01a8365a579511eb3373c87c40da6d2a25f05bda68fe077b66e",
+   "cross_check": {
+    "independent_impl": "agrees",
+    "second_decrypt_path": "agrees",
+    "bip38_package_1_4_1": "agrees",
+    "independent_impl_encrypt": "agrees"
+   }
+  },
+  {
+   "kind": "Compression, no EC multiply",
+   "test": 1,
+   "passphrase": "TestingOneTwoThree",
+   "passphrase_codepoints": "U+0054 U+0065 U+0073 U+0074 U+0069 U+006E U+0067 U+004F U+006E U+0065 U+0054 U+0077 U+006F U+0054 U+0068 U+0072 U+0065 U+0065",
+   "encrypted": "6PYNKZ1EAgYgmQfmNVamxyXVWHzK5s6DGhwP4J5o44cvXdoY7sRzhtpUeo",
+   "wif": "L44B5gGEpqEDRS9vVPz7QT35jcBG2r3CZwSwQ4fCewXAhAhqGVpP",
+   "private_key": "cbf4b9f70470856bb4f40f80b87edb90865997ffee6df315ab166d713af433a5",
+   "address": "164MQi977u9GUteHr4EPH27VkkdxmfCvGW",
+   "compressed": true,
+   "cross_check": {
+    "independent_impl": "agrees",
+    "second_decrypt_path": "agrees",
+    "bip38_package_1_4_1": "agrees",
+    "independent_impl_encrypt": "agrees"
+   }
+  },
+  {
+   "kind": "Compression, no EC multiply",
+   "test": 2,
+   "passphrase": "Satoshi",
+   "passphrase_codepoints": "U+0053 U+0061 U+0074 U+006F U+0073 U+0068 U+0069",
+   "encrypted": "6PYLtMnXvfG3oJde97zRyLYFZCYizPU5T3LwgdYJz1fRhh16bU7u6PPmY7",
+   "wif": "KwYgW8gcxj1JWJXhPSu4Fqwzfhp5Yfi42mdYmMa4XqK7NJxXUSK7",
+   "private_key": "09c2686880095b1a4c249ee3ac4eea8a014f11e6f986d0b5025ac1f39afbd9ae",
+   "address": "1HmPbwsvG5qJ3KJfxzsZRZWhbm1xBMuS8B",
+   "compressed": true,
+   "cross_check": {
+    "independent_impl": "agrees",
+    "second_decrypt_path": "agrees",
+    "bip38_package_1_4_1": "agrees",
+    "independent_impl_encrypt": "agrees"
+   }
+  },
+  {
+   "kind": "EC multiply, no compression, no lot/sequence numbers",
+   "test": 1,
+   "passphrase": "TestingOneTwoThree",
+   "passphrase_codepoints": "U+0054 U+0065 U+0073 U+0074 U+0069 U+006E U+0067 U+004F U+006E U+0065 U+0054 U+0077 U+006F U+0054 U+0068 U+0072 U+0065 U+0065",
+   "encrypted": "6PfQu77ygVyJLZjfvMLyhLMQbYnu5uguoJJ4kMCLqWwPEdfpwANVS76gTX",
+   "wif": "5K4caxezwjGCGfnoPTZ8tMcJBLB7Jvyjv4xxeacadhq8nLisLR2",
+   "private_key": "a43a940577f4e97f5c4d39eb14ff083a98187c64ea7c99ef7ce460833959a519",
+   "address": "1PE6TQi6HTVNz5DLwB1LcpMBALubfuN2z2",
+   "passphrase_code": "passphrasepxFy57B9v8HtUsszJYKReoNDV6VHjUSGt8EVJmux9n1J3Ltf1gRxyDGXqnf9qm",
+   "compressed": false,
+   "cross_check": {
+    "independent_impl": "agrees",
+    "second_decrypt_path": "agrees",
+    "bip38_package_1_4_1": "agrees",
+    "independent_impl_intermediate_and_encrypt": "agrees"
+   },
+   "passfactor": "c8ff7a1c8c8898a0361e477fa8f0f05c00d07c5d9626f00b03c0140a307c98f4",
+   "passpoint": "020eac136e97ce6bf3e2bceb65d906742f7317b6518c54c64353c43dcc36688c47",
+   "seedb": "99241d58245c883896f80843d2846672d7312e6195ca1a6c",
+   "factorb": "3ccd8eb80d8021af67b0e066af9434d5ce210cc77856b0cb125a09b3e26f5a78"
+  },
+  {
+   "kind": "EC multiply, no compression, no lot/sequence numbers",
+   "test": 2,
+   "passphrase": "Satoshi",
+   "passphrase_codepoints": "U+0053 U+0061 U+0074 U+006F U+0073 U+0068 U+0069",
+   "encrypted": "6PfLGnQs6VZnrNpmVKfjotbnQuaJK4KZoPFrAjx1JMJUa1Ft8gnf5WxfKd",
+   "wif": "5KJ51SgxWaAYR13zd9ReMhJpwrcX47xTJh2D3fGPG9CM8vkv5sH",
+   "private_key": "c2c8036df268f498099350718c4a3ef3984d2be84618c2650f5171dcc5eb660a",
+   "address": "1CqzrtZC6mXSAhoxtFwVjz8LtwLJjDYU3V",
+   "passphrase_code": "passphraseoRDGAXTWzbp72eVbtUDdn1rwpgPUGjNZEc6CGBo8i5EC1FPW8wcnLdq4ThKzAS",
+   "compressed": false,
+   "cross_check": {
+    "independent_impl": "agrees",
+    "second_decrypt_path": "agrees",
+    "bip38_package_1_4_1": "agrees",
+    "independent_impl_intermediate_and_encrypt": "agrees"
+   },
+   "passfactor": "e8a9722cf7988c31f929bd656085ca6470595e068bae22858ea7d84fb4197a99",
+   "passpoint": "022413a674b5bceab5abe0b14ce44dfa7fc6b55ecdbed88e7c50c0b4e953f1e05e",
+   "seedb": "49111e301d94eab339ff9f6822ee99d9f49606db3b47a497",
+   "factorb": "0fb3ec310f941dcad1e7a0abd35d4f8653141a32bcea6091376a067204c858f0"
+  },
+  {
+   "kind": "EC multiply, no compression, lot/sequence numbers",
+   "test": 1,
+   "passphrase": "MOLON LABE",
+   "passphrase_codepoints": "U+004D U+004F U+004C U+004F U+004E U+0020 U+004C U+0041 U+0042 U+0045",
+   "encrypted": "6PgNBNNzDkKdhkT6uJntUXwwzQV8Rr2tZcbkDcuC9DZRsS6AtHts4Ypo1j",
+   "wif": "5JLdxTtcTHcfYcmJsNVy1v2PMDx432JPoYcBTVVRHpPaxUrdtf8",
+   "private_key": "44ea95afbf138356a05ea32110dfd627232d0f2991ad221187be356f19fa8190",
+   "address": "1Jscj8ALrYu2y9TD8NrpvDBugPedmbj4Yh",
+   "passphrase_code": "passphraseaB8feaLQDENqCgr4gKZpmf4VoaT6qdjJNJiv7fsKvjqavcJxvuR1hy25aTu5sX",
+   "confirmation_code": "cfrm38V8aXBn7JWA1ESmFMUn6erxeBGZGAxJPY4e36S9QWkzZKtaVqLNMgnifETYw7BPwWC9aPD",
+   "lot_sequence": "263183/1",
+   "compressed": false,
+   "cross_check": {
+    "independent_impl": "agrees",
+    "second_decrypt_path": "agrees",
+    "bip38_package_1_4_1": "agrees",
+    "confirmation_code": "reproduced by indep.py",
+    "independent_impl_intermediate_and_encrypt": "agrees"
+   },
+   "passfactor": "c3980b33a727ab5f28086b51c7ec4bb1baa6307fb84380cac91939ea29f9b64b",
+   "passpoint": "02a6bf1824208903aa344833d614f7fa3ba46f4f8d57b2e219a1cfac961a9b7395",
+   "seedb": "87a13b07858fa753cd3ab3f1c5eafb5f12579b6c33c9a53f",
+   "factorb": "70d87abdc2e252222e0e573ed7b83971659cd338daf5c881da8bf3ed5dcdf21f"
+  },
+  {
+   "kind": "EC multiply, no compression, lot/sequence numbers",
+   "test": 2,
+   "passphrase": "ΜΟΛΩΝ ΛΑΒΕ",
+   "passphrase_codepoints": "U+039C U+039F U+039B U+03A9 U+039D U+0020 U+039B U+0391 U+0392 U+0395",
+   "encrypted": "6PgGWtx25kUg8QWvwuJAgorN6k9FbE25rv5dMRwu5SKMnfpfVe5mar2ngH",
+   "wif": "5KMKKuUmAkiNbA3DazMQiLfDq47qs8MAEThm4yL8R2PhV1ov33D",
+   "private_key": "ca2759aa4adb0f96c414f36abeb8db59342985be9fa50faac228c8e7d90e3006",
+   "address": "1Lurmih3KruL4xDB5FmHof38yawNtP9oGf",
+   "passphrase_code": "passphrased3z9rQJHSyBkNBwTRPkUGNVEVrUAcfAXDyRU1V28ie6hNFbqDwbFBvsTK7yWVK",
+   "confirmation_code": "cfrm38V8G4qq2ywYEFfWLD5Cc6msj9UwsG2Mj4Z6QdGJAFQpdatZLavkgRd1i4iBMdRngDqDs51",
+   "lot_sequence": "806938/1",
+   "compressed": false,
+   "cross_check": {
+    "independent_impl": "agrees",
+    "second_decrypt_path": "agrees",
+    "bip38_package_1_4_1": "agrees",
+    "confirmation_code": "reproduced by indep.py",
+    "independent_impl_intermediate_and_encrypt": "agrees"
+   },
+   "passfactor": "6d8b90461d423baddbea4fe1cec5a277069a45a33720702e2253fd7894493642",
+   "passpoint": "030a7a6f6536951f1cdf450e9ef6c1f615b904af58f7c17598cec3274e6769d3ef",
+   "seedb": "03b06a1ea7f9219ae364560d7b985ab1fa27025aaa7e427a",
+   "factorb": "68ae89d2e2f567b4ce314e075e04640088f22cdc805e7ce92282be7576e2ee62"
+  }
+ ]
+}

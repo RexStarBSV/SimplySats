@@ -1,0 +1,9 @@
+# Copyright (c) 2026 SimplySats contributors. Licensed under the MIT licence, see LICENSE.
+# The Rust version the release libraries are built with. Install exactly this version and the three Android targets once with
+# rustup (docs/reference/build-and-release.md; the Gradle build sets RUSTUP_AUTO_INSTALL=0 and never downloads them), so two builds of one commit use the same compiler.
+# app/build.gradle.kts refuses to build
+# with another one. Change it only together with a new reproducibility check (docs/reference/build-and-release.md).
+[toolchain]
+channel = "1.97.1"
+profile = "minimal"
+targets = ["aarch64-linux-android", "armv7-linux-androideabi", "x86_64-linux-android"]

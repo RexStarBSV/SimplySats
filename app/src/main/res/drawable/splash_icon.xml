@@ -1,0 +1,28 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Copyright (c) 2026 SimplySats contributors. Licensed under the MIT licence, see LICENSE. -->
+<!-- The static icon of the system splash (Android 12 and newer): the last frame of the start-up animation.
+     288dp canvas, the 100 unit icon box at 1.5 (150dp), centred, inside the 192dp circle the system shows. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="288dp"
+    android:height="288dp"
+    android:viewportWidth="288"
+    android:viewportHeight="288">
+    <group
+        android:scaleX="1.5"
+        android:scaleY="1.5"
+        android:translateX="69"
+        android:translateY="69">
+        <path
+            android:fillColor="@color/splash_tile"
+            android:pathData="M22 0h56a22 22 0 0 1 22 22v56a22 22 0 0 1 -22 22h-56a22 22 0 0 1 -22 -22v-56a22 22 0 0 1 22 -22z" />
+        <path
+            android:pathData="M63.45 32.56c-3.32 -7.75 -28.79 -9.97 -28.79 5.54c0 14.4 28.79 8.86 28.79 24.36c0 14.4 -25.47 13.29 -29.9 4.43"
+            android:strokeColor="@color/splash_ink"
+            android:strokeWidth="9.97"
+            android:strokeLineCap="round"
+            android:strokeLineJoin="round" />
+        <path
+            android:fillColor="@color/splash_ink"
+            android:pathData="M73.42 13.73l3.32 6.64 6.64 3.32 -6.64 3.32 -3.32 6.64 -3.32 -6.64 -6.64 -3.32 6.64 -3.32z" />
+    </group>
+</vector>

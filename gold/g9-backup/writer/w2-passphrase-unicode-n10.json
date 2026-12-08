@@ -1,0 +1,17 @@
+{
+  "format": "simplysats-backup",
+  "version": 1,
+  "created": "2026-12-01",
+  "wallets": [
+    {
+      "name": "Secret",
+      "cold_level": 1,
+      "kind": "words",
+      "words": ["legal", "winner", "thank", "year", "wave", "sausage", "worth", "useful", "legal", "winner", "thank", "year", "wave", "sausage", "worth", "useful", "legal", "winner", "thank", "year", "wave", "sausage", "worth", "title"],
+      "word_count": 24,
+      "path": "m/44'/0'/0'",
+      "has_passphrase": true,
+      "created": "2026-11-29"
+    }
+  ]
+}

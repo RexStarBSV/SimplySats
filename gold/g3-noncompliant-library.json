@@ -1,0 +1,65 @@
+{
+ "header": {
+  "set": "G3a The non-compliant child derivation: the original library's published vector, reproduced",
+  "source": [
+   {
+    "title": "bsv 0.27.0 npm package: lib/hdprivatekey.js (deriveNonCompliantChild) and test/hdkeys.js",
+    "url": "https://unpkg.com/bsv@0.27.0/lib/hdprivatekey.js ; https://unpkg.com/bsv@0.27.0/test/hdkeys.js",
+    "pinned_commit": "npm bsv@0.27.0 (the exact version in the upstream wallet package.json)",
+    "licence": "MIT, Copyright (c) 2018-2019 Yours Inc. and Copyright (c) 2013-2017 BitPay, Inc. (package LICENSE). Fits an MIT repo; keep the notices.",
+    "sha256_of_fetched_bytes": "675cf8df28c92c07fa593fbdbbd8487ee70cfa237bd56a5f7ce6cdb47d99c3ac"
+   },
+   {
+    "title": "bitcore-lib (the original library): 0.13.19 lib/hdprivatekey.js (the old derive), 0.14.0 and 8.25.10 test/hdkeys.js (the published non-compliant vector)",
+    "url": "https://unpkg.com/bitcore-lib@0.13.19/lib/hdprivatekey.js ; https://unpkg.com/bitcore-lib@0.13.19/lib/privatekey.js ; https://unpkg.com/bitcore-lib@0.14.0/test/hdkeys.js ; https://unpkg.com/bitcore-lib@8.25.10/test/hdkeys.js",
+    "pinned_commit": "npm bitcore-lib@0.13.19, @0.14.0, @8.25.10",
+    "licence": "MIT, Copyright (c) 2013-2017 BitPay, Inc. (package LICENSE). Fits an MIT repo; keep the notice.",
+    "sha256_of_fetched_bytes": "797663d4d78aaf721cf0c50d87bbd61ecfcc08b85bda67d345eb84fe016be3f7"
+   },
+   {
+    "title": "BIP 32, Hierarchical Deterministic Wallets, section Test Vectors",
+    "url": "https://raw.githubusercontent.com/bitcoin/bips/master/bip-0032.mediawiki",
+    "pinned_commit": "bitcoin/bips c0644a054fd1568ecbfc9c2b656ad5200b16ff74 (last change to the file, 2026-03-05)",
+    "licence": "BSD-2-Clause (the BIP says: \"This BIP is licensed under the 2-clause BSD license.\"). Fits an MIT repo; keep this notice with the copied vectors.",
+    "sha256_of_fetched_bytes": "e5e00a8289db2f681052cf24a745320afc225e66b25d1e489a7c884d2fc7f11f"
+   },
+   {
+    "title": "Upstream wallet source (read only, never run): src/providers/wallet/wallet.ts (parseRecoveryString, makeRecoveryString, getHDPrivateKeyFromRecoveryString, formatMnemonic, autocorrectMnemonic, r_pathIsValid, r_recover, the pre-0.0.80 migration) and package.json (bsv 0.27.0)",
+    "url": "local copy of the upstream MIT repository",
+    "pinned_commit": "local tree as downloaded for the spec",
+    "licence": "MIT, Copyright (c) 2018 Simply Cash Limited. Only behaviour is described; no code is copied."
+   }
+  ],
+  "licence_of_source": "MIT (bsv 0.27.0: Yours Inc. and BitPay, Inc.; bitcore-lib: BitPay, Inc.) and BSD-2-Clause (BIP 32 vector 3). All fit an MIT repo; keep the notices.",
+  "how_produced": "The vector is copied from test/hdkeys.js, tests \"should use full 32 bytes for private key data that is hashed\" and \"should NOT use full 32 bytes for private key data that is hashed with nonCompliant flag\". It is the same in bitcore-lib 0.14.0, bitcore-lib 8.25.10 and bsv 0.27.0. The root is built from the raw private key and chain code (the tests use testnet; the network does not enter the derived private key). The BIP 32 vector 3 entry is computed here.",
+  "how_cross_checked": "Reproduced by generators/indep.py (pure Python) and by a bitcoinx-based derivation (bitcoinx tweak and public keys, HMAC message built with the stripped key). Both give the library's standard and non-compliant results exactly. BIP 32 vector 3 m/0H: the standard result equals the BIP and the non-compliant result differs, in both implementations.",
+  "algorithm": {
+   "standard_bip32_hardened": "I = HMAC-SHA512(chain_code, 0x00 || ser256(k_par) || ser32(i)); ser256 is always 32 bytes",
+   "noncompliant_hardened": "I = HMAC-SHA512(chain_code, 0x00 || minimal_big_endian(k_par) || ser32(i)); every leading zero byte of k_par is dropped, so the message is 37 - z bytes for z leading zero bytes",
+   "non_hardened": "identical in both: I = HMAC-SHA512(chain_code, serP(K_par) || ser32(i))",
+   "rest": "identical in both: k_child = (IL + k_par) mod n; chain_code_child = IR; a k_child that is invalid moves to index i + 1 in both modes (the library checks k_child only, not IL >= n; probability about 2^-127, no vector can reach it)",
+   "when_they_differ": "only when a parent of a hardened step has a private key whose first byte is 0x00 (about 1 in 256 per hardened step). Once one step differs, every key below it differs.",
+   "source_lines": "bsv 0.27.0 lib/hdprivatekey.js HDPrivateKey.prototype._deriveWithNumber: \"if (hardened && nonCompliant) { var nonZeroPadded = this.privateKey.bn.toBuffer(); data = BufferUtil.concat([buffer.Buffer.from([0]), nonZeroPadded, indexBuffer]) }\". Its origin is bitcore-lib 0.13.x derive(), which used PrivateKey.toBuffer() = this.bn.toBuffer() (unpadded); bitcore-lib 0.14.0 fixed derive as deriveChild and kept the old behaviour as deriveNonCompliantChild. BIP 32 vector 3 was added to the BIP for this bug (it cites bitpay/bitcore-lib#47).",
+   "upstream_use": "The upstream wallet (package.json: bsv 0.27.0) calls new Mnemonic(words).toHDPrivateKey(passphrase).deriveNonCompliantChild(path) for wallets marked compliant = false, and deriveChild(path) otherwise. Its storage migration marks every wallet created before version 0.0.80 as compliant = false. Addresses are always derived below the account with deriveChild(0 or 1).deriveChild(i), non-hardened, so only the hardened steps of the account path can differ."
+  },
+  "rule": "SimplySats must reproduce both results of each vector. The non-compliant derivation exists in SimplySats only inside the import sweep.",
+  "date": "2026-12-01"
+ },
+ "library_vector": {
+  "root_private_key": "00000055378cf5fafb56c711c674143f9b0ee82ab0ba2924f19b64f5ae7cdbfd",
+  "root_chain_code": "9c8a5c863e5941f3d99453e6ba66b328bb17cf0b8dec89ed4fc5ace397a1c089",
+  "root_leading_zero_bytes": 3,
+  "path": "m/44'/0'/0'/0/0'",
+  "standard_child_private_key": "3348069561d2a0fb925e74bf198762acc47dce7db27372257d2d959a9e6f8aeb",
+  "noncompliant_child_private_key": "4811a079bab267bfdca855b3bddff20231ff7044e648514fa099158472df2836",
+  "root_as_mainnet_xprv": "xprv9s21ZrQH143K3ckY9DgU79uMTJkQRLdbCCVDh81SnxTgPzLLGax6uHeBULTtaEtcAvKjXfT7ZWtHzKjTpujMkUd9dDb8msDeAfnJxrgAYhr"
+ },
+ "bip32_vector3_cross_reference": {
+  "seed_hex": "4b381541583be4423346c643850da4b320e46a87ae3d2a4e6da11eba819cd4acba45d239319ac14f863b8d5ab5a0d0c64d2e8a1e7d1457df2e5a3c51c73235be",
+  "master_private_key": "00ddb80b067e0d4993197fe10f2657a844a384589847602d56f0c629c81aae32",
+  "master_leading_zero_bytes": 1,
+  "path": "m/0'",
+  "standard_xprv": "xprv9uPDJpEQgRQfDcW7BkF7eTya6RPxXeJCqCJGHuCJ4GiRVLzkTXBAJMu2qaMWPrS7AANYqdq6vcBcBUdJCVVFceUvJFjaPdGZ2y9WACViL4L",
+  "noncompliant_xprv": "xprv9uPDJpEQgRQfCURKREBmjvADDMr5jtUWMuEfVnbiPCyYkzAeSTAAQe87TiqnSGEsmyzNG87rqVGs9hcYbRYV383aMDhE1cAGGLf6HaiozTW"
+ }
+}

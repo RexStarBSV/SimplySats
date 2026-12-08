@@ -1,0 +1,94 @@
+THIRD-PARTY NOTICES FOR SIMPLYSATS
+
+SimplySats itself is under the MIT licence (the LICENSE file). This file holds the licence texts that must travel with the
+app. NOTICE names every library and component and says which licence each one is used under; this file carries the texts,
+and the licence of every Rust crate linked into the Tor library, one by one.
+
+The same three files, LICENSE, NOTICE and THIRD-PARTY-NOTICES, are inside the app and are shown under More > About and
+licences. This file is made by tools/third_party_notices.py; it is not edited by hand.
+
+======================================================================
+Part 1. Libraries and components of the app
+======================================================================
+
+1.1 Apache License, Version 2.0
+-------------------------------
+
+Applies to the AndroidX libraries (The Android Open Source Project), Jetpack Compose, CameraX, the Kotlin standard library,
+kotlinx.coroutines and the JetBrains annotations (JetBrains s.r.o. and contributors), Guava's listenablefuture and
+auto-value-annotations (Google LLC), ZXing (the ZXing authors), the Inkan engine (RexStarBSV, with the licence of 1.2), and
+the Rust crates of part 2 that name Apache-2.0.
+
+@include tools/notice-texts/apache-2.0.txt
+
+1.2 Inkan engine licence
+------------------------
+
+The files of inkan/ (the Kotlin port of the Inkan Standard, BRC-145) are under this licence. Its conformance vectors are CC0.
+
+@include inkan/LICENSE
+
+1.3 Bouncy Castle Licence
+-------------------------
+
+Applies to org.bouncycastle (bcprov).
+
+@include tools/notice-texts/bouncy-castle.txt
+
+1.4 GNU General Public License, version 2, with the Classpath Exception
+------------------------------------------------------------------------
+
+Applies to com.android.tools:desugar_jdk_libs 2.0.4, the Java library code that the build compiles into the app so that
+newer Java APIs work on older Android versions (its classes are in the app under the package prefix j$). The code comes
+from OpenJDK (https://openjdk.org), repackaged by Google; the source of version 2.0.4 is at https://github.com/google/desugar_jdk_libs/tree/0afb816e1090b754d7d8ad04731cd0ff8424145e (the commit whose VERSION_JDK11.txt says 2.0.4; there is no tag).
+The Classpath Exception below lets this library be linked into an app that is not itself under the GPL; the library's own
+files stay under this licence.
+
+@include tools/notice-texts/gpl-2.0-classpath-exception.txt
+
+1.5 libyuv (BSD-3-Clause)
+-------------------------
+
+Applies to libyuv, compiled into libimage_processing_util_jni.so of CameraX (androidx.camera:camera-core). Source:
+https://chromium.googlesource.com/libyuv/libyuv/.
+
+@include tools/notice-texts/libyuv.txt
+
+1.6 The BIP 39 English word list (MIT)
+--------------------------------------
+
+core/src/main/resources/bip39-english.txt is copied from python-mnemonic (the Trezor project). The nine other lists
+(bip39-chinese_simplified.txt, -chinese_traditional, -czech, -french, -italian, -japanese, -korean, -portuguese,
+-spanish) are the official files of bitcoin/bips, bip-0039, which BIP 39 publishes under the MIT licence; their SHA-256
+sums are in docs/reference/keys-and-paths.md.
+
+The ten lists are published in the bitcoin/bips repository under bip-0039/. That repository has no licence file; BIP 39
+itself states "License: MIT" and "This BIP falls under the MIT License." and names its authors Marek Palatinus, Pavol
+Rusnak, Aaron Voisine and Sean Bowe, without a copyright year or holder line. The MIT terms below are the standard
+text; the copyright line is the one python-mnemonic carries for the English list.
+
+Copyright (c) 2013 Pavol Rusnak
+
+@include tools/notice-texts/mit-terms.txt
+
+1.7 age (BSD-3-Clause)
+----------------------
+
+The bundled decryption tool is age v1.2.1 (filippo.io/age). The same text is beside the tool in the folder the app writes.
+
+@include app/src/main/assets/decrypt/AGE-LICENSE.txt
+
+1.8 Go, and the Go modules compiled into the age tool
+-----------------------------------------------------
+
+@include app/src/main/assets/decrypt/GO-LICENSES.txt
+
+======================================================================
+Part 2. Rust crates in the Tor library (libsimplysats_tor.so)
+======================================================================
+
+The Tor library is built from tor-shim/, which compiles Arti, the Rust Tor implementation of the Tor Project, together
+with the crates below. They are exactly the crates of tor-shim/Cargo.lock that reach the library for the three Android
+targets (aarch64-linux-android, armv7-linux-androideabi, x86_64-linux-android) through normal dependencies. Each crate is
+used under the licence named for it; its source is the crate of that name and version on crates.io (the checksums are in
+tor-shim/Cargo.lock). Crates that are MPL-2.0 are used unchanged, and their source is available there.

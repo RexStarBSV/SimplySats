@@ -1,0 +1,44 @@
+{
+  "format": "simplysats-backup",
+  "version": 1,
+  "created": "2026-12-01",
+  "wallets": [
+    {
+      "name": "Everyday",
+      "cold_level": 1,
+      "kind": "words",
+      "words": ["abandon", "abandon", "abandon", "abandon", "abandon", "abandon", "abandon", "abandon", "abandon", "abandon", "abandon", "about"],
+      "word_count": 12,
+      "path": "m/44'/0'/0'",
+      "has_passphrase": false,
+      "seal": "ik120a2d9aea481c1e1",
+      "created": "2026-11-30"
+    },
+    {
+      "name": "Paper",
+      "cold_level": 2,
+      "kind": "watch",
+      "xpub": "xpub6CfuVE8s2cAQijg7nqYKFoEu7AqkAfMNNMufV7utCmDjMjQZwM9RtN9PHxvBK4gkLWRyu8Xs6jh4TwRz8EYiFjWb8bxDMynAwyHZFxwzvkZ",
+      "seal": "ik109c8ad829c1473f1",
+      "created": "2026-11-27"
+    },
+    {
+      "name": "Secret",
+      "cold_level": 1,
+      "kind": "words",
+      "words": ["legal", "winner", "thank", "year", "wave", "sausage", "worth", "useful", "legal", "winner", "thank", "year", "wave", "sausage", "worth", "useful", "legal", "winner", "thank", "year", "wave", "sausage", "worth", "title"],
+      "word_count": 24,
+      "path": "m/44'/0'/0'",
+      "has_passphrase": true,
+      "created": "2026-11-29"
+    },
+    {
+      "name": "Signer",
+      "cold_level": 3,
+      "kind": "watch",
+      "xpub": "xpub6CAzShWx2MuZwVxHdXQhSbyGb3DM6vLeNeqNVqFJBpbioYB2NytmBPSL4BKWpvSnKz2T36obQMghidDz4MnicBTuecFTiSQ1CJM9xkfFiAw",
+      "seal": "ik1c1a5b5771178cf74",
+      "created": "2026-11-28"
+    }
+  ]
+}

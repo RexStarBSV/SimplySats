@@ -1,0 +1,83 @@
+{
+  "account_ref": "std-1",
+  "cases": {
+    "no_25th_word": {
+      "account_xpub": "xpub6BosfCnifzxcFwrSzQiqu2DBVTshkCXacvNsWGYJVVhhawA7d4R5WSWGFNbi8Aw6ZRc1brxMyWMzG3DSSSSoekkudhUd9yLb6qx39T9nMdj",
+      "first_address": "1LqBGSKuX5yYUonjxT5qGfpUsXKYYWeabA",
+      "keycheck_pubkey": "03aaeb52dd7494c361049de67cc680e83ebcbbbdbeb13637d92cd845f70308af5e",
+      "passphrase": "",
+      "payload_text": "{\"export\":{\"body\":{\"account_label\":\"My wallet\",\"account_pubkey\":\"03774c910fcf07fa96886ea794f0d5caed9afe30b44b83f7e213bb92930e7df4bd\",\"account_ref\":\"std-1\",\"device\":\"03bded9199f133691930edaff42fc585e32846ffde67a36b6400a7914abab9f871\",\"instance\":\"02a64db41e2968c849c2a5615ba0d6e816734a6d3e6ea6ecd6f3acb7d59daa9102\",\"mode\":\"standard\",\"name\":\"Phone\",\"type\":\"cold-signer-export\",\"v\":1,\"xpub\":\"xpub6BosfCnifzxcFwrSzQiqu2DBVTshkCXacvNsWGYJVVhhawA7d4R5WSWGFNbi8Aw6ZRc1brxMyWMzG3DSSSSoekkudhUd9yLb6qx39T9nMdj\"},\"sig\":\"30440220137533fad871b142f3cc5049a21f0068372b77b36ffb71c08641183d02461a1f022059b09ebcc93e6bdd911b90fee5c41580c4240ea53317147a0c11b7ba2de84179\"},\"keycheck\":{\"challenge_sha256\":\"e34da963f00d3444a6e8546b952d291cec3afeb5dbd9a5b8329628417e8279d2\",\"pubkey\":\"03aaeb52dd7494c361049de67cc680e83ebcbbbdbeb13637d92cd845f70308af5e\",\"signature\":\"IMOrr9u0i2qrVDiRuYuOiR4JArPYSCV9QSSekN0q5/VUXPipVkHqlgulF7Pmk1b7MO9nD4Ar8BDe03QssDKxeN8=\"},\"type\":\"cold-signer-export-keycheck\",\"v\":2}"
+    },
+    "with_25th_word": {
+      "account_xpub": "xpub6CYaZjrsx3Sa2sbnGAf6tvyJGq6293Vat3RZQfB2Fxx1emaEc9xPArhWuKKbDBo9c3TZRuK29Vf3utw9Erzv9bxdLcM2qDi2tkB6L9xerYH",
+      "first_address": "1CEmtf4KKkbr7pnEXWatJsRcBXx37Z2RkD",
+      "keycheck_pubkey": "03b32d80b20892e6ba8db0215887668520b85b52518dca84cd34df9ea1d274651d",
+      "passphrase": "vector 25th word",
+      "payload_text": "{\"export\":{\"body\":{\"account_label\":\"My wallet\",\"account_pubkey\":\"02f720b7325b775b73a01735efdbc9ccd991461106e218bd64dabe97dadb805257\",\"account_ref\":\"std-1\",\"device\":\"02648e69c4eb5870c1344239f2b4c4ae3f610631135e32222fee0e4e570a2a8dc3\",\"instance\":\"02a64db41e2968c849c2a5615ba0d6e816734a6d3e6ea6ecd6f3acb7d59daa9102\",\"mode\":\"standard\",\"name\":\"Phone\",\"type\":\"cold-signer-export\",\"v\":1,\"xpub\":\"xpub6CYaZjrsx3Sa2sbnGAf6tvyJGq6293Vat3RZQfB2Fxx1emaEc9xPArhWuKKbDBo9c3TZRuK29Vf3utw9Erzv9bxdLcM2qDi2tkB6L9xerYH\"},\"sig\":\"304402207e143ef87d807634298546e295ce1764a67100806386d8caf025f859ab4de56202207ae226f2f3ddc61c4de1a0da54b508fff7ece4dd3c9614fc55482ffbae376592\"},\"keycheck\":{\"challenge_sha256\":\"e34da963f00d3444a6e8546b952d291cec3afeb5dbd9a5b8329628417e8279d2\",\"pubkey\":\"03b32d80b20892e6ba8db0215887668520b85b52518dca84cd34df9ea1d274651d\",\"signature\":\"Hy84xQ1uIYIrY58b9grKR7VVhyGW+f2b98cc+2sa+01DBDqjtjGCuGE3xqD1AIga3YLC1Co2u/2W24Y1IPn35Tg=\"},\"type\":\"cold-signer-export-keycheck\",\"v\":2}"
+    }
+  },
+  "challenge_text": "BSV address ownership challenge v1\nPurpose: Signer key check\nVerifier: My wallet\nNetwork: mainnet\nNonce: 0123456789abcdef0123456789abcdef\nIssued: 2026-11-13T10:00:00Z\nExpires: 2026-11-13T10:15:00Z",
+  "comment": "Standard account pairing v2 vectors (PROTOCOL.md 7.7). The BIP39 test words; the second case adds a 25th word. payload_text is the exact text the Signer shows (canonical JSON). The v1 export inside it is the one in standard_account_vectors.json.",
+  "instance": "02a64db41e2968c849c2a5615ba0d6e816734a6d3e6ea6ecd6f3acb7d59daa9102",
+  "invite_v2_text": "{\"account_label\":\"My wallet\",\"account_ref\":\"std-1\",\"instance\":\"02a64db41e2968c849c2a5615ba0d6e816734a6d3e6ea6ecd6f3acb7d59daa9102\",\"instance_name\":\"My wallet\",\"keycheck\":{\"challenge\":\"BSV address ownership challenge v1\\nPurpose: Signer key check\\nVerifier: My wallet\\nNetwork: mainnet\\nNonce: 0123456789abcdef0123456789abcdef\\nIssued: 2026-11-13T10:00:00Z\\nExpires: 2026-11-13T10:15:00Z\",\"network\":\"mainnet\"},\"mode\":\"standard\",\"type\":\"cold-signer-invite\",\"v\":2}",
+  "mnemonic": "abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon about",
+  "name": "Phone",
+  "refusals": [
+    {
+      "invite_text": "{\"account_label\":\"My wallet\",\"account_ref\":\"std-1\",\"instance\":\"02a64db41e2968c849c2a5615ba0d6e816734a6d3e6ea6ecd6f3acb7d59daa9102\",\"instance_name\":\"My wallet\",\"keycheck\":{\"challenge\":\"BSV address ownership challenge v1\\nPurpose: Prove a lock\\nVerifier: My wallet\\nNetwork: mainnet\\nNonce: 0123456789abcdef0123456789abcdef\\nIssued: 2026-11-13T10:00:00Z\\nExpires: 2026-11-13T10:15:00Z\",\"network\":\"mainnet\"},\"mode\":\"standard\",\"type\":\"cold-signer-invite\",\"v\":2}",
+      "name": "wrong_purpose"
+    },
+    {
+      "invite_text": "{\"account_label\":\"My wallet\",\"account_ref\":\"std-1\",\"instance\":\"02a64db41e2968c849c2a5615ba0d6e816734a6d3e6ea6ecd6f3acb7d59daa9102\",\"instance_name\":\"My wallet\",\"keycheck\":{\"challenge\":\"BSV address ownership challenge v1\\nPurpose: signer key check\\nVerifier: My wallet\\nNetwork: mainnet\\nNonce: 0123456789abcdef0123456789abcdef\\nIssued: 2026-11-13T10:00:00Z\\nExpires: 2026-11-13T10:15:00Z\",\"network\":\"mainnet\"},\"mode\":\"standard\",\"type\":\"cold-signer-invite\",\"v\":2}",
+      "name": "purpose_wrong_case"
+    },
+    {
+      "invite_text": "{\"account_label\":\"My wallet\",\"account_ref\":\"std-1\",\"instance\":\"02a64db41e2968c849c2a5615ba0d6e816734a6d3e6ea6ecd6f3acb7d59daa9102\",\"instance_name\":\"My wallet\",\"keycheck\":{\"challenge\":\"BSV address ownership challenge v1\\nVerifier: My wallet\\nNetwork: mainnet\\nNonce: 0123456789abcdef0123456789abcdef\\nIssued: 2026-11-13T10:00:00Z\\nExpires: 2026-11-13T10:15:00Z\",\"network\":\"mainnet\"},\"mode\":\"standard\",\"type\":\"cold-signer-invite\",\"v\":2}",
+      "name": "no_purpose"
+    },
+    {
+      "invite_text": "{\"account_label\":\"My wallet\",\"account_ref\":\"std-1\",\"instance\":\"02a64db41e2968c849c2a5615ba0d6e816734a6d3e6ea6ecd6f3acb7d59daa9102\",\"instance_name\":\"My wallet\",\"keycheck\":{\"challenge\":\"BSV address ownership challenge v1\\nPurpose: Signer key check\\nVerifier: My wallet\\nNetwork: testnet\\nNonce: 0123456789abcdef0123456789abcdef\\nIssued: 2026-11-13T10:00:00Z\\nExpires: 2026-11-13T10:15:00Z\",\"network\":\"testnet\"},\"mode\":\"standard\",\"type\":\"cold-signer-invite\",\"v\":2}",
+      "name": "other_network"
+    },
+    {
+      "invite_text": "{\"account_label\":\"My wallet\",\"account_ref\":\"std-1\",\"instance\":\"02a64db41e2968c849c2a5615ba0d6e816734a6d3e6ea6ecd6f3acb7d59daa9102\",\"instance_name\":\"My wallet\",\"keycheck\":{\"challenge\":\"BSV address ownership challenge v1\\nPurpose: Signer key check\\nVerifier: My wallet\\nNetwork: testnet\\nNonce: 0123456789abcdef0123456789abcdef\\nIssued: 2026-11-13T10:00:00Z\\nExpires: 2026-11-13T10:15:00Z\",\"network\":\"mainnet\"},\"mode\":\"standard\",\"type\":\"cold-signer-invite\",\"v\":2}",
+      "name": "challenge_network_differs"
+    },
+    {
+      "invite_text": "{\"account_label\":\"My wallet\",\"account_ref\":\"std-1\",\"instance\":\"02a64db41e2968c849c2a5615ba0d6e816734a6d3e6ea6ecd6f3acb7d59daa9102\",\"instance_name\":\"My wallet\",\"keycheck\":{\"challenge\":\"BSV address ownership challenge v1\\nPurpose: Signer key check\\nVerifier: My wallet\\nNetwork: mainnet\\nNonce: 0123456789abcdef0123456789abcdef\\nIssued: 2026-11-13T10:00:00Z\\nExpires: 2026-11-13T10:15:00Z\",\"network\":\"mainnet\"},\"mode\":\"standard\",\"policy\":null,\"type\":\"cold-signer-invite\",\"v\":2}",
+      "name": "extra_member"
+    },
+    {
+      "invite_text": "{\"account_label\":\"My wallet\",\"account_ref\":\"std-1\",\"instance\":\"02a64db41e2968c849c2a5615ba0d6e816734a6d3e6ea6ecd6f3acb7d59daa9102\",\"instance_name\":\"My wallet\",\"keycheck\":{\"challenge\":\"BSV address ownership challenge v1\\nPurpose: Signer key check\\nVerifier: My wallet\\nNetwork: mainnet\\nNonce: 0123456789abcdef0123456789abcdef\\nIssued: 2026-11-13T10:00:00Z\\nExpires: 2026-11-13T10:15:00Z\",\"network\":\"mainnet\",\"note\":\"x\"},\"mode\":\"standard\",\"type\":\"cold-signer-invite\",\"v\":2}",
+      "name": "extra_keycheck_member"
+    },
+    {
+      "invite_text": "{\"account_label\":\"My wallet\",\"account_ref\":\"std-1\",\"instance\":\"02a64db41e2968c849c2a5615ba0d6e816734a6d3e6ea6ecd6f3acb7d59daa9102\",\"instance_name\":\"My wallet\",\"mode\":\"standard\",\"type\":\"cold-signer-invite\",\"v\":2}",
+      "name": "missing_keycheck"
+    },
+    {
+      "invite_text": "{\"account_label\":\"My wallet\",\"account_ref\":\"std-1\",\"instance\":\"02a64db41e2968c849c2a5615ba0d6e816734a6d3e6ea6ecd6f3acb7d59daa9102\",\"instance_name\":\"My wallet\",\"keycheck\":{\"challenge\":\"BSV address ownership challenge v1\\nPurpose: Signer key check\\nVerifier: My wallet\\nNetwork: mainnet\\nNonce: 0123456789abcdef0123456789abcdef\\nIssued: 2026-11-13T10:00:00Z\\nExpires: 2026-11-13T10:15:00Z\",\"network\":\"mainnet\"},\"mode\":\"standard\",\"type\":\"cold-signer-invite\",\"v\":2.0}",
+      "name": "v_as_2_0"
+    },
+    {
+      "invite_text": "{\"account_label\":\"My wallet\",\"account_ref\":\"std-1\",\"instance\":\"02a64db41e2968c849c2a5615ba0d6e816734a6d3e6ea6ecd6f3acb7d59daa9102\",\"instance_name\":\"My wallet\",\"keycheck\":{\"challenge\":\"BSV address ownership challenge v1\\nPurpose: Signer key check\\nVerifier: My wallet\\nNetwork: mainnet\\nNonce: 0123456789abcdef0123456789abcdef\\nIssued: 2026-11-13T10:00:00Z\\nExpires: 2026-11-13T10:15:00Z\",\"network\":\"mainnet\"},\"mode\":\"standard\",\"type\":\"cold-signer-invite\",\"v\":\"2\"}",
+      "name": "v_as_string"
+    },
+    {
+      "invite_text": "{\"account_label\":\"My wallet\",\"account_ref\":\"std-1\",\"instance\":\"02a64db41e2968c849c2a5615ba0d6e816734a6d3e6ea6ecd6f3acb7d59daa9102\",\"instance_name\":\"My wallet\",\"keycheck\":{\"challenge\":\"BSV address ownership challenge v1\\nPurpose: Signer key check\\nVerifier: My wallet\\nNetwork: mainnet\\nNonce: 0123456789abcdef0123456789abcdef\\nIssued: 2026-11-13T10:00:00Z\\nExpires: 2026-11-13T10:15:00Z\",\"network\":\"mainnet\"},\"mode\":\"standard\",\"type\":\"cold-signer-invite\",\"v\":3}",
+      "name": "v_3"
+    },
+    {
+      "invite_text": "{\"account_label\":\"My wallet\",\"account_ref\":\"std-1\",\"instance\":\"02a64db41e2968c849c2a5615ba0d6e816734a6d3e6ea6ecd6f3acb7d59daa9102\",\"instance_name\":\"My wallet\",\"keycheck\":{\"challenge\":\"BSV address ownership challenge v1\\nPurpose: Signer key check\\nVerifier: My wallet\\nAddress: 1LqBGSKuX5yYUonjxT5qGfpUsXKYYWeabA\\nNetwork: mainnet\\nNonce: 0123456789abcdef0123456789abcdef\\nIssued: 2026-11-13T10:00:00Z\\nExpires: 2026-11-13T10:15:00Z\",\"network\":\"mainnet\"},\"mode\":\"standard\",\"type\":\"cold-signer-invite\",\"v\":2}",
+      "name": "address_line"
+    },
+    {
+      "invite_text": "{\"account_label\":\"My wallet\",\"account_ref\":\"std-1\",\"instance\":\"02a64db41e2968c849c2a5615ba0d6e816734a6d3e6ea6ecd6f3acb7d59daa9102\",\"instance_name\":\"My wallet\",\"keycheck\":{\"challenge\":\"BSV address ownership challenge v1\\nPurpose: Signer key check\\nVerifier: My wallet\\nNetwork: mainnet\\nNonce: 0123456789abcdef0123456789abcdef\\nIssued: 2026-11-13T10:00:00Z\\nExpires: 2027-11-13T10:15:00Z\",\"network\":\"mainnet\"},\"mode\":\"standard\",\"type\":\"cold-signer-invite\",\"v\":2}",
+      "name": "window_too_long"
+    },
+    {
+      "invite_text": "{\"account_label\":\"My wallet\",\"account_ref\":\"std-1\",\"instance\":\"02a64db41e2968c849c2a5615ba0d6e816734a6d3e6ea6ecd6f3acb7d59daa9102\",\"instance_name\":\"My wallet\",\"keycheck\":{\"challenge\":\"BSV address ownership challenge v1\\nPurpose: Signer key check\\nVerifier: My wallet\\nNetwork: mainnet\\nNonce: 0123456789abcdef0123456789abcdef\\nIssued: 2026-11-13T10:00:00Z\\nExpires: 2026-11-13T10:15:00Z\\n\",\"network\":\"mainnet\"},\"mode\":\"standard\",\"type\":\"cold-signer-invite\",\"v\":2}",
+      "name": "challenge_not_normal"
+    }
+  ]
+}

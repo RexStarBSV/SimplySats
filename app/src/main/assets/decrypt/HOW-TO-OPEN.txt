@@ -1,0 +1,62 @@
+Open your SimplySats backup file without SimplySats
+====================================================
+
+Your backup file (simplysats-backup-YYYY-MM-DD.age) is an age file. This folder holds age, a small open tool that opens it
+on a computer. You need the backup password. Nobody can reset it.
+
+1. Check the tool
+-----------------
+Compare the tool's SHA-256 hash with the line for it in SHA256SUMS (in this folder).
+
+  Windows:  certutil -hashfile age-windows-amd64.exe SHA256
+  Linux:    sha256sum -c SHA256SUMS --ignore-missing
+  macOS:    shasum -a 256 age-darwin-arm64
+
+Use the file for your computer:
+
+  Windows (64-bit)                      age-windows-amd64.exe
+  Linux on a usual PC                   age-linux-amd64
+  Linux on ARM (Raspberry Pi 4 or 5)    age-linux-arm64
+  macOS, Apple Silicon (M1 and later)   age-darwin-arm64
+  macOS, Intel                          age-darwin-amd64
+
+2. Open the file
+----------------
+Copy the backup file into this folder, then open a terminal in this folder.
+
+Windows (PowerShell or Command Prompt):
+
+  .\age-windows-amd64.exe -d -o backup.json simplysats-backup-YYYY-MM-DD.age
+
+  If Windows says "Windows protected your PC": More info, then Run anyway, only after the hash matched.
+
+Linux:
+
+  chmod +x age-linux-amd64
+  ./age-linux-amd64 -d -o backup.json simplysats-backup-YYYY-MM-DD.age
+
+macOS:
+
+  chmod +x age-darwin-arm64
+  xattr -d com.apple.quarantine age-darwin-arm64
+  ./age-darwin-arm64 -d -o backup.json simplysats-backup-YYYY-MM-DD.age
+
+Type the backup password when asked. If you already have age installed, this does the same:
+
+  age -d -o backup.json simplysats-backup-YYYY-MM-DD.age
+
+If you used the 6 word phrase, type it in lower case with one space between the words.
+
+3. Read it
+----------
+backup.json is plain text. "words" are your BIP 39 words. "has_passphrase" says whether a 25th word is also needed (it is never
+in the file). "xpub" is the public account key of a watch-only record. Attached PDF sheets are in "attachments", in base64.
+
+To write the attached PDF sheets out as files (needs jq and base64, on Linux or macOS):
+
+  jq -r '.attachments[] | [.name, .data] | @tsv' backup.json | while IFS=$'\t' read -r n d; do printf %s "$d" | base64 -d > "$n"; done
+
+WARNING: backup.json holds your words. Anyone who reads it can spend your coins. Delete it when you are done, and never leave
+it in a cloud folder. A "words" PDF is as secret as the words.
+
+age is free software (BSD-3-Clause, filippo.io/age v1.2.1). Its licence is AGE-LICENSE.txt.

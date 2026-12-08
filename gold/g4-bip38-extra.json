@@ -1,0 +1,419 @@
+{
+ "header": {
+  "set": "G4c BIP 38 extra: EC multiply compressed, and the leading-zero set for every fixed-width value",
+  "source": [
+   {
+    "title": "BIP 38, Passphrase-protected private key, section Test vectors",
+    "url": "https://raw.githubusercontent.com/bitcoin/bips/master/bip-0038.mediawiki",
+    "pinned_commit": "bitcoin/bips 885c7062cd5142b2aa6ed0ab29108cd90612bc5c (2026-05-20)",
+    "licence": "Public domain (the BIP says: \"This proposal is hereby placed in the public domain.\"). Fits an MIT repo.",
+    "sha256_of_fetched_bytes": "4b9b605ceab78c69d209033db24f252730e680e0b351476f5163d67fc2063c85"
+   }
+  ],
+  "licence_of_source": "Produced here from the BIP 38 text (public domain). Own work, MIT, Copyright (c) 2026 RexStarBSV.",
+  "how_produced": "generators/gen_g4_wif_bip38.py. Owner salts and seedb values are SHA-256 of fixed tags (recorded via owner_salt and seedb); searches pick the first salt, lot/sequence or seedb that puts a zero byte at the front of passfactor, factorb or the final key. Lot numbers come from 100000 upward. Passphrases are NFC as BIP 38 says.",
+  "how_cross_checked": "generators/indep.py encrypts, decrypts and rebuilds the confirmation code of every entry. A second decrypt path written separately (pycryptodome scrypt and AES, bitcoinx keys and addresses; no shared code) decrypts every entry to the same WIF and address. The third-party bip38 1.4.1 package was run on every entry; its results are recorded per entry. It FAILS exactly on the entries whose final private key has a leading zero byte (and its EC encrypt fails on two more), which is the known one-byte-short failure that spec 6.5 describes. Where the package can encrypt, its ciphertext equals ours byte for byte, so those entries are confirmed by a third party even where its own decrypt fails.",
+  "rule": "SimplySats must decrypt each entry to exactly wif and address, keeping every value at its fixed width (32-byte keys, passfactor and factorb; 33-byte passpoint; 24-byte seedb). B38X-W1 must report a wrong passphrase; B38X-W2 a damaged key.",
+  "findings": [
+   "B38X-01: bip38 1.4.1 package FAILS: Secp256k1Error Invalid private key bytes",
+   "B38X-02: bip38 1.4.1 package FAILS: Secp256k1Error Invalid private key bytes",
+   "B38X-03: bip38 1.4.1 package FAILS: Secp256k1Error Invalid private key bytes",
+   "B38X-08: bip38_package_1_4_1_encrypt FAILS: ValueError plaintext block must be 16 bytes",
+   "B38X-11: bip38_package_1_4_1_encrypt FAILS: ValueError plaintext block must be 16 bytes",
+   "B38X-11: bip38 1.4.1 package FAILS: Secp256k1Error Invalid private key bytes",
+   "B38X-12: bip38 1.4.1 package FAILS: Secp256k1Error Invalid private key bytes",
+   "B38X-13: bip38 1.4.1 package FAILS: Secp256k1Error Invalid private key bytes"
+  ],
+  "date": "2026-12-01"
+ },
+ "vectors": [
+  {
+   "id": "B38X-01",
+   "what": "private key with one leading zero byte",
+   "kind": "no EC multiply, uncompressed",
+   "passphrase": "TestingOneTwoThree",
+   "encrypted": "6PRV4wknVxYoiQWRGMSnu5uRymJX5BdPXyiPCnbUnURwM7F6jbKd4RN17F",
+   "private_key": "00aca85092ef33d7367e9be13d3f559812c5e7067587507b6dc5827d5795d4bd",
+   "compressed": false,
+   "wif": "5HpaotbXZdZc24NjhK8xb2CGUztngAU5uDmHSHkAo28pj9TfYc2",
+   "address": "16hyaFYpwhpX58kDSsSQ7HM7UUmrUsR6JU",
+   "private_key_leading_zero_bytes": 1,
+   "cross_check": {
+    "independent_impl": "encrypt and decrypt agree",
+    "second_decrypt_path": "agrees",
+    "bitcoinx_address": "agrees",
+    "bip38_package_1_4_1_encrypt": "agrees",
+    "bip38_package_1_4_1_decrypt": "FAILS: Secp256k1Error Invalid private key bytes"
+   }
+  },
+  {
+   "id": "B38X-02",
+   "what": "private key with one leading zero byte",
+   "kind": "no EC multiply, compressed",
+   "passphrase": "TestingOneTwoThree",
+   "encrypted": "6PYL4V7nsQkE8J7b4gg63yiRjEMVNXKpt6LfaLsvoqu7UidWFPxsdeo4me",
+   "private_key": "00aca85092ef33d7367e9be13d3f559812c5e7067587507b6dc5827d5795d4bd",
+   "compressed": true,
+   "wif": "KwF2DxjPu2NuZftwSw48MAGjLaXabrnYdVLTYcuYE81Xewe1quVF",
+   "address": "1ZMHPKmupueioSdk5a1i2wDazfYo3SAVZ",
+   "private_key_leading_zero_bytes": 1,
+   "cross_check": {
+    "independent_impl": "encrypt and decrypt agree",
+    "second_decrypt_path": "agrees",
+    "bitcoinx_address": "agrees",
+    "bip38_package_1_4_1_encrypt": "agrees",
+    "bip38_package_1_4_1_decrypt": "FAILS: Secp256k1Error Invalid private key bytes"
+   }
+  },
+  {
+   "id": "B38X-03",
+   "what": "private key with two leading zero bytes",
+   "kind": "no EC multiply, compressed",
+   "passphrase": "Satoshi",
+   "encrypted": "6PYLBx4DNhzLd2GKmgbhkTnxCywHzRXrtXdzntEjSJCwnhYYKZyKPsmdth",
+   "private_key": "0000341697bdd968b89db98bcabea13333d63355d5bdec926158cb3c937f307f",
+   "compressed": true,
+   "wif": "KwDiGra4ypCESrRBqhufbGDrGKEFNijodtPHNZ6z27nAz9S1Nww7",
+   "address": "18QyrUyo1r98Q1Z3TgNKVWaUhF8K91XFyG",
+   "private_key_leading_zero_bytes": 2,
+   "cross_check": {
+    "independent_impl": "encrypt and decrypt agree",
+    "second_decrypt_path": "agrees",
+    "bitcoinx_address": "agrees",
+    "bip38_package_1_4_1_encrypt": "agrees",
+    "bip38_package_1_4_1_decrypt": "FAILS: Secp256k1Error Invalid private key bytes"
+   }
+  },
+  {
+   "id": "B38X-04",
+   "what": "EC multiply, compressed, no lot/sequence",
+   "kind": "EC multiply, compressed, no lot/sequence",
+   "passphrase": "TestingOneTwoThree",
+   "owner_salt": "6a15573d2f540f0b",
+   "passphrase_code": "passphraseoVdZtacFM3LyiaPYvcNMAXBASz2GSTa4PDkWCM4u3ZadBLd8q7LLAHJebVMCZr",
+   "seedb": "563671be75034de99fd543bf8c4621d785820978f91f0b0a",
+   "encrypted": "6PnVrTfhtssySgzXhaHBmABLRZaxfHUBQaVvv6FMm6jdXKzjwq44BjcCkN",
+   "confirmation_code": "cfrm38VUZW1px6pCoLVFqnRvvBQR846VvoQHZ43hDXtmhg3NMekTwvgQnypvsvqSAfthA9vVBJE",
+   "passfactor": "a2762efbff91d62f29301d2bd455927d1add93abc0777e48eafb7430a402752d",
+   "passpoint": "03e6af3fdba79d36b823e3f487a1e8cf31a55d0fb6897ae5c93ea3c4d2d2e58503",
+   "factorb": "69d4c979e54c1358aa325165ce9d5bf1299556664505524b652670fcec869207",
+   "private_key": "69bc52abbefca6a53dd1d0375c51db6d08c4b69e68be2ee3e63e996b9f055665",
+   "compressed": true,
+   "wif": "KzmFHdxBDYHvtGBE4258eibyC7sKKxVBZxcm8UU67t2znzjS7fPR",
+   "address": "1NPpSpfuEcXjT3fLU7mXSkRTXiqo1dxzNE",
+   "leading_zero_bytes": {
+    "passfactor": 0,
+    "factorb": 0,
+    "private_key": 0
+   },
+   "cross_check": {
+    "independent_impl": "intermediate, encrypt, decrypt and confirmation code agree",
+    "second_decrypt_path": "agrees",
+    "bitcoinx_address": "agrees",
+    "bip38_package_1_4_1_intermediate": "agrees",
+    "bip38_package_1_4_1_encrypt": "agrees",
+    "bip38_package_1_4_1_decrypt": "agrees"
+   }
+  },
+  {
+   "id": "B38X-05",
+   "what": "EC multiply, compressed, with lot/sequence",
+   "kind": "EC multiply, compressed, lot/sequence 263183/1",
+   "passphrase": "MOLON LABE",
+   "owner_salt": "6ad6574c",
+   "passphrase_code": "passphraseaqwuyNRBmmkRj4ShbyEccL6fPMe2hozLTDsA5qHcbUSHzZVJhmKvypfAgGznL3",
+   "seedb": "6a6672bcdf75691f0e29c53ac90520de8b6c47582d679c07",
+   "encrypted": "6PoH439ctpmVB24DeJF5Knv7pPA8ySNEKBccyjcqxNeoEoiDLDraVTRyRo",
+   "confirmation_code": "cfrm38VX6nYUCBN5SAwc8Z3Xz4fBvserKgpmF8tfqBgiFeTVTNWtsL1ZWLywyQkeL1t1Rj8UMC6",
+   "passfactor": "abb2ca177b16d121e1a692ff5e99e14cea35f184ab19780bb1d2aec8358b0b22",
+   "passpoint": "034c2568d7762e6b206cf0252f9e9f0884173d4c5a625d39f684154672b442a9e7",
+   "factorb": "ec7ea9601c700acaa5b9ca4929e851a3df40ad6cab9953ef3fd0fa9604e9d901",
+   "private_key": "604a7557103f40567a51fd424e5fc9d10410b4a910c54dcf6d231b885ae62d6c",
+   "compressed": true,
+   "wif": "KzStSXqaSLgcwBnLb4JuDAwXyUgBa4238GrjhKSJRyuGZ8UqQcvp",
+   "address": "1644g3zimsb7W2CfYS4d7bxAUoYkFQSw4n",
+   "leading_zero_bytes": {
+    "passfactor": 0,
+    "factorb": 0,
+    "private_key": 0
+   },
+   "cross_check": {
+    "independent_impl": "intermediate, encrypt, decrypt and confirmation code agree",
+    "second_decrypt_path": "agrees",
+    "bitcoinx_address": "agrees",
+    "bip38_package_1_4_1_intermediate": "agrees",
+    "bip38_package_1_4_1_encrypt": "agrees",
+    "bip38_package_1_4_1_decrypt": "agrees"
+   }
+  },
+  {
+   "id": "B38X-06",
+   "what": "EC multiply: passfactor with a leading zero byte (owner salt found by search j=529), uncompressed",
+   "kind": "EC multiply, uncompressed, no lot/sequence",
+   "passphrase": "Satoshi",
+   "owner_salt": "ef068c25e5c69af6",
+   "passphrase_code": "passphrasernR2zbP5iaexJX3PjSTtnPPAemcL8Cy7NpaBNj5q4qb1NnqgXjFcXUXJcQMWAM",
+   "seedb": "74ae65516251c69f7a235997f2021170c6e4f0c101f7352f",
+   "encrypted": "6PfRkqnygKirF5Y7DCoFhjdGY1izf6b9LepQNy9UMTNL7zUW3QhiTxpKe3",
+   "confirmation_code": "cfrm38V5XBVueHPjn5zjn6ivKyJAqGoU7ruMZLdoC263CJnKUFT5JA7ZfgkmVZgcUCNe411K5V3",
+   "passfactor": "005c528421cea724fb6cae18bd1839c532178614b126ff9e368a72aae16c2062",
+   "passpoint": "02762914e6281f55cf276bddf91dd67e14239f57c1b6e7c87a37445dbdf7057c80",
+   "factorb": "f29bb7c8f9a169a3ea2d2bf19a8e2ee86de3e3d94e9699405fa7e664d8995784",
+   "private_key": "a3116dae3e5f8079846978a676709c7db922e85f87f37652767af46ade4960fb",
+   "compressed": false,
+   "wif": "5K46wHUVuPSN91fEJ4zaJj7M6ggLZcUsFAkZkahB1G9xXFcsm8Q",
+   "address": "1D4kbprj7K131UuCCs9pJaz1vfnPHx4nPT",
+   "leading_zero_bytes": {
+    "passfactor": 1,
+    "factorb": 0,
+    "private_key": 0
+   },
+   "cross_check": {
+    "independent_impl": "intermediate, encrypt, decrypt and confirmation code agree",
+    "second_decrypt_path": "agrees",
+    "bitcoinx_address": "agrees",
+    "bip38_package_1_4_1_intermediate": "agrees",
+    "bip38_package_1_4_1_encrypt": "agrees",
+    "bip38_package_1_4_1_decrypt": "agrees"
+   }
+  },
+  {
+   "id": "B38X-07",
+   "what": "EC multiply: passfactor with a leading zero byte, compressed",
+   "kind": "EC multiply, compressed, no lot/sequence",
+   "passphrase": "Satoshi",
+   "owner_salt": "ef068c25e5c69af6",
+   "passphrase_code": "passphrasernR2zbP5iaexJX3PjSTtnPPAemcL8Cy7NpaBNj5q4qb1NnqgXjFcXUXJcQMWAM",
+   "seedb": "74ae65516251c69f7a235997f2021170c6e4f0c101f7352f",
+   "encrypted": "6PnVVbu4N31ytbXQytAbZDwjbBFBMFi46qszTDVWPXTF78K1VKZzCPQKhj",
+   "confirmation_code": "cfrm38VUYL3jkYWhiCMs1mVkREs4F6AHrES79UVwnN7pDgXFB2p15uHJCyf4ARojkDMsMWgmaP5",
+   "passfactor": "005c528421cea724fb6cae18bd1839c532178614b126ff9e368a72aae16c2062",
+   "passpoint": "02762914e6281f55cf276bddf91dd67e14239f57c1b6e7c87a37445dbdf7057c80",
+   "factorb": "f29bb7c8f9a169a3ea2d2bf19a8e2ee86de3e3d94e9699405fa7e664d8995784",
+   "private_key": "a3116dae3e5f8079846978a676709c7db922e85f87f37652767af46ade4960fb",
+   "compressed": true,
+   "wif": "L2ghCbiNaE2xJMujgLd81Es1i68dLwbzmY3HZMiKA9tY4GmCABL7",
+   "address": "1AtT9pd7cAQctsm5N1V2rxHV3JPw7gudh9",
+   "leading_zero_bytes": {
+    "passfactor": 1,
+    "factorb": 0,
+    "private_key": 0
+   },
+   "cross_check": {
+    "independent_impl": "intermediate, encrypt, decrypt and confirmation code agree",
+    "second_decrypt_path": "agrees",
+    "bitcoinx_address": "agrees",
+    "bip38_package_1_4_1_intermediate": "agrees",
+    "bip38_package_1_4_1_encrypt": "agrees",
+    "bip38_package_1_4_1_decrypt": "agrees"
+   }
+  },
+  {
+   "id": "B38X-08",
+   "what": "EC multiply, lot/sequence: passfactor with a leading zero byte (lot and sequence found by search)",
+   "kind": "EC multiply, uncompressed, lot/sequence 100000/495",
+   "passphrase": "MOLON LABE",
+   "owner_salt": "e518caed",
+   "passphrase_code": "passphrasedsQD9yY11QWaMvdHPLhdApBVSG6XwWqRgXgoNMGnNm9Qw6zRc25cmuw8rtpviC",
+   "seedb": "fb16f5ebb8041d32ce5a88fc7e2d93fb6a9eed9a345d3d09",
+   "encrypted": "6PgNsJMCt3gHn3rRSjdMPo7J5ZB1wW8zLXrwqUh5vtPcKhFg94QsW2EEwb",
+   "confirmation_code": "cfrm38V8cmJUBL2xTYnsF2GLH5XAxSF8h8VBjAXY4u2EH1Vr9LR9dRx6VK3pNLTsp6uiqoz6i2w",
+   "passfactor": "00a43f714288a2ef56361b99dbbd9a7ac54b1a4b7a76aecb77cc421fd39b7076",
+   "passpoint": "021b20683329dd94a6f71c0304bedd13a819e283ef41ae98bd6bed4289a4c88edb",
+   "factorb": "0496f50ec2da4b75579daf57e55ac81f5c93d3d99c738536eb6838193e354f60",
+   "private_key": "48fc5b80780537d2e97d414a277abd47618a236f1b51380fc8b1e2aea3a742d0",
+   "compressed": false,
+   "wif": "5JNRuSw8ZKehV2Eiu4LjEdy5y9vhEf9aHEGor65iZ9mthFjMs5V",
+   "address": "1Mf3azVS9QdHVoQbBHAUW8aEzvrguGZdYZ",
+   "leading_zero_bytes": {
+    "passfactor": 1,
+    "factorb": 0,
+    "private_key": 0
+   },
+   "cross_check": {
+    "independent_impl": "intermediate, encrypt, decrypt and confirmation code agree",
+    "second_decrypt_path": "agrees",
+    "bitcoinx_address": "agrees",
+    "bip38_package_1_4_1_intermediate": "agrees",
+    "bip38_package_1_4_1_encrypt": "FAILS: ValueError plaintext block must be 16 bytes",
+    "bip38_package_1_4_1_decrypt": "agrees"
+   }
+  },
+  {
+   "id": "B38X-09",
+   "what": "EC multiply: factorb with a leading zero byte, uncompressed",
+   "kind": "EC multiply, uncompressed, no lot/sequence",
+   "passphrase": "TestingOneTwoThree",
+   "owner_salt": "4e35f7d486070120",
+   "passphrase_code": "passphrasenodbGGx9PUstr8EpUHaX6NXdW63yDF3su1yWCHNqVLNJd2yf7rzF8dCwfPXaZX",
+   "seedb": "5bf921046b6e3aae0062a1bf20e1e2d2bab3fd18f1bf47b0",
+   "encrypted": "6PfYJrCJpFaCVsFVrRFDhpvpLobzFEq5CPGmSgWDBY7ZWiFPECW3kf4pc4",
+   "confirmation_code": "cfrm38V5tXmZKA6tnEmqCNkJ6MSwuXxwXXvfARjfKd4RCzoU3EJN4XCBN5tKMjRb9m43EGeGgFF",
+   "passfactor": "36ce7e2c229644229ea4dbc33e9d2028301395b8d9b7aa50d48ca4998e5c7f67",
+   "passpoint": "02b8a8d747e43c9edb5d6a386a59213eec2c410f094d8dc75f821ab74c163f2e1a",
+   "factorb": "00b41bb8ae551b01d883b9b66d31c06f657ca7e9e3ed46fd6b22fceece4a3e6e",
+   "private_key": "dbb9de44a1c39110a7acf55670ef62eb8074319abe84763191d2da4f6deb9edb",
+   "compressed": false,
+   "wif": "5KV4BtMbRGCa7D8cQxoDbQS5a2Y6pZ1dUPAP6KpuFcaw9ButXsL",
+   "address": "14GVJgSgD1SSAPgH9mGpLyBxEN8jfhHZgd",
+   "leading_zero_bytes": {
+    "passfactor": 0,
+    "factorb": 1,
+    "private_key": 0
+   },
+   "cross_check": {
+    "independent_impl": "intermediate, encrypt, decrypt and confirmation code agree",
+    "second_decrypt_path": "agrees",
+    "bitcoinx_address": "agrees",
+    "bip38_package_1_4_1_intermediate": "agrees",
+    "bip38_package_1_4_1_encrypt": "agrees",
+    "bip38_package_1_4_1_decrypt": "agrees"
+   }
+  },
+  {
+   "id": "B38X-10",
+   "what": "EC multiply: factorb with a leading zero byte, compressed",
+   "kind": "EC multiply, compressed, no lot/sequence",
+   "passphrase": "TestingOneTwoThree",
+   "owner_salt": "4e35f7d486070120",
+   "passphrase_code": "passphrasenodbGGx9PUstr8EpUHaX6NXdW63yDF3su1yWCHNqVLNJd2yf7rzF8dCwfPXaZX",
+   "seedb": "5bf921046b6e3aae0062a1bf20e1e2d2bab3fd18f1bf47b0",
+   "encrypted": "6PnPZA77twupvLfzhLZfUX3wBjzxqkoKhDyjadXLiywENgFJMnVTpSejbu",
+   "confirmation_code": "cfrm38VUCyfCPZ4kASLrFTtH2ojBaxUfJFM4vBjE1UZaRbPUcc8yACDdSSCxUTSb97my7PbfHiN",
+   "passfactor": "36ce7e2c229644229ea4dbc33e9d2028301395b8d9b7aa50d48ca4998e5c7f67",
+   "passpoint": "02b8a8d747e43c9edb5d6a386a59213eec2c410f094d8dc75f821ab74c163f2e1a",
+   "factorb": "00b41bb8ae551b01d883b9b66d31c06f657ca7e9e3ed46fd6b22fceece4a3e6e",
+   "private_key": "dbb9de44a1c39110a7acf55670ef62eb8074319abe84763191d2da4f6deb9edb",
+   "compressed": true,
+   "wif": "L4aq53ftv6658QYbJmGzarRhAmnGgtHmyrpQWW6RdW4mxphcyRwG",
+   "address": "18bGyueaERESXywmAWhiUTn8UmqHDph8fT",
+   "leading_zero_bytes": {
+    "passfactor": 0,
+    "factorb": 1,
+    "private_key": 0
+   },
+   "cross_check": {
+    "independent_impl": "intermediate, encrypt, decrypt and confirmation code agree",
+    "second_decrypt_path": "agrees",
+    "bitcoinx_address": "agrees",
+    "bip38_package_1_4_1_intermediate": "agrees",
+    "bip38_package_1_4_1_encrypt": "agrees",
+    "bip38_package_1_4_1_decrypt": "agrees"
+   }
+  },
+  {
+   "id": "B38X-11",
+   "what": "EC multiply: final private key with a leading zero byte, uncompressed",
+   "kind": "EC multiply, uncompressed, no lot/sequence",
+   "passphrase": "TestingOneTwoThree",
+   "owner_salt": "4e35f7d486070120",
+   "passphrase_code": "passphrasenodbGGx9PUstr8EpUHaX6NXdW63yDF3su1yWCHNqVLNJd2yf7rzF8dCwfPXaZX",
+   "seedb": "20340b8ce962c5881e439a364b82f023708b9922a2079687",
+   "encrypted": "6PfP33w6Tsr9F5oN4yAwbm8YoTRwmSXnFxSbn9EC7CFFL88X8cjwoYBkX1",
+   "confirmation_code": "cfrm38V5NKLA6uZxATxvKo395E93u5uV6sKos7usxj2p39UdTNTkKorYsgUWjesyJtrirWY5J7K",
+   "passfactor": "36ce7e2c229644229ea4dbc33e9d2028301395b8d9b7aa50d48ca4998e5c7f67",
+   "passpoint": "02b8a8d747e43c9edb5d6a386a59213eec2c410f094d8dc75f821ab74c163f2e1a",
+   "factorb": "bb3abd7a0b7ce4bce9181a54ec7a21b6775c9fb7aa7c3b8eb249f0d87e581429",
+   "private_key": "004275d4fdcc528c383f3b09d2aa35c2f4d8f33ee3a42b4e8a3b811d3e9c8730",
+   "compressed": false,
+   "wif": "5HpQDJV2FucuSWGNNhNns8cAMuAvM7fettgxiUQbacwKoxHBPYN",
+   "address": "14Gvhbf3pM3xhFMVaAAoRwZBMubVoTUFue",
+   "leading_zero_bytes": {
+    "passfactor": 0,
+    "factorb": 0,
+    "private_key": 1
+   },
+   "cross_check": {
+    "independent_impl": "intermediate, encrypt, decrypt and confirmation code agree",
+    "second_decrypt_path": "agrees",
+    "bitcoinx_address": "agrees",
+    "bip38_package_1_4_1_intermediate": "agrees",
+    "bip38_package_1_4_1_encrypt": "FAILS: ValueError plaintext block must be 16 bytes",
+    "bip38_package_1_4_1_decrypt": "FAILS: Secp256k1Error Invalid private key bytes"
+   }
+  },
+  {
+   "id": "B38X-12",
+   "what": "EC multiply: final private key with a leading zero byte, compressed",
+   "kind": "EC multiply, compressed, no lot/sequence",
+   "passphrase": "TestingOneTwoThree",
+   "owner_salt": "4e35f7d486070120",
+   "passphrase_code": "passphrasenodbGGx9PUstr8EpUHaX6NXdW63yDF3su1yWCHNqVLNJd2yf7rzF8dCwfPXaZX",
+   "seedb": "20340b8ce962c5881e439a364b82f023708b9922a2079687",
+   "encrypted": "6PnMZQqk5NaSgKmA1ARNGjXg1wrGHa75kY8N8qUoASCqJPwMnvWB6NfFXx",
+   "confirmation_code": "cfrm38VU6UVide8ek4VEEg4pbBHb7Ua9igAQu4RUa1u73EwLjzzXXsRDqjrRSd9pNcvTAD59YGA",
+   "passfactor": "36ce7e2c229644229ea4dbc33e9d2028301395b8d9b7aa50d48ca4998e5c7f67",
+   "passpoint": "02b8a8d747e43c9edb5d6a386a59213eec2c410f094d8dc75f821ab74c163f2e1a",
+   "factorb": "bb3abd7a0b7ce4bce9181a54ec7a21b6775c9fb7aa7c3b8eb249f0d87e581429",
+   "private_key": "004275d4fdcc528c383f3b09d2aa35c2f4d8f33ee3a42b4e8a3b811d3e9c8730",
+   "compressed": true,
+   "wif": "KwEDTJAgYoFUTaAqLmDBSGaCKFGnTnRcG39Nv3y9dPcn1ryawKmd",
+   "address": "1nb8x1uUy1spvwRrHrahsiekjXVF8qBch",
+   "leading_zero_bytes": {
+    "passfactor": 0,
+    "factorb": 0,
+    "private_key": 1
+   },
+   "cross_check": {
+    "independent_impl": "intermediate, encrypt, decrypt and confirmation code agree",
+    "second_decrypt_path": "agrees",
+    "bitcoinx_address": "agrees",
+    "bip38_package_1_4_1_intermediate": "agrees",
+    "bip38_package_1_4_1_encrypt": "agrees",
+    "bip38_package_1_4_1_decrypt": "FAILS: Secp256k1Error Invalid private key bytes"
+   }
+  },
+  {
+   "id": "B38X-13",
+   "what": "EC multiply: final private key with two leading zero bytes, compressed",
+   "kind": "EC multiply, compressed, no lot/sequence",
+   "passphrase": "TestingOneTwoThree",
+   "owner_salt": "4e35f7d486070120",
+   "passphrase_code": "passphrasenodbGGx9PUstr8EpUHaX6NXdW63yDF3su1yWCHNqVLNJd2yf7rzF8dCwfPXaZX",
+   "seedb": "dac7249457ca25ecc99f370466e72abded739d4b61e85d08",
+   "encrypted": "6PnS69AaGmggiNsecHqBSMDzUEbFXoAVZuT6SLFDW5Yg9M1ouJV2HrsDiZ",
+   "confirmation_code": "cfrm38VUMEcVNvLxoxPVRALkt7ToJgeoswMiRnP4CGzhdgaD492Vt3DZaZGMeHhuCVKJHeuoq11",
+   "passfactor": "36ce7e2c229644229ea4dbc33e9d2028301395b8d9b7aa50d48ca4998e5c7f67",
+   "passpoint": "02b8a8d747e43c9edb5d6a386a59213eec2c410f094d8dc75f821ab74c163f2e1a",
+   "factorb": "aaffde04851bd58decd6da157d3fa35abfc3c05600e287e2fe8b3d1875238183",
+   "private_key": "00008851f13c2feb1b0e86c2fb37a0a4008ea6948b52f0687c401ea40c83c5fd",
+   "compressed": true,
+   "wif": "KwDiRG3J6wzuuVA45ZHVp7MozctHgX6xzP8KCeHVLhpXbLHRKgqy",
+   "address": "157b9btKThmC126R1ZTnP61SCTjfmPkaSR",
+   "leading_zero_bytes": {
+    "passfactor": 0,
+    "factorb": 0,
+    "private_key": 2
+   },
+   "cross_check": {
+    "independent_impl": "intermediate, encrypt, decrypt and confirmation code agree",
+    "second_decrypt_path": "agrees",
+    "bitcoinx_address": "agrees",
+    "bip38_package_1_4_1_intermediate": "agrees",
+    "bip38_package_1_4_1_encrypt": "agrees",
+    "bip38_package_1_4_1_decrypt": "FAILS: Secp256k1Error Invalid private key bytes"
+   }
+  }
+ ],
+ "refusals": [
+  {
+   "id": "B38X-W1",
+   "what": "wrong passphrase must give \"Wrong passphrase\", not \"damaged\"",
+   "encrypted": "6PRVWUbkzzsbcVac2qwfssoUJAN1Xhrg6bNk8J7Nzm5H7kxEbn2Nh2ZoGg",
+   "passphrase": "TestingOneTwoThreee",
+   "expected": "wrong passphrase"
+  },
+  {
+   "id": "B38X-W2",
+   "what": "a flag byte with reserved bits set is a damaged key, not a wrong passphrase",
+   "encrypted": "6PTFGZ7xwh2nmvXnSYUW2XEh8eMHxEV2y2UbCVPjPy7MxSRHmuVzSWajJR",
+   "passphrase": "TestingOneTwoThree",
+   "expected": "damaged key"
+  },
+  {
+   "id": "B38X-W3",
+   "what": "a BIP 38 key is network-free; the network rule applies to the WIF a sweep would show, which is always mainnet (0x80) here",
+   "expected": "not a vector; see g4-wif.json refused cases for other-network WIFs"
+  }
+ ]
+}

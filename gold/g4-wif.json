@@ -1,0 +1,263 @@
+{
+ "header": {
+  "set": "G4a WIF private keys, compressed and uncompressed, for the paper-key sweep (spec 6.5)",
+  "source": [
+   {
+    "title": "Bitcoin Core src/test/data/key_io_valid.json, mainnet private key (WIF) entries",
+    "url": "https://raw.githubusercontent.com/bitcoin/bitcoin/master/src/test/data/key_io_valid.json",
+    "pinned_commit": "bitcoin/bitcoin 7c200ece80575d399a552f5757c07ac2c8c7ec6c (2025-03-26)",
+    "licence": "MIT, Copyright (c) 2009-2026 The Bitcoin Core developers (COPYING). Fits an MIT repo; keep the notice.",
+    "sha256_of_fetched_bytes": "90bd1d35d12763e0d00c5400b2c9fe551e532a821e1e466c20cad3aced70a7fe"
+   },
+   {
+    "title": "BIP 38, Passphrase-protected private key, section Test vectors",
+    "url": "https://raw.githubusercontent.com/bitcoin/bips/master/bip-0038.mediawiki",
+    "pinned_commit": "bitcoin/bips 885c7062cd5142b2aa6ed0ab29108cd90612bc5c (2026-05-20)",
+    "licence": "Public domain (the BIP says: \"This proposal is hereby placed in the public domain.\"). Fits an MIT repo.",
+    "sha256_of_fetched_bytes": "4b9b605ceab78c69d209033db24f252730e680e0b351476f5163d67fc2063c85"
+   }
+  ],
+  "licence_of_source": "Bitcoin Core entries: MIT, Copyright (c) 2009-2026 The Bitcoin Core developers. BIP 38 entries: public domain. Own entries: MIT, Copyright (c) 2026 RexStarBSV. All fit an MIT repo.",
+  "how_produced": "generators/gen_g4_wif_bip38.py: the 4 mainnet private key entries of key_io_valid.json, the 4 unencrypted WIFs printed in BIP 38, and own keys (1, n - 1, one and two leading zero bytes) in both forms.",
+  "how_cross_checked": "bitcoinx 0.9 and generators/indep.py agree on decode, encode, compression flag and both addresses for all 16 entries. Refusals: indep.py refuses all; bitcoinx results are recorded per case.",
+  "rule": "Decode, re-encode and derive both addresses exactly. A WIF without the compression flag is looked up at BOTH addresses (spec 6.5 step 2); a compressed WIF at the compressed address. Every refused case must be refused with its reason.",
+  "date": "2026-12-01"
+ },
+ "valid": [
+  {
+   "origin": "Bitcoin Core key_io_valid.json",
+   "wif": "5JuW2AMDYu4xVwRG9DZW18VbzQrGcd5RCgb99sS6ehJsNQXu5b9",
+   "private_key": "8f8943bf956de595665c38ffff23827e17c10cdc1c27a028caae6c9810626198",
+   "compressed": false,
+   "address_compressed": "1NAGvWJdpDPpFZdFXGbQjBGLtRzASEQ3ju",
+   "address_uncompressed": "1BUH8ju5qza9E5GmE1eg5h7dZKr7azyPg6",
+   "sweep_looks_up": [
+    "1BUH8ju5qza9E5GmE1eg5h7dZKr7azyPg6",
+    "1NAGvWJdpDPpFZdFXGbQjBGLtRzASEQ3ju"
+   ]
+  },
+  {
+   "origin": "Bitcoin Core key_io_valid.json",
+   "wif": "L5nJeqKmpHp4P7F8ZYyjwc5a7P4d8EabuGAzfGJk7yC1BJyzNaEd",
+   "private_key": "ff778740f88ddcf102aeb81daee289c044c4a4571c4b6f287400f4b8e0b843f8",
+   "compressed": true,
+   "address_compressed": "18YrtUdbxosh7wha8nq7M1g6F64RyW8rLH",
+   "address_uncompressed": "17iv3PmEqogCoS41NRU4q9W7bFLAkYrxu7",
+   "sweep_looks_up": [
+    "18YrtUdbxosh7wha8nq7M1g6F64RyW8rLH"
+   ]
+  },
+  {
+   "origin": "Bitcoin Core key_io_valid.json",
+   "wif": "5HsL2nZuEebU5nM3RxNVQD9GcAnvNMahqQskf4fkqHe54zwd14e",
+   "private_key": "06e8649790a90615a46d22dd762e0c42615336745356c2e16147c0f3d46b40d5",
+   "compressed": false,
+   "address_compressed": "15yUMtvEvTuA6P4pEGhbmGQgWzWHaqoptf",
+   "address_uncompressed": "12CeeGYJyxz8fKHRAZBwhb7y3FrxBPgzmS",
+   "sweep_looks_up": [
+    "12CeeGYJyxz8fKHRAZBwhb7y3FrxBPgzmS",
+    "15yUMtvEvTuA6P4pEGhbmGQgWzWHaqoptf"
+   ]
+  },
+  {
+   "origin": "Bitcoin Core key_io_valid.json",
+   "wif": "KwuVvu6hsuEMHrfFWJQV64tRrWX3QzqHH18JuAHYqYV6dqBvNKxd",
+   "private_key": "147804bf8a0dfff35939a611c7f5a60ac107f33f33d6059f273d2079ab1d90f2",
+   "compressed": true,
+   "address_compressed": "1CebdgcKYnScKwiWAhNc78w1d45Bq1r33a",
+   "address_uncompressed": "1AScGveTJewo3HNf2B6fwuGgXupyaRChN2",
+   "sweep_looks_up": [
+    "1CebdgcKYnScKwiWAhNc78w1d45Bq1r33a"
+   ]
+  },
+  {
+   "origin": "BIP 38 test vectors (unencrypted forms)",
+   "wif": "5KN7MzqK5wt2TP1fQCYyHBtDrXdJuXbUzm4A9rKAteGu3Qi5CVR",
+   "private_key": "cbf4b9f70470856bb4f40f80b87edb90865997ffee6df315ab166d713af433a5",
+   "compressed": false,
+   "address_compressed": "164MQi977u9GUteHr4EPH27VkkdxmfCvGW",
+   "address_uncompressed": "1Jq6MksXQVWzrznvZzxkV6oY57oWXD9TXB",
+   "sweep_looks_up": [
+    "1Jq6MksXQVWzrznvZzxkV6oY57oWXD9TXB",
+    "164MQi977u9GUteHr4EPH27VkkdxmfCvGW"
+   ]
+  },
+  {
+   "origin": "BIP 38 test vectors (unencrypted forms)",
+   "wif": "L44B5gGEpqEDRS9vVPz7QT35jcBG2r3CZwSwQ4fCewXAhAhqGVpP",
+   "private_key": "cbf4b9f70470856bb4f40f80b87edb90865997ffee6df315ab166d713af433a5",
+   "compressed": true,
+   "address_compressed": "164MQi977u9GUteHr4EPH27VkkdxmfCvGW",
+   "address_uncompressed": "1Jq6MksXQVWzrznvZzxkV6oY57oWXD9TXB",
+   "sweep_looks_up": [
+    "164MQi977u9GUteHr4EPH27VkkdxmfCvGW"
+   ]
+  },
+  {
+   "origin": "BIP 38 test vectors (unencrypted forms)",
+   "wif": "5HtasZ6ofTHP6HCwTqTkLDuLQisYPah7aUnSKfC7h4hMUVw2gi5",
+   "private_key": "09c2686880095b1a4c249ee3ac4eea8a014f11e6f986d0b5025ac1f39afbd9ae",
+   "compressed": false,
+   "address_compressed": "1HmPbwsvG5qJ3KJfxzsZRZWhbm1xBMuS8B",
+   "address_uncompressed": "1AvKt49sui9zfzGeo8EyL8ypvAhtR2KwbL",
+   "sweep_looks_up": [
+    "1AvKt49sui9zfzGeo8EyL8ypvAhtR2KwbL",
+    "1HmPbwsvG5qJ3KJfxzsZRZWhbm1xBMuS8B"
+   ]
+  },
+  {
+   "origin": "BIP 38 test vectors (unencrypted forms)",
+   "wif": "KwYgW8gcxj1JWJXhPSu4Fqwzfhp5Yfi42mdYmMa4XqK7NJxXUSK7",
+   "private_key": "09c2686880095b1a4c249ee3ac4eea8a014f11e6f986d0b5025ac1f39afbd9ae",
+   "compressed": true,
+   "address_compressed": "1HmPbwsvG5qJ3KJfxzsZRZWhbm1xBMuS8B",
+   "address_uncompressed": "1AvKt49sui9zfzGeo8EyL8ypvAhtR2KwbL",
+   "sweep_looks_up": [
+    "1HmPbwsvG5qJ3KJfxzsZRZWhbm1xBMuS8B"
+   ]
+  },
+  {
+   "origin": "own: private key 1",
+   "wif": "5HpHagT65TZzG1PH3CSu63k8DbpvD8s5ip4nEB3kEsreAnchuDf",
+   "private_key": "0000000000000000000000000000000000000000000000000000000000000001",
+   "compressed": false,
+   "address_compressed": "1BgGZ9tcN4rm9KBzDn7KprQz87SZ26SAMH",
+   "address_uncompressed": "1EHNa6Q4Jz2uvNExL497mE43ikXhwF6kZm",
+   "sweep_looks_up": [
+    "1EHNa6Q4Jz2uvNExL497mE43ikXhwF6kZm",
+    "1BgGZ9tcN4rm9KBzDn7KprQz87SZ26SAMH"
+   ]
+  },
+  {
+   "origin": "own: private key 1",
+   "wif": "KwDiBf89QgGbjEhKnhXJuH7LrciVrZi3qYjgd9M7rFU73sVHnoWn",
+   "private_key": "0000000000000000000000000000000000000000000000000000000000000001",
+   "compressed": true,
+   "address_compressed": "1BgGZ9tcN4rm9KBzDn7KprQz87SZ26SAMH",
+   "address_uncompressed": "1EHNa6Q4Jz2uvNExL497mE43ikXhwF6kZm",
+   "sweep_looks_up": [
+    "1BgGZ9tcN4rm9KBzDn7KprQz87SZ26SAMH"
+   ]
+  },
+  {
+   "origin": "own: private key n - 1",
+   "wif": "5Km2kuu7vtFDPpxywn4u3NLpbr5jKpTB3jsuDU2KYEqetqj84qw",
+   "private_key": "fffffffffffffffffffffffffffffffebaaedce6af48a03bbfd25e8cd0364140",
+   "compressed": false,
+   "address_compressed": "1GrLCmVQXoyJXaPJQdqssNqwxvha1eUo2E",
+   "address_uncompressed": "1JPbzbsAx1HyaDQoLMapWGoqf9pD5uha5m",
+   "sweep_looks_up": [
+    "1JPbzbsAx1HyaDQoLMapWGoqf9pD5uha5m",
+    "1GrLCmVQXoyJXaPJQdqssNqwxvha1eUo2E"
+   ]
+  },
+  {
+   "origin": "own: private key n - 1",
+   "wif": "L5oLkpV3aqBjhki6LmvChTCV6odsp4SXM6FfU2Gppt5kFLaHLuZ9",
+   "private_key": "fffffffffffffffffffffffffffffffebaaedce6af48a03bbfd25e8cd0364140",
+   "compressed": true,
+   "address_compressed": "1GrLCmVQXoyJXaPJQdqssNqwxvha1eUo2E",
+   "address_uncompressed": "1JPbzbsAx1HyaDQoLMapWGoqf9pD5uha5m",
+   "sweep_looks_up": [
+    "1GrLCmVQXoyJXaPJQdqssNqwxvha1eUo2E"
+   ]
+  },
+  {
+   "origin": "own: leading zero byte",
+   "wif": "5HpaotbXZdZc24NjhK8xb2CGUztngAU5uDmHSHkAo28pj9TfYc2",
+   "private_key": "00aca85092ef33d7367e9be13d3f559812c5e7067587507b6dc5827d5795d4bd",
+   "compressed": false,
+   "address_compressed": "1ZMHPKmupueioSdk5a1i2wDazfYo3SAVZ",
+   "address_uncompressed": "16hyaFYpwhpX58kDSsSQ7HM7UUmrUsR6JU",
+   "sweep_looks_up": [
+    "16hyaFYpwhpX58kDSsSQ7HM7UUmrUsR6JU",
+    "1ZMHPKmupueioSdk5a1i2wDazfYo3SAVZ"
+   ]
+  },
+  {
+   "origin": "own: leading zero byte",
+   "wif": "KwF2DxjPu2NuZftwSw48MAGjLaXabrnYdVLTYcuYE81Xewe1quVF",
+   "private_key": "00aca85092ef33d7367e9be13d3f559812c5e7067587507b6dc5827d5795d4bd",
+   "compressed": true,
+   "address_compressed": "1ZMHPKmupueioSdk5a1i2wDazfYo3SAVZ",
+   "address_uncompressed": "16hyaFYpwhpX58kDSsSQ7HM7UUmrUsR6JU",
+   "sweep_looks_up": [
+    "1ZMHPKmupueioSdk5a1i2wDazfYo3SAVZ"
+   ]
+  },
+  {
+   "origin": "own: two leading zero bytes",
+   "wif": "5HpHbrkHm8yU4bJiRdTS4ERD4vXBxfukC5PimkydwB9RU1HbTAm",
+   "private_key": "0000341697bdd968b89db98bcabea13333d63355d5bdec926158cb3c937f307f",
+   "compressed": false,
+   "address_compressed": "18QyrUyo1r98Q1Z3TgNKVWaUhF8K91XFyG",
+   "address_uncompressed": "17PYPvbfzU1QGWY3XVAi5VuL7EtG13SBTf",
+   "sweep_looks_up": [
+    "17PYPvbfzU1QGWY3XVAi5VuL7EtG13SBTf",
+    "18QyrUyo1r98Q1Z3TgNKVWaUhF8K91XFyG"
+   ]
+  },
+  {
+   "origin": "own: two leading zero bytes",
+   "wif": "KwDiGra4ypCESrRBqhufbGDrGKEFNijodtPHNZ6z27nAz9S1Nww7",
+   "private_key": "0000341697bdd968b89db98bcabea13333d63355d5bdec926158cb3c937f307f",
+   "compressed": true,
+   "address_compressed": "18QyrUyo1r98Q1Z3TgNKVWaUhF8K91XFyG",
+   "address_uncompressed": "17PYPvbfzU1QGWY3XVAi5VuL7EtG13SBTf",
+   "sweep_looks_up": [
+    "18QyrUyo1r98Q1Z3TgNKVWaUhF8K91XFyG"
+   ]
+  }
+ ],
+ "refused": [
+  {
+   "case": "testnet WIF, compressed",
+   "input": "cURAYbG6FtvUasdBsooEmmY9MqUfhJ8tdybQWV7iA4BAwunCT2Fu",
+   "expected": "refuse",
+   "reason": "another network (version 0xEF)",
+   "bitcoinx": "accepted (bitcoinx accepts any known network; SimplySats must refuse)"
+  },
+  {
+   "case": "testnet WIF, uncompressed",
+   "input": "938jwjergAxARSWx2YSt9nSBWBz24h8gLhv7EUfgEP1wpMLg6iX",
+   "expected": "refuse",
+   "reason": "another network (version 0xEF)",
+   "bitcoinx": "accepted (bitcoinx accepts any known network; SimplySats must refuse)"
+  },
+  {
+   "case": "bad checksum",
+   "input": "5JuW2AMDYu4xVwRG9DZW18VbzQrGcd5RCgb99sS6ehJsNQXu5ba",
+   "expected": "refuse",
+   "reason": "Base58Check checksum fails",
+   "bitcoinx": "rejected: invalid base 58 checksum for 5JuW2AMDYu4xVwRG9DZW18VbzQrGcd5RCgb99sS6ehJsNQXu5ba"
+  },
+  {
+   "case": "compression flag 0x02",
+   "input": "L44B5gGEpqEDRS9vVPz7QT35jcBG2r3CZwSwQ4fCewXAhApUJAMe",
+   "expected": "refuse",
+   "reason": "the 34th byte must be 0x01",
+   "bitcoinx": "rejected: invalid WIF private key"
+  },
+  {
+   "case": "31-byte key",
+   "input": "yiwTWR61DS9wTjk8yYG1x2du19E7v9igpbFJs9CJbGqW7LKni",
+   "expected": "refuse",
+   "reason": "wrong length",
+   "bitcoinx": "rejected: invalid WIF private key"
+  },
+  {
+   "case": "key zero",
+   "input": "KwDiBf89QgGbjEhKnhXJuH7LrciVrZi3qYjgd9M7rFU73Nd2Mcv1",
+   "expected": "refuse",
+   "reason": "private key 0 is not in 1..n-1",
+   "bitcoinx": "rejected: private key out of range"
+  },
+  {
+   "case": "key n",
+   "input": "L5oLkpV3aqBjhki6LmvChTCV6odsp4SXM6FfU2Gppt5kFqRzExJJ",
+   "expected": "refuse",
+   "reason": "private key n is not in 1..n-1",
+   "bitcoinx": "rejected: private key out of range"
+  }
+ ]
+}

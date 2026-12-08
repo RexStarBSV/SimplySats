@@ -1,0 +1,328 @@
+{
+ "header": {
+  "set": "G1c SimplySats wallets: BIP 39 words to seed to m/44'/0'/0' (xpub version 0488B21E) to P2PKH addresses",
+  "source": [
+   {
+    "title": "BIP 39, Mnemonic code for generating deterministic keys (algorithm text)",
+    "url": "https://raw.githubusercontent.com/bitcoin/bips/master/bip-0039.mediawiki",
+    "pinned_commit": "bitcoin/bips 0d1b892ddb21c22def4af4541bfed7a2a3480e4a (2026-07-24)",
+    "licence": "MIT (the BIP says: \"This BIP falls under the MIT License.\").",
+    "sha256_of_fetched_bytes": "afcbcbed36fe9eb734bd607398a8c124683ded2a75c3830e1b16c47b043a9134"
+   },
+   {
+    "title": "BIP 39 English word list",
+    "url": "https://raw.githubusercontent.com/bitcoin/bips/master/bip-0039/english.txt",
+    "pinned_commit": "bitcoin/bips ce1862ac6bcffa1dd20aad858380e51e66e949ea (2014-02-07)",
+    "licence": "Published beside BIP 39, whose text is MIT; the list file carries no notice of its own.",
+    "sha256_of_fetched_bytes": "2f5eed53a4727b4bf8880d8f3f199efc90e58503646d9ff8eff3a2ed3b24dbda"
+   },
+   {
+    "title": "BIP 32, Hierarchical Deterministic Wallets, section Test Vectors",
+    "url": "https://raw.githubusercontent.com/bitcoin/bips/master/bip-0032.mediawiki",
+    "pinned_commit": "bitcoin/bips c0644a054fd1568ecbfc9c2b656ad5200b16ff74 (last change to the file, 2026-03-05)",
+    "licence": "BSD-2-Clause (the BIP says: \"This BIP is licensed under the 2-clause BSD license.\"). Fits an MIT repo; keep this notice with the copied vectors.",
+    "sha256_of_fetched_bytes": "e5e00a8289db2f681052cf24a745320afc225e66b25d1e489a7c884d2fc7f11f"
+   },
+   {
+    "title": "BIP 44, Multi-Account Hierarchy for Deterministic Wallets (path layout only, nothing copied)",
+    "url": "https://raw.githubusercontent.com/bitcoin/bips/master/bip-0044.mediawiki",
+    "pinned_commit": "bitcoin/bips 53dac1ba297a2e452f38f677f1041858eeaa90fb (2026-02-27)",
+    "licence": "No licence statement in the BIP. Nothing from it is copied; only the path layout m/purpose'/coin'/account'/chain/index is used.",
+    "sha256_of_fetched_bytes": "6a541c79f94077ac529941a8cbd373ce077a5d6e97b6dd8209b45ac10f737eaf"
+   }
+  ],
+  "licence_of_source": "Produced here from the standards (MIT, BSD-2-Clause). Own work, MIT, Copyright (c) 2026 RexStarBSV.",
+  "how_produced": "generators/gen_g1_bip39.py. Entropy is fixed per wallet; words come from the BIP 39 English list; seed is PBKDF2-HMAC-SHA512(NFKD(words), \"mnemonic\" + NFKD(passphrase), 2048); account m/44'/0'/0'; receive m/44'/0'/0'/0/i, change m/44'/0'/0'/1/i, i = 0..4; compressed public keys; address version 0x00.",
+  "how_cross_checked": "Two independent implementations: bitcoinx 0.9 (libsecp256k1, its own BIP 39 and BIP 32) and generators/indep.py (written from the BIP texts: hand-written PBKDF2 over hmac, own checksum, pure Python secp256k1, hashlib RIPEMD-160). For all 10 wallets they agree on words, seed, account xpub, account xprv and all 10 addresses. Also checked: W12-B seed equals the first official English vector; W12-E equals W12-B; W24-E equals W24-D.",
+  "rule": "SimplySats must reproduce every field byte for byte. These words are public test words: never fund them. Each wallet can be extended to the first 25 addresses per chain with the same generator.",
+  "date": "2026-12-01"
+ },
+ "wallets": [
+  {
+   "id": "W12-A",
+   "word_count": 12,
+   "entropy": "00000000000000000000000000000000",
+   "words": "abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon about",
+   "passphrase": "",
+   "passphrase_codepoints": "",
+   "seed": "5eb00bbddcf069084889a8ab9155568165f5c453ccb85e70811aaed6f6da5fc19a5ac40b389cd370d086206dec8aa6c43daea6690f20ad3d8d48b2d2ce9e38e4",
+   "master_fingerprint": "73c5da0a",
+   "account_path": "m/44'/0'/0'",
+   "account_xpub": "xpub6BosfCnifzxcFwrSzQiqu2DBVTshkCXacvNsWGYJVVhhawA7d4R5WSWGFNbi8Aw6ZRc1brxMyWMzG3DSSSSoekkudhUd9yLb6qx39T9nMdj",
+   "account_xprv": "xprv9xpXFhFpqdQK3TmytPBqXtGSwS3DLjojFhTGht8gwAAii8py5X6pxeBnQ6ehJiyJ6nDjWGJfZ95WxByFXVkDxHXrqu53WCRGypk2ttuqncb",
+   "account_pubkey_hex": "03774c910fcf07fa96886ea794f0d5caed9afe30b44b83f7e213bb92930e7df4bd",
+   "receive_m_44h_0h_0h_0_i": [
+    "1LqBGSKuX5yYUonjxT5qGfpUsXKYYWeabA",
+    "1Ak8PffB2meyfYnbXZR9EGfLfFZVpzJvQP",
+    "1MNF5RSaabFwcbtJirJwKnDytsXXEsVsNb",
+    "1MVGa13XFvvpKGZdX389iU8b3qwtmAyrsJ",
+    "1Gka4JdwhLxRwXaC6oLNH4YuEogeeSwqW7"
+   ],
+   "change_m_44h_0h_0h_1_i": [
+    "1J3J6EvPrv8q6AC3VCjWV45Uf3nssNMRtH",
+    "13vKxXzHXXd8HquAYdpkJoi9ULVXUgfpS5",
+    "1M21Wx1nGrHMPaz52N2En7c624nzL4MYTk",
+    "1DzVLMA4HzjXPAr6aZoaacDPHXXntsZ2zL",
+    "16HBKhLAkBRFsnxTLLUix5vzJ2tGa1HqKk"
+   ]
+  },
+  {
+   "id": "W12-B",
+   "word_count": 12,
+   "entropy": "00000000000000000000000000000000",
+   "words": "abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon about",
+   "passphrase": "TREZOR",
+   "passphrase_codepoints": "U+0054 U+0052 U+0045 U+005A U+004F U+0052",
+   "seed": "c55257c360c07c72029aebc1b53c05ed0362ada38ead3e3e9efa3708e53495531f09a6987599d18264c1e1c92f2cf141630c7a3c4ab7c81b2f001698e7463b04",
+   "master_fingerprint": "b4e3f5ed",
+   "account_path": "m/44'/0'/0'",
+   "account_xpub": "xpub6D3Cj1d8RgE6BRaEyYiRsJ8T17QA6Vq8F4P8f13BvDQTfgiBVT5iSdeSJ2QLSRijq2PMBXRSgduEUq11mYggQz6vUEe7Ga9e86urZjkrmeR",
+   "account_xprv": "xprv9z3rKW6EbJfnxwVmsXBRWABiT5Zfh37GsqTXrcdaMssUntP2wumTtqKxSkZsytaxQZknwAhb3U8UR5cc3cxoMxdo4871tPPCTmeqckJyrWL",
+   "account_pubkey_hex": "0331e9b0c6b7f3798bb1b5a6b90c5e2e27c2906cbfd063a3c97b6031ee062ef745",
+   "receive_m_44h_0h_0h_0_i": [
+    "1PEha8dk5Me5J1rZWpgqSt5F4BroTBLS5y",
+    "1NWFrd38ng3DRt3oqAP1rAJZeDunek7E33",
+    "1EuKT1cQyNtzhe7EQ4EEpcSe3XLBNkAXB9",
+    "1Fvy57EhwBTrC2YW4FKSZVg2P5xLuZ9Eg1",
+    "1DWF4jBhfco6UHPHCfUkpKSixGbdYS6zmJ"
+   ],
+   "change_m_44h_0h_0h_1_i": [
+    "1MVkh45Zn9A7ZBga697r34DBiRFLXD4UKG",
+    "1FyYq4mK994WdqxjqhEXnX6yepF5ZxGX6q",
+    "199DvAPDceeUSoU8bTuXqn6y1w2yhgus1S",
+    "14zpx92bc3Jn4aagVk12gvrqSVw3Swu1f3",
+    "1HqZabYWTZmuNgv7dSx1zz2STsb36rPtbv"
+   ],
+   "note": "Same words and passphrase as the first official English vector; its seed must equal that vector's seed."
+  },
+  {
+   "id": "W12-C",
+   "word_count": 12,
+   "entropy": "7f7f7f7f7f7f7f7f7f7f7f7f7f7f7f7f",
+   "words": "legal winner thank year wave sausage worth useful legal winner thank yellow",
+   "passphrase": "",
+   "passphrase_codepoints": "",
+   "seed": "878386efb78845b3355bd15ea4d39ef97d179cb712b77d5c12b6be415fffeffe5f377ba02bf3f8544ab800b955e51fbff09828f682052a20faa6addbbddfb096",
+   "master_fingerprint": "b8688df1",
+   "account_path": "m/44'/0'/0'",
+   "account_xpub": "xpub6DRjAgkh3vGTWDcEmDp4TPwy48Nu8yrp6swCEdCCLL615CgnZon7r3vXYr8LYibMLJh5DriGSito1FRBwVoBkjD1ZWG4dmgiC935wLj3nQC",
+   "account_xprv": "xprv9zSNmBDoDYiAHjXmfCH46G1EW6YQjX8xjf1bSEnamzZ2CQMe2GTsJFc3haZ5wQJBYCREPS2sL6HWDb5gS4ds3z6BqZGbESMAsz48UkFAYjC",
+   "account_pubkey_hex": "026a5d8527ccde4c7501c86d30c13e8701f425e466a697122667d4353b6e3965a7",
+   "receive_m_44h_0h_0h_0_i": [
+    "1EBuf21icKTE5m3HWVndKx2bTxvqrWCqV6",
+    "1Dchp5ZQ21JajX9oBVQioi5b7Lahg2uEsq",
+    "1C7QAWYZXjbBb8RJXVtqEyjr2RAYVsmW2x",
+    "1PjVBsdL4sYrUL9ksdYUvTVnBNTyb3dE82",
+    "1CgrYBb7SoXHNu3eFyURbHRqnAvmQs3fuq"
+   ],
+   "change_m_44h_0h_0h_1_i": [
+    "14H8tgor6DnSpo1qsnvX8SGSenEdqz1Y1a",
+    "1FEyFWksgPyquoPX3QSkUsn8USZdf8xWQE",
+    "1KTSRjQhzapmxNSCuejsTN9nU7PMAhc5SC",
+    "1AHMcJTpVwvZCBef9cxbcN2qWZx3vAcyXT",
+    "18trC4UKEVZxTnHE569vaYRKAG1d53oGph"
+   ]
+  },
+  {
+   "id": "W12-D",
+   "word_count": 12,
+   "entropy": "80808080808080808080808080808080",
+   "words": "letter advice cage absurd amount doctor acoustic avoid letter advice cage above",
+   "passphrase": " pass phrase ",
+   "passphrase_codepoints": "U+0020 U+0070 U+0061 U+0073 U+0073 U+0020 U+0070 U+0068 U+0072 U+0061 U+0073 U+0065 U+0020",
+   "seed": "d3b17e86ea91d400623fea747fcc692cdc6bbb1d83f52e9c4b5cc9dec067e3db39b61d527bb534a2c0377411976f69177efc4396743acb843d3205df6a054db6",
+   "master_fingerprint": "040d7637",
+   "account_path": "m/44'/0'/0'",
+   "account_xpub": "xpub6CwqVg3DWmJrDYA62BdopMT3YwUj8m5LEYmtAeNKRhUbd1JxkzxVPwxLaAbTMEkiFPX4DmhrFXk8hyejCa14FUn9DwAiWr7ChUpeY4udF3f",
+   "account_xprv": "xprv9yxV6AWKgPkZ145cvA6oTDWJzueEjJMUsKrHNFxhsMwckCypDTeEr9drisaGcEJWnvcSG3ET5NiheCSwYHgj3hV3KUKN1MpAPaFiGoPWiWL",
+   "account_pubkey_hex": "03f0d7b76a8ec9b20ed457e77e30394e09d743ce55640bba1b97ffe83906041196",
+   "receive_m_44h_0h_0h_0_i": [
+    "13CWxqB1Xgq3HGbkTBWPJGvSwWwzTHHfq7",
+    "1DsJSeCkFixo5BzsCeRAGeMAU7zVNLMS3W",
+    "1EQRBWT7tsVwnXa3Mz7Nv4wNU3kssGXyoj",
+    "1KEvgGgN9cnbJXW88CiPKysiqotu1cdTfX",
+    "1J6cnonyv4PsSNyn2N8BhBL6bhptHN14x4"
+   ],
+   "change_m_44h_0h_0h_1_i": [
+    "1gb9uHAvhB6t2crSMqwo3ygFo9GWQTGYP",
+    "1JiZ29kvqtu72bdLmEEf4xddL7gE7gh2JE",
+    "1L5jToXALjg5fsqvnn7XLcCn5AANqcm5N",
+    "1Q4x6wW3kM4wgMTVHzhXF9fyVjtTitMuyk",
+    "1MKRNFnEH4EqVAPufjwSXAchh8GeQ98vtC"
+   ],
+   "note": "The passphrase has a leading and a trailing space. BIP 39 does not trim the passphrase; neither may SimplySats."
+  },
+  {
+   "id": "W12-E",
+   "word_count": 12,
+   "entropy": "00000000000000000000000000000000",
+   "words": "abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon about",
+   "passphrase": "ＴＲＥＺＯＲ",
+   "passphrase_codepoints": "U+FF34 U+FF32 U+FF25 U+FF3A U+FF2F U+FF32",
+   "seed": "c55257c360c07c72029aebc1b53c05ed0362ada38ead3e3e9efa3708e53495531f09a6987599d18264c1e1c92f2cf141630c7a3c4ab7c81b2f001698e7463b04",
+   "master_fingerprint": "b4e3f5ed",
+   "account_path": "m/44'/0'/0'",
+   "account_xpub": "xpub6D3Cj1d8RgE6BRaEyYiRsJ8T17QA6Vq8F4P8f13BvDQTfgiBVT5iSdeSJ2QLSRijq2PMBXRSgduEUq11mYggQz6vUEe7Ga9e86urZjkrmeR",
+   "account_xprv": "xprv9z3rKW6EbJfnxwVmsXBRWABiT5Zfh37GsqTXrcdaMssUntP2wumTtqKxSkZsytaxQZknwAhb3U8UR5cc3cxoMxdo4871tPPCTmeqckJyrWL",
+   "account_pubkey_hex": "0331e9b0c6b7f3798bb1b5a6b90c5e2e27c2906cbfd063a3c97b6031ee062ef745",
+   "receive_m_44h_0h_0h_0_i": [
+    "1PEha8dk5Me5J1rZWpgqSt5F4BroTBLS5y",
+    "1NWFrd38ng3DRt3oqAP1rAJZeDunek7E33",
+    "1EuKT1cQyNtzhe7EQ4EEpcSe3XLBNkAXB9",
+    "1Fvy57EhwBTrC2YW4FKSZVg2P5xLuZ9Eg1",
+    "1DWF4jBhfco6UHPHCfUkpKSixGbdYS6zmJ"
+   ],
+   "change_m_44h_0h_0h_1_i": [
+    "1MVkh45Zn9A7ZBga697r34DBiRFLXD4UKG",
+    "1FyYq4mK994WdqxjqhEXnX6yepF5ZxGX6q",
+    "199DvAPDceeUSoU8bTuXqn6y1w2yhgus1S",
+    "14zpx92bc3Jn4aagVk12gvrqSVw3Swu1f3",
+    "1HqZabYWTZmuNgv7dSx1zz2STsb36rPtbv"
+   ],
+   "note": "Full-width passphrase. NFKD maps it to \"TREZOR\", so seed and keys equal W12-B."
+  },
+  {
+   "id": "W24-A",
+   "word_count": 24,
+   "entropy": "0000000000000000000000000000000000000000000000000000000000000000",
+   "words": "abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon art",
+   "passphrase": "",
+   "passphrase_codepoints": "",
+   "seed": "408b285c123836004f4b8842c89324c1f01382450c0d439af345ba7fc49acf705489c6fc77dbd4e3dc1dd8cc6bc9f043db8ada1e243c4a0eafb290d399480840",
+   "master_fingerprint": "5436d724",
+   "account_path": "m/44'/0'/0'",
+   "account_xpub": "xpub6CDwootAjK1YycduSmTrAAXjfW9A8bPhVamZeofd8wX6rvGm2vLz6qtnqx4FagbFeXJwFThkzDPGkErrjFpLpr1wsj7NXgHHkevPUxHYjUP",
+   "account_xprv": "xprv9yEbQJMGtwTFm8ZSLjvqo2b17UJfj8fr8MqxrRG1abz7z7wcVP2jZ3aJzedPXvMSiyxmbyhpAu1XWWBt2vCV1XNo7ALHZMqeu47pEnqvCnk",
+   "account_pubkey_hex": "03f21b556fcdf82a0db2288e794a3751967b6e85998036a96769dd4daf2c07891e",
+   "receive_m_44h_0h_0h_0_i": [
+    "1KBdbBJRVYffWHWWZ1moECfdVBSEnDpLHi",
+    "1EiJMaaahrhpbhgaNzMeUe1ZoiXdbBhWhR",
+    "1AxcesYVBs6ddjcuXDLLBMkgYwjkh8mora",
+    "1H13uL5vSVvgPcJm16WjA6TPqGmouQaKtn",
+    "1Cirq9hDETDb4bguYpvAvTbi7ZuFmibkzN"
+   ],
+   "change_m_44h_0h_0h_1_i": [
+    "1Jp3eQcCLpdE36vt5jguwjYaL2dWZCEgwB",
+    "1BT1w4HKJXkUL7gDFpfxBwRXFu8y65WNSe",
+    "16B39qHTXazhECvfJ1TYQLQmfH7kdKpYPB",
+    "1xnokXLUavPSNhA2cQqp6u6tSLNh5fmDR",
+    "1FmNNVPsVbzw77bCgNVqQJi7DzCPnoLxt8"
+   ]
+  },
+  {
+   "id": "W24-B",
+   "word_count": 24,
+   "entropy": "68a79eaca2324873eacc50cb9c6eca8cc68ea5d936f98787c60c7ebc74e6ce7c",
+   "words": "hamster diagram private dutch cause delay private meat slide toddler razor book happy fancy gospel tennis maple dilemma loan word shrug inflict delay length",
+   "passphrase": "",
+   "passphrase_codepoints": "",
+   "seed": "17e4b5661796eeff8904550f8572289317ece7c1cc1316469f8f4c986c1ffd7b9f4c3aeac3e1713ffc21fa33707d09d57a2ece358d72111ef7c7658e7b33f2d5",
+   "master_fingerprint": "4a2af669",
+   "account_path": "m/44'/0'/0'",
+   "account_xpub": "xpub6DG4hM28j884yDYHGFU7G1omzrsszg2kqZ254MDDQ3Q6Kuwqtvbr7iJK4eXxEvHattZ4psWJVMVjyCo89ySNtfPfJdHhP7gQu4hWCZJyumk",
+   "account_xprv": "xprv9zGiHqVEtkZmkjTpADw6tss3Sq3PbDJuUL6UFxobqhs7T7chMPHbZuyqDPs29bGdFW1vmt2PUKdUdACbyRBSR1GPFa4Yz3KFCne6vFQR4Hk",
+   "account_pubkey_hex": "029de14ceb93ebc9504bef9b4cd37af16094acecfe51077d62062fe684aeb50293",
+   "receive_m_44h_0h_0h_0_i": [
+    "18CquoRzbEYzK9LaNigoukKj4z3cY6Gy9g",
+    "1E6DLgAxc3AVJDbku7Jep6YKyeWBm6UAZK",
+    "1R1oW8EfoKPoWVtMpZZLn5GsKbwjeUYsB",
+    "1DhYCFf7xfD1qadkECnpGUunxvo8x1MpMe",
+    "135As6W9W6x6JnMFb3UWNmrCT2E6MeUaMo"
+   ],
+   "change_m_44h_0h_0h_1_i": [
+    "1JUfpQ7XA3EGkn61LvsrNWZzhqoaTpkW9h",
+    "1AZAihs6UsuweuLz8iCphWMKJvnSWyDsay",
+    "1HBArx1L7nAZMbjxz7h2q8ouduFiwKvYWe",
+    "1BdR9FQurAWQp4u2LkX8c8GjAp4s7gno4K",
+    "16f3xshQQmiBbur635sRC1CfoT8vFRVq5G"
+   ],
+   "note": "The standard test wallet for G5 (watch-only QR and paper sheet)."
+  },
+  {
+   "id": "W24-C",
+   "word_count": 24,
+   "entropy": "ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff",
+   "words": "zoo zoo zoo zoo zoo zoo zoo zoo zoo zoo zoo zoo zoo zoo zoo zoo zoo zoo zoo zoo zoo zoo zoo vote",
+   "passphrase": "TREZOR",
+   "passphrase_codepoints": "U+0054 U+0052 U+0045 U+005A U+004F U+0052",
+   "seed": "dd48c104698c30cfe2b6142103248622fb7bb0ff692eebb00089b32d22484e1613912f0a5b694407be899ffd31ed3992c456cdf60f5d4564b8ba3f05a69890ad",
+   "master_fingerprint": "b18c73ee",
+   "account_path": "m/44'/0'/0'",
+   "account_xpub": "xpub6D555fe9udLQu3wwMreW2kvnjmZ2QSDegMxZXJRL3zQ1CCRV4gjBbMvJvMSFqweuQ8SpgApUvhYku63YLRyuFDSiiD7CpxDfFfpkR1Smxbz",
+   "account_xprv": "xprv9z5igA7G5Fn7gZsUFq7Vfcz4BjiXzyVoK92xiv1iVes2KQ6LX9Qw3Zbq56MFfAxFYuQcHN62iVhxtQjJnRexfKeJKfP1ene6yU8qD5S7YNY",
+   "account_pubkey_hex": "029c5225322e8cb78c1512cc06dc291f22047fc02523aba71c4ee6387bf1a0ec45",
+   "receive_m_44h_0h_0h_0_i": [
+    "1KNDWbXWpPWfZoEXL3mCmUkSTiWDyQNYJu",
+    "1GztPar2mycyLFJ5Bj76L7SmtX4snHBSQx",
+    "153DMzNptL3krvY32yGwQTgw37rjKn7AXw",
+    "192jzxgeMhwsc4JLjpEAuCZcMSEg4b8UuX",
+    "1FVtCwKnzRYw7yUe3vwrKjgcpzPgVZck9w"
+   ],
+   "change_m_44h_0h_0h_1_i": [
+    "18CwjqtFuyZYA2DuRPkzHKhDYxyAB5xSGd",
+    "14uHSgVyTd2Sm2ZBWh1LyGkXQccTRmY7Fb",
+    "169NYQ6LEkMpHbcr81BGUGSWVEEQ69Kh5G",
+    "16Yh4P53zo7HJMuZtsxSeTu9tW3YMhcRCd",
+    "1AvbHC2pqU1JoGsavKjco8M3D4Tm3wTg2y"
+   ]
+  },
+  {
+   "id": "W24-D",
+   "word_count": 24,
+   "entropy": "0102030405060708090a0b0c0d0e0f101112131415161718191a1b1c1d1e1f20",
+   "words": "absurd avoid scissors anxiety gather lottery category door army half long cage bachelor another expect people blade school educate curtain scrub monitor lady beyond",
+   "passphrase": "Grüße, 25th wörd ㍍",
+   "passphrase_codepoints": "U+0047 U+0072 U+00FC U+00DF U+0065 U+002C U+0020 U+0032 U+0035 U+0074 U+0068 U+0020 U+0077 U+00F6 U+0072 U+0064 U+0020 U+334D",
+   "seed": "77413865f78ddae4aad80601385ae7ab9206b94ee6fd747a7fbc0d050351a81bdb980e956da1094fad9e979a6ccc361ed89f2947b9c341a136844eb03655aed0",
+   "master_fingerprint": "c528aba9",
+   "account_path": "m/44'/0'/0'",
+   "account_xpub": "xpub6CWP3oigSsNpBgLA45jC7p9JpE9uNWaLdJh92fngFkdY5rGiSYCysJeQjkujFGRoFPgH7y5ZjDzUX5asCLgvguKPtNWitNeT5UyfcxPV1or",
+   "account_xprv": "xprv9yX2eJBncVpWyCFgx4CBkgCaGCKQy3rVG5mYEHP4hR6ZD3wZtztjKWKvtTyQg4xsyvQxoHJ4N1RZJgyDCTuFXNmKBgvdULLgHLE1Hd5wnww",
+   "account_pubkey_hex": "0320979d2f382d02477f9fa7dbe631bb03a27a7003a40dd0647a50a8f6b681addb",
+   "receive_m_44h_0h_0h_0_i": [
+    "1BocsZBfmaxTMoroPdA1V3HqN1PR1Rw5Ka",
+    "1H7KWR6vKKd7U9yVNA2kutVw7JEkHLtmTQ",
+    "1G71kbeaSoyXVLgGqtc66K1dgWgoNhcauK",
+    "1475J1ugCsXPJufcE8QefdnLmHvP8bt9pC",
+    "1Fr4gdWJAuLgVXBXx3oMdXvuyQ8fXLwNpG"
+   ],
+   "change_m_44h_0h_0h_1_i": [
+    "15hEtyrKwmSqYFZrwoDnot1yZct3MCmQE1",
+    "1P4828CMaU3zFYVRhp8eD425riC8kSPxvC",
+    "1KaSiuw2vrKJDq8Xy9vriPz7s2GbasTj3E",
+    "1HZV8w4PrUZQPZ7wNAsmLXn7ShuckYATxY",
+    "18n3QoswdKtwP811rEbcb8KhaibPhGAFYu"
+   ],
+   "note": "Non-ASCII passphrase given in NFC."
+  },
+  {
+   "id": "W24-E",
+   "word_count": 24,
+   "entropy": "0102030405060708090a0b0c0d0e0f101112131415161718191a1b1c1d1e1f20",
+   "words": "absurd avoid scissors anxiety gather lottery category door army half long cage bachelor another expect people blade school educate curtain scrub monitor lady beyond",
+   "passphrase": "Grüße, 25th wörd ㍍",
+   "passphrase_codepoints": "U+0047 U+0072 U+0075 U+0308 U+00DF U+0065 U+002C U+0020 U+0032 U+0035 U+0074 U+0068 U+0020 U+0077 U+006F U+0308 U+0072 U+0064 U+0020 U+334D",
+   "seed": "77413865f78ddae4aad80601385ae7ab9206b94ee6fd747a7fbc0d050351a81bdb980e956da1094fad9e979a6ccc361ed89f2947b9c341a136844eb03655aed0",
+   "master_fingerprint": "c528aba9",
+   "account_path": "m/44'/0'/0'",
+   "account_xpub": "xpub6CWP3oigSsNpBgLA45jC7p9JpE9uNWaLdJh92fngFkdY5rGiSYCysJeQjkujFGRoFPgH7y5ZjDzUX5asCLgvguKPtNWitNeT5UyfcxPV1or",
+   "account_xprv": "xprv9yX2eJBncVpWyCFgx4CBkgCaGCKQy3rVG5mYEHP4hR6ZD3wZtztjKWKvtTyQg4xsyvQxoHJ4N1RZJgyDCTuFXNmKBgvdULLgHLE1Hd5wnww",
+   "account_pubkey_hex": "0320979d2f382d02477f9fa7dbe631bb03a27a7003a40dd0647a50a8f6b681addb",
+   "receive_m_44h_0h_0h_0_i": [
+    "1BocsZBfmaxTMoroPdA1V3HqN1PR1Rw5Ka",
+    "1H7KWR6vKKd7U9yVNA2kutVw7JEkHLtmTQ",
+    "1G71kbeaSoyXVLgGqtc66K1dgWgoNhcauK",
+    "1475J1ugCsXPJufcE8QefdnLmHvP8bt9pC",
+    "1Fr4gdWJAuLgVXBXx3oMdXvuyQ8fXLwNpG"
+   ],
+   "change_m_44h_0h_0h_1_i": [
+    "15hEtyrKwmSqYFZrwoDnot1yZct3MCmQE1",
+    "1P4828CMaU3zFYVRhp8eD425riC8kSPxvC",
+    "1KaSiuw2vrKJDq8Xy9vriPz7s2GbasTj3E",
+    "1HZV8w4PrUZQPZ7wNAsmLXn7ShuckYATxY",
+    "18n3QoswdKtwP811rEbcb8KhaibPhGAFYu"
+   ],
+   "note": "The same passphrase as W24-D given in NFD. NFKD makes both the same, so every value equals W24-D."
+  }
+ ]
+}

@@ -1,0 +1,10 @@
+# Fallback licences for shipped dependencies whose POM (and parent POMs) name no licence.
+# A POM that names a licence always wins over this file. A missing POM fails the check. Format: pattern, then licence name.
+# Pattern is group:artifact, a whole group, or a group prefix ending in .*
+androidx.* Apache License, Version 2.0
+org.jetbrains.kotlin Apache License, Version 2.0
+org.jetbrains.kotlinx Apache License, Version 2.0
+org.jetbrains Apache License, Version 2.0
+com.google.guava:listenablefuture Apache License, Version 2.0
+com.google.zxing Apache License, Version 2.0
+org.bouncycastle Bouncy Castle Licence

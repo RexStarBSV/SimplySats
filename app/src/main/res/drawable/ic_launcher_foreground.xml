@@ -1,0 +1,23 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Copyright (c) 2026 SimplySats contributors. Licensed under the MIT licence, see LICENSE. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+    <group
+        android:scaleX="0.8"
+        android:scaleY="0.8"
+        android:translateX="14"
+        android:translateY="14">
+        <path
+            android:pathData="M63.45 32.56c-3.32 -7.75 -28.79 -9.97 -28.79 5.54c0 14.4 28.79 8.86 28.79 24.36c0 14.4 -25.47 13.29 -29.9 4.43"
+            android:strokeColor="@color/icon_ink"
+            android:strokeWidth="9.97"
+            android:strokeLineCap="round"
+            android:strokeLineJoin="round" />
+        <path
+            android:fillColor="@color/icon_ink"
+            android:pathData="M73.42 13.73l3.32 6.64 6.64 3.32 -6.64 3.32 -3.32 6.64 -3.32 -6.64 -6.64 -3.32 6.64 -3.32z" />
+    </group>
+</vector>
