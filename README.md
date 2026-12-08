@@ -1,4 +1,4 @@
-# SimplySats
+# <img src="docs/icon.png" width="36" alt=""> SimplySats
 
 **A simple Android wallet for holding BSV in cold storage.** Your backup words restore every coin. The phone can be
 watch-only, so it receives and shows the balance while the keys stay on paper or on a separate offline device.
