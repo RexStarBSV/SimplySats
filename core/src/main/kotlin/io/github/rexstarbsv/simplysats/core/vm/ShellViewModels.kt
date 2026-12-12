@@ -13,14 +13,19 @@ import io.github.rexstarbsv.simplysats.core.data.current
 import io.github.rexstarbsv.simplysats.core.lock.SessionLock
 import io.github.rexstarbsv.simplysats.core.model.AddressEntry
 import io.github.rexstarbsv.simplysats.core.model.AmountUnit
+import io.github.rexstarbsv.simplysats.core.model.FeeRate
+import io.github.rexstarbsv.simplysats.core.model.FeeRateStore
+import io.github.rexstarbsv.simplysats.core.model.MemoryFeeRateStore
 import io.github.rexstarbsv.simplysats.core.model.Amounts
 import io.github.rexstarbsv.simplysats.core.model.Balance
 import io.github.rexstarbsv.simplysats.core.model.FiatLine
 import io.github.rexstarbsv.simplysats.core.model.FiatRateStore
 import io.github.rexstarbsv.simplysats.core.model.GapStatus
 import io.github.rexstarbsv.simplysats.core.model.LanguageChoice
+import io.github.rexstarbsv.simplysats.core.model.HapticsStore
 import io.github.rexstarbsv.simplysats.core.model.LanguageStore
 import io.github.rexstarbsv.simplysats.core.model.MemoryFiatRateStore
+import io.github.rexstarbsv.simplysats.core.model.MemoryHapticsStore
 import io.github.rexstarbsv.simplysats.core.model.MemoryLanguageStore
 import io.github.rexstarbsv.simplysats.core.model.PaymentInput
 import io.github.rexstarbsv.simplysats.core.model.Protection
@@ -175,6 +180,9 @@ data class SettingsState(
     val protection: Protection = Protection.PASSWORD,
     val theme: ThemeMode = ThemeMode.SYSTEM,
     val language: LanguageChoice = LanguageChoice.SYSTEM,
+    val haptics: Boolean = true,
+    /** The app-wide default network fee rate; a payment may override it for itself only. */
+    val feeRate: FeeRate = FeeRate.DEFAULT,
     val protectionError: ProtectionError? = null,
     val waitSeconds: Int = 0,
 )
@@ -185,10 +193,16 @@ class SettingsViewModel(
     private val languages: LanguageStore = MemoryLanguageStore(),
     /** Where the user's own fiat rate is kept; nothing is fetched. */
     fiatStore: FiatRateStore = MemoryFiatRateStore(),
+    /** Where the vibration on/off choice is kept. */
+    private val hapticsStore: HapticsStore = MemoryHapticsStore(),
+    /** Where the app-wide default fee choice is kept. */
+    private val feeRateStore: FeeRateStore = MemoryFeeRateStore(),
 ) : Store<SettingsState>(
     SettingsState(
         protection = if (s.lock.fingerprintOn) Protection.PASSWORD_FINGERPRINT else Protection.PASSWORD,
         language = languages.load(),
+        haptics = hapticsStore.load(),
+        feeRate = feeRateStore.load(),
     ),
 ) {
     /** The user's own fiat rate: typed here, shown beside amounts, dated the day it was entered. */
@@ -201,6 +215,14 @@ class SettingsViewModel(
 
     fun setUnit(u: AmountUnit) = update { it.copy(unit = u) }
     fun setTheme(t: ThemeMode) = update { it.copy(theme = t) }
+    fun setFeeRate(r: FeeRate) {
+        feeRateStore.save(r)
+        update { it.copy(feeRate = r) }
+    }
+    fun setHaptics(on: Boolean) {
+        hapticsStore.save(on)
+        update { it.copy(haptics = on) }
+    }
     fun setLanguage(l: LanguageChoice) {
         languages.save(l)
         update { it.copy(language = l) }
@@ -241,6 +263,7 @@ data class HomeState(
     val pickerOpen: Boolean = false,
     val actionsOpen: Boolean = false,
     val requestOpen: Boolean = false,
+    val presentOpen: Boolean = false,
     val requestSats: Long? = null,
     val requestText: String = "",
     val requestComma: Boolean = false,
@@ -385,8 +408,16 @@ class HomeViewModel(private val s: Services, private val settings: SettingsViewM
     fun openActions() { if (!state.historyUnavailable) update { it.copy(actionsOpen = true) } }
     fun closeActions() = update { it.copy(actionsOpen = false) }
     fun openRequest() { if (!state.historyUnavailable) update { it.copy(actionsOpen = false, requestOpen = true) } }
-    fun clearRequest() = update { it.copy(requestOpen = false, requestSats = null, requestText = "", requestComma = false) }
+    fun clearRequest() = update { it.copy(requestOpen = false, presentOpen = false, requestSats = null, requestText = "", requestComma = false) }
     fun closeRequest() = update { it.copy(requestOpen = false) }
+    // Done on the request dialog: go straight to the full-screen payer view when an amount is set, so the
+    // requester cannot leave the amount sitting on Home (balance, seals, route all visible) by forgetting to open it.
+    fun confirmRequest() = update {
+        if (it.requestSats != null) it.copy(requestOpen = false, presentOpen = true) else it.copy(requestOpen = false)
+    }
+    // The full-screen "show to payer" view: the amount and the QR only, no balance, name, seal or route.
+    fun openPresent() { if (state.requestSats != null) update { it.copy(requestOpen = false, presentOpen = true) } }
+    fun closePresent() = update { it.copy(presentOpen = false) }
 
     fun setRequestText(text: String) {
         val sats = Amounts.parse(text, settings.state.unit)
@@ -405,7 +436,7 @@ class HomeViewModel(private val s: Services, private val settings: SettingsViewM
         val id = state.pickId ?: return
         when (val r = s.wallets.selectChecked(id, secret)) {
             UnlockResult.Ok -> {
-                update { it.copy(pickerOpen = false, pickId = null, pickError = null, requestSats = null, requestText = "", requestComma = false, requestOpen = false) }
+                update { it.copy(pickerOpen = false, pickId = null, pickError = null, requestSats = null, requestText = "", requestComma = false, requestOpen = false, presentOpen = false) }
                 refresh()
             }
             is UnlockResult.Throttled -> update { it.copy(pickError = UnlockError.THROTTLED, pickWait = r.waitSeconds) }
@@ -448,7 +479,7 @@ class HomeViewModel(private val s: Services, private val settings: SettingsViewM
     }
 }
 
-enum class MoreRow { BACKUP, PRINT, BACKUP_FILE, TEST_BACKUP, ADDRESSES, XPUB, SWEEP, IMPORT, INKAN_CHECKER, GUIDE, DISCLAIMER, NETWORK, SIGNER, CHANGE_LEVEL, ABOUT, ERASE }
+enum class MoreRow { SWITCH_WALLET, ADD_WALLET, BACKUP, PRINT, BACKUP_FILE, TEST_BACKUP, ADDRESSES, ADDRESS_BOOK, COINS, XPUB, SWEEP, IMPORT, INKAN_CHECKER, GUIDE, DISCLAIMER, NETWORK, SIGNER, CHANGE_LEVEL, ABOUT, ERASE }
 
 data class MoreState(
     val title: String = "",
@@ -462,7 +493,8 @@ class MoreViewModel(private val s: Services) : Store<MoreState>(MoreState(s.wall
     fun rows(): List<MoreRow> {
         val level3 = Level3.enabled && s.wallets.current()?.level?.number == 3
         return buildList {
-            add(MoreRow.BACKUP); add(MoreRow.PRINT); add(MoreRow.BACKUP_FILE); add(MoreRow.TEST_BACKUP); add(MoreRow.ADDRESSES); add(MoreRow.XPUB); add(MoreRow.SWEEP); add(MoreRow.IMPORT); add(MoreRow.INKAN_CHECKER)
+            add(MoreRow.SWITCH_WALLET); add(MoreRow.ADD_WALLET)
+            add(MoreRow.BACKUP); add(MoreRow.PRINT); add(MoreRow.BACKUP_FILE); add(MoreRow.TEST_BACKUP); add(MoreRow.ADDRESSES); add(MoreRow.ADDRESS_BOOK); add(MoreRow.COINS); add(MoreRow.XPUB); add(MoreRow.SWEEP); add(MoreRow.IMPORT); add(MoreRow.INKAN_CHECKER)
             add(MoreRow.GUIDE); add(MoreRow.DISCLAIMER); add(MoreRow.NETWORK)
             if (level3) add(MoreRow.SIGNER)
             if (ChangeLevelViewModel(s).available()) add(MoreRow.CHANGE_LEVEL)

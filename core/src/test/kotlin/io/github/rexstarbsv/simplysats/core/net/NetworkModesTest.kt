@@ -263,9 +263,9 @@ class NetworkModesTest {
     /** A planner that only counts: the send screen's own steps are tested elsewhere. */
     private class CountingPlanner(val inner: SendPlanner) : SendPlanner by inner {
         var prepares = 0
-        override fun prepare(walletId: String, address: String, sats: Long?): Prepared { prepares++; return inner.prepare(walletId, address, sats) }
-        override fun preparePayMail(walletId: String, handle: String, sats: Long, direct: Boolean): Prepared {
-            prepares++; return inner.preparePayMail(walletId, handle, sats, direct)
+        override fun prepare(walletId: String, address: String, sats: Long?, feePerKb: Long): Prepared { prepares++; return inner.prepare(walletId, address, sats, feePerKb) }
+        override fun preparePayMail(walletId: String, handle: String, sats: Long, direct: Boolean, feePerKb: Long): Prepared {
+            prepares++; return inner.preparePayMail(walletId, handle, sats, direct, feePerKb)
         }
     }
 

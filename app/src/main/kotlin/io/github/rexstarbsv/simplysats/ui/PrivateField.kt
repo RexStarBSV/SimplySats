@@ -67,6 +67,7 @@ fun PrivateField(
     readOnly: Boolean = false,
     /** Words that are typed from paper (Spend from paper) also get the show/hide toggle, hidden by default. */
     hideable: Boolean = false,
+    focus: FieldFocus? = null,
 ) {
     val rules = FieldPolicy.rules(kind)
     val toggle = rules.hidden || hideable
@@ -80,7 +81,7 @@ fun PrivateField(
     val startShown = LocalFieldsStartShown.current && toggle
     val reveal = remember { Reveal(startShown) }
     var shown by remember { mutableStateOf(startShown) }
-    val applied = remember { Applied(if (toggle) !startShown else rules.hidden) }
+    val applied = remember { Applied(if (toggle) !startShown else rules.hidden, kind) }
     val hide = { reveal.screenLeft(); shown = false }
     if (toggle) {
         val owner = LocalLifecycleOwner.current
@@ -93,6 +94,7 @@ fun PrivateField(
             }
         }
     }
+    if (focus != null) DisposableEffect(focus) { onDispose { focus.edit = null } }
     Column(modifier.fillMaxWidth()) {
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
             Text(
@@ -113,6 +115,7 @@ fun PrivateField(
             modifier = Modifier.fillMaxWidth().padding(top = 4.dp),
             factory = { ctx ->
                 EditText(ctx).apply {
+                    focus?.edit = this
                     applyPrivateRules(rules, hidden = applied.hidden)
                     typeface = if (mono) Typeface.MONOSPACE else Typeface.SANS_SERIF
                     textSize = 16f
@@ -153,8 +156,9 @@ fun PrivateField(
                 }
                 et.isEnabled = !readOnly
                 val hidden = if (toggle) !shown else rules.hidden
-                if (hidden != applied.hidden) {
+                if (hidden != applied.hidden || kind != applied.kind) {
                     applied.hidden = hidden
+                    applied.kind = kind
                     val at = et.selectionStart
                     et.applyPrivateRules(rules, hidden)
                     et.typeface = if (mono) Typeface.MONOSPACE else Typeface.SANS_SERIF
@@ -175,7 +179,7 @@ fun PrivateField(
 val LocalFieldsStartShown = androidx.compose.runtime.compositionLocalOf { false }
 
 /** What the field draws now: the dots are on while [hidden], whatever the toggle did. */
-private class Applied(var hidden: Boolean)
+private class Applied(var hidden: Boolean, var kind: FieldKind)
 
 /**
  * Puts every rule of [rules] on this field. Nothing here is optional for a secret kind. [hidden] only chooses between the

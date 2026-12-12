@@ -22,7 +22,14 @@ import io.github.rexstarbsv.simplysats.core.vault.FiatRecord
 import io.github.rexstarbsv.simplysats.core.vault.OnDeviceFormats
 import io.github.rexstarbsv.simplysats.core.vault.Refusal
 import io.github.rexstarbsv.simplysats.core.vault.Vault
+import io.github.rexstarbsv.simplysats.core.vault.VaultAddressBook
 import io.github.rexstarbsv.simplysats.core.vault.VaultOutcome
+import io.github.rexstarbsv.simplysats.core.vault.VaultTxNotes
+import io.github.rexstarbsv.simplysats.core.vault.VaultFrozenCoins
+import io.github.rexstarbsv.simplysats.core.model.FrozenCoins
+import io.github.rexstarbsv.simplysats.core.backup.BackupPayee
+import io.github.rexstarbsv.simplysats.core.backup.BackupTxNote
+import io.github.rexstarbsv.simplysats.core.backup.BackupFrozenCoin
 import java.io.File
 import java.security.MessageDigest
 import kotlin.test.Test
@@ -474,6 +481,12 @@ class StorageGoldTest {
             override fun read(): Map<String, Any?>? = null
             override fun remove() {}
         }, { 0 }, { 0 }, { "0" }).save(ThrottleState(6, 8_000, 11, 22, "9"))
+        val bfiles = MemoryFiles()
+        VaultAddressBook(bfiles, seal).save(listOf(BackupPayee("address", "1BoatSLRHtKNngkdXEeobR76b53LETtpyT", "Sample payee", "a note"), BackupPayee("paymail", "name@example.org", "Second payee", null)))
+        val nofiles = MemoryFiles()
+        VaultTxNotes(nofiles, seal).save(listOf(BackupTxNote("cd".repeat(32), "rent"), BackupTxNote("ef".repeat(32), "books")))
+        val frfiles = MemoryFiles()
+        VaultFrozenCoins(frfiles, seal).save(sampleWallet, listOf(BackupFrozenCoin("ab".repeat(32), 0), BackupFrozenCoin("cd".repeat(32), 2)))
         fun sample(name: String, formats: Map<String, Int>, file: String, bytes: ByteArray, expect: Map<String, Any?>, withKey: Boolean = true) = linkedMapOf<String, Any?>(
             "name" to name, "formats" to LinkedHashMap<String, Any?>(formats.mapValues { it.value.toLong() }),
             "keystore_keys" to if (withKey) linkedMapOf<String, Any?>(DeviceSeal.ALIAS to Hex.encode(sealKey)) else linkedMapOf<String, Any?>(),
@@ -490,6 +503,12 @@ class StorageGoldTest {
                 linkedMapOf("secret" to state.secret, "sats" to 25_000L, "known_receive" to 3L, "cursor" to 4L)),
             sample("R5 scan state plain version 1 (an earlier build's file, sealed at the first read)", mapOf("scan state plain" to 1), "scan/$sampleWallet/state", scanPlain,
                 linkedMapOf("secret" to state.secret, "sats" to 25_000L, "known_receive" to 3L, "cursor" to 4L), withKey = false),
+            sample("R6 settings/addressbook version 1 (sealed, two payees)", mapOf("settings/addressbook" to 1), "settings/addressbook", bfiles.read("settings/addressbook")!!,
+                linkedMapOf("labels" to listOf("Sample payee", "Second payee"), "values" to listOf("1BoatSLRHtKNngkdXEeobR76b53LETtpyT", "name@example.org"))),
+            sample("R7 settings/txnotes version 1 (sealed, two notes)", mapOf("settings/txnotes" to 1), "settings/txnotes", nofiles.read("settings/txnotes")!!,
+                linkedMapOf("txids" to listOf("cd".repeat(32), "ef".repeat(32)), "notes" to listOf("rent", "books"))),
+            sample("R8 frozen coins version 1 (sealed, two coins, wallet id $sampleWallet)", mapOf("frozen coins" to 1), "frozen/$sampleWallet/coins", frfiles.read("frozen/$sampleWallet/coins")!!,
+                linkedMapOf("txids" to listOf("ab".repeat(32), "cd".repeat(32)), "vouts" to listOf(0L, 2L))),
         )
     }
 
@@ -500,9 +519,13 @@ class StorageGoldTest {
         val text = file.readText(Charsets.UTF_8)
         val doc = JsonReader.parseObject(text)
         assertEquals(text, pretty(doc) + "\n", "the writer must reproduce the existing file exactly before anything is added")
-        if (doc.containsKey("sealed_records")) return
+        // Samples already in the file are kept byte for byte (the seal IV is random); only the missing ones are added.
+        @Suppress("UNCHECKED_CAST")
+        val have = (doc["sealed_records"] as? List<Map<String, Any?>>).orEmpty()
+        val all = sealedSamples()
+        if (have.size >= all.size) return
         val out = LinkedHashMap<String, Any?>(doc)
-        out["sealed_records"] = sealedSamples()
+        out["sealed_records"] = have + all.drop(have.size)
         file.writeText(pretty(out) + "\n")
     }
 
@@ -513,7 +536,7 @@ class StorageGoldTest {
     @Test
     fun theSealedRecordSamplesOpenAndEveryOlderFileIsSealedAtItsFirstRead() {
         val samples = sealedRecordSnapshots()
-        assertEquals(5, samples.size)
+        assertEquals(8, samples.size)
         for (smp in samples) {
             val name = smp["name"] as String
             val keys = SoftKeys()
@@ -548,6 +571,25 @@ class StorageGoldTest {
                     assertEquals(DeviceSeal.NETWORK.fileBytes(16384), after.size, name)
                     if (before[0] == '{'.code.toByte()) assertFalse(after.contentEquals(before), "$name is sealed at its first read")
                     assertEquals(got, FileNetworkStore(files, seal).load(), name)
+                }
+                path == "settings/addressbook" -> {
+                    val got = VaultAddressBook(files, seal).load()
+                    assertEquals(want["labels"], got.map { it.label }, name)
+                    assertEquals(want["values"], got.map { it.value }, name)
+                    assertEquals(DeviceSeal.ADDRESS_BOOK.fileBytes(16 * 1024), files.read(path)!!.size, name)
+                }
+                path == "settings/txnotes" -> {
+                    val got = VaultTxNotes(files, seal).load()
+                    assertEquals(want["txids"], got.map { it.txid }, name)
+                    assertEquals(want["notes"], got.map { it.note }, name)
+                    assertEquals(DeviceSeal.TX_NOTES.fileBytes(16 * 1024), files.read(path)!!.size, name)
+                }
+                path.startsWith("frozen/") -> {
+                    val wid = path.removePrefix("frozen/").removeSuffix("/coins")
+                    val got = VaultFrozenCoins(files, seal).load(wid) as FrozenCoins.Known
+                    assertEquals(want["txids"], got.coins.map { it.txid }, name)
+                    assertEquals(want["vouts"], got.coins.map { it.vout.toLong() }, name)
+                    assertEquals(DeviceSeal.frozen(wid).fileBytes(16 * 1024), files.read(path)!!.size, name)
                 }
                 else -> {
                     val id = path.removePrefix("scan/").removeSuffix("/state")

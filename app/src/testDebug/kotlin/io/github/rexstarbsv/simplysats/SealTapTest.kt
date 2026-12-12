@@ -19,7 +19,7 @@ class SealTapTest {
             assertTrue("${f.name} draws a seal without the tap to enlarge", !text.contains("SealPicture(") && !text.contains("sealImage("))
         }
         val components = File(ui, "Components.kt").readText()
-        assertTrue(components.contains("fun SealView(") && components.contains("clickable(onClickLabel = label, role = Role.Button) { open = true }"))
+        assertTrue(components.contains("fun SealView(") && components.contains("clickable(onClickLabel = label, role = Role.Button)") && components.contains("host(SealDetails(seal, subject, generic)) else open = true"))
         assertTrue(components.contains("SealSheet(SealDetails(seal, subject, generic))"))
     }
 

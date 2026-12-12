@@ -11,6 +11,16 @@ import io.github.rexstarbsv.simplysats.core.DiceOnly
 import io.github.rexstarbsv.simplysats.core.Hex
 import io.github.rexstarbsv.simplysats.core.signer.Level3
 import io.github.rexstarbsv.simplysats.core.backup.BackupKind
+import io.github.rexstarbsv.simplysats.core.backup.BackupFrozenCoin
+import io.github.rexstarbsv.simplysats.core.backup.BackupPayee
+import io.github.rexstarbsv.simplysats.core.backup.BackupTxNote
+import io.github.rexstarbsv.simplysats.core.model.AddressBookStore
+import io.github.rexstarbsv.simplysats.core.model.FrozenCoinsStore
+import io.github.rexstarbsv.simplysats.core.model.MemoryAddressBookStore
+import io.github.rexstarbsv.simplysats.core.model.MemoryFrozenCoinsStore
+import io.github.rexstarbsv.simplysats.core.model.MemoryTxNoteStore
+import io.github.rexstarbsv.simplysats.core.model.TxNoteStore
+import io.github.rexstarbsv.simplysats.core.model.UserListMerge
 import io.github.rexstarbsv.simplysats.core.backup.BackupWallet
 import io.github.rexstarbsv.simplysats.core.data.CommitResult
 import io.github.rexstarbsv.simplysats.core.data.NewWalletRequest
@@ -167,7 +177,14 @@ private fun SetupState.storageError(p: StorageProblem): SetupError = when (p) {
     StorageProblem.BUSY -> SetupError.STORAGE_BUSY
 }
 
-class SetupViewModel(private val s: Services) : Store<SetupState>(SetupState()), Wipeable {
+class SetupViewModel(
+    private val s: Services,
+    /** A restore from a file merges its address book and notes into these (what is here stays). Memory for the gallery and the tests. */
+    private val addressBook: AddressBookStore = MemoryAddressBookStore(),
+    private val txNotes: TxNoteStore = MemoryTxNoteStore(),
+    /** A restore writes the file's frozen coins into every restored wallet's set (a union). Memory for the gallery and the tests. */
+    private val frozen: FrozenCoinsStore = MemoryFrozenCoinsStore(),
+) : Store<SetupState>(SetupState()), Wipeable {
     val finished: Boolean get() = state.step == SetupStep.DONE
 
     /** The backup file being opened. Its records are zeroed when setup ends, is abandoned or the app goes to the background. */
@@ -263,6 +280,9 @@ class SetupViewModel(private val s: Services) : Store<SetupState>(SetupState()),
         if (records.any { it.kind == BackupKind.WORDS } && !s.wallets.mayHoldKeys()) {
             return update { it.copy(error = SetupError.KEYS_NEED_NEWER_ANDROID) }
         }
+        fileBook = opener.fileAddressBook()
+        fileNotes = opener.fileTxNotes()
+        fileFrozen = opener.fileFrozenCoins()
         queue = ArrayDeque(records)
         queueOpen = true
         saved = 0
@@ -367,8 +387,14 @@ class SetupViewModel(private val s: Services) : Store<SetupState>(SetupState()),
 
     private fun endFileRestore() {
         val any = saved > 0
+        // A file restored onto a phone that already holds all of its wallets must still bring back the file's address book,
+        // transaction notes and frozen coins, so a user who reinstalled and re-added their watch wallets does not silently
+        // lose that metadata. Merge the file's user data whenever nothing was saved only because every wallet was a duplicate.
+        val hasUserData = fileBook.isNotEmpty() || fileNotes.isNotEmpty() || fileFrozen.isNotEmpty()
+        val duplicatesOnly = skipReason == null || skipReason == SetupError.DUPLICATE
         stopQueue()
-        if (any) {
+        if (any || (hasUserData && duplicatesOnly)) {
+            mergeFileLists()
             opener.wipe()
             update { it.copy(step = SetupStep.DONE, fromFile = false, error = null) }
         } else {
@@ -378,6 +404,30 @@ class SetupViewModel(private val s: Services) : Store<SetupState>(SetupState()),
     }
 
     private var skipReason: SetupError? = null
+
+    /** The address book and notes of the file being restored: not secret, kept only until the restore ends. */
+    private var fileBook: List<BackupPayee> = emptyList()
+    private var fileNotes: List<BackupTxNote> = emptyList()
+    private var fileFrozen: List<BackupFrozenCoin> = emptyList()
+
+    /**
+     * Once a wallet of the file is saved, the file's address book and notes join the ones on the phone: a union, and an entry
+     * that is already here (same kind and value, same txid) is kept as it is. A failure to save them never undoes the restore.
+     */
+    private fun mergeFileLists() {
+        val book = fileBook
+        val notes = fileNotes
+        val coins = fileFrozen
+        fileBook = emptyList()
+        fileNotes = emptyList()
+        fileFrozen = emptyList()
+        if (book.isNotEmpty()) runCatching { addressBook.save(UserListMerge.payees(addressBook.load(), book)) }
+        if (notes.isNotEmpty()) runCatching { txNotes.save(UserListMerge.notes(txNotes.load(), notes)) }
+        // The flat frozen list has no wallet id, so it goes into EVERY wallet on the phone, not just the freshly-saved ones: a
+        // wallet already here as a duplicate of a restored one is covered too, and an outpoint a wallet does not own is inert at
+        // the spend filter (a UTXO outpoint is globally unique, so it can only ever match its real owner).
+        if (coins.isNotEmpty()) for (id in s.wallets.wallets().map { it.id }) runCatching { frozen.save(id, UserListMerge.frozen(frozen.load(id).orEmpty(), coins)) }
+    }
 
     private fun goWatch() = update { it.copy(step = SetupStep.WATCH, error = null, stopped = false) }
 
@@ -546,7 +596,7 @@ class SetupViewModel(private val s: Services) : Store<SetupState>(SetupState()),
                 if (queueOpen) nextRecord() else update { it.copy(step = SetupStep.DONE) }
             }
             CommitResult.Duplicate -> if (queueOpen) {
-                // a wallet from the file that is already here is skipped; the others go on
+                // a wallet from the file that is already here is skipped; the file's frozen coins still reach it because mergeFileLists fans them into every wallet on the phone
                 s.wallets.discardUnpassed()
                 skipReason = SetupError.DUPLICATE
                 update { it.copy(password = "", passwordConfirm = "", error = null) }

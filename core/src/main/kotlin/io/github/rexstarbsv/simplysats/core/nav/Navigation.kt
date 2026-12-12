@@ -22,6 +22,8 @@ sealed interface Route {
     data object BackupFile : Route
     data object TestBackup : Route
     data object Addresses : Route
+    data object AddressBook : Route
+    data object Coins : Route
     data class Address(val chain: Chain, val index: Int) : Route
     data object Xpub : Route
     data object Sweep : Route
@@ -37,7 +39,7 @@ sealed interface Route {
 
     companion object {
         val all: List<Route> = listOf(
-            Boot, Setup, Unlock, Home, History, Send, More, Backup, Print, BackupFile, TestBackup, Addresses,
+            Boot, Setup, Unlock, Home, History, Send, More, Backup, Print, BackupFile, TestBackup, Addresses, AddressBook, Coins,
             Address(Chain.RECEIVE, 0), Address(Chain.CHANGE, 0),
             Xpub, Sweep, ImportCash, InkanChecker, Guide, Disclaimer, About, Network, Signer, ChangeLevel, Erase,
         )
@@ -58,7 +60,7 @@ class AccessPolicy(private val wallets: WalletRepository, private val lock: AppL
     fun allows(route: Route): Boolean = when (route) {
         Route.Boot, Route.Unlock -> true
         Route.Setup -> !lock.isSet || lock.isUnlocked
-        Route.Home, Route.History, Route.Send, Route.More, Route.Backup, Route.Print, Route.BackupFile, Route.TestBackup, Route.Addresses,
+        Route.Home, Route.History, Route.Send, Route.More, Route.Backup, Route.Print, Route.BackupFile, Route.TestBackup, Route.Addresses, Route.AddressBook, Route.Coins,
         is Route.Address, Route.Xpub, Route.Sweep, Route.ImportCash, Route.InkanChecker, Route.Guide, Route.Disclaimer,
         Route.About, Route.Network, Route.ChangeLevel, Route.Erase,
         -> walletReady()

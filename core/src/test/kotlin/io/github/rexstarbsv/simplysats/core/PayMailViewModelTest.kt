@@ -94,7 +94,7 @@ class PayMailViewModelTest {
         var asked = 0
         val env = TestEnv(seeded = 1)
         val counting = object : SendPlanner by env.backend {
-            override fun preparePayMail(walletId: String, handle: String, sats: Long, direct: Boolean): Prepared {
+            override fun preparePayMail(walletId: String, handle: String, sats: Long, direct: Boolean, feePerKb: Long): Prepared {
                 asked++
                 return Prepared.PayMailRefused(PayMailProblem.WRONG_SUM)
             }

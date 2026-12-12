@@ -33,8 +33,20 @@ candidates. `HeaderStore.offer` accepts a header only if it:
 The chain with the most total work wins. A source that offers a lighter chain is ignored; a header without proof of work
 moves nothing, whichever source sent it. A store holds one lock for every read and write.
 
-Clock checks: headers refused as dated past this phone's clock give `CLOCK_BEHIND`; a tip more than a day old after a
-sync that reached the sources gives `CLOCK_AHEAD`. Both show "Check this phone's clock."
+Clock checks: a header dated past this phone's clock is flagged, not refused, and gives `CLOCK_BEHIND`; a tip more than
+a day old after a sync that reached the sources gives `CLOCK_AHEAD`. Both are advisory and show "Check this phone's
+clock." while confirmations still appear.
+
+One clock case does stop new headers, and is told apart so the user knows why. Each pass refuses a source whose claimed
+height is past what time allows: a ceiling of the checkpoint height plus one block per ten minutes since the checkpoint,
+plus about ten thousand blocks of slack (`HeaderSource.pass`). This caps how much a single reply can make the app fetch.
+The same ceiling is time-derived, so a clock set far behind real time (more than the slack, about sixty-nine days)
+pulls it below the real tip, and an honest source's height trips it. When that happens and a header the store already
+holds is dated well past the clock (so the clock, not the source, is the cause), the pass takes nothing and reports
+`FAR_BEHIND` instead of a bare source failure. This gives `CLOCK_FAR_BEHIND`, which tells the user to set the date and
+time accurately and retry. A source over-claiming with a correct clock is still refused outright, so the fetch cap
+holds either way. The clock-independent fix (far-behind clock just works, leaning on per-batch proof-of-work and the
+batch cap instead of the time ceiling) is planned separately.
 
 Accepted headers above the pack are saved in `headers/<network>` (80 bytes each). On start, `HeaderStore.restore`
 re-checks linkage, work, time and difficulty; a file cut or changed part way is put back up to the first header that

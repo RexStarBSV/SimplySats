@@ -53,7 +53,7 @@ class PrivateKeyboardTest {
     fun theAppFieldSendsEverySecretKindToThePrivateField() {
         val components = File(ui, "Components.kt").readText()
         assertTrue(components.contains("if (fieldKind.privateKeyboard)"))
-        assertTrue(components.contains("PrivateField(value, onChange, label, modifier, fieldKind, mono, error, readOnly, hideable)"))
+        assertTrue(components.contains("PrivateField(value, onChange, label, modifier, fieldKind, mono, error, readOnly, hideable, focus)"))
         assertTrue(components.contains("if (numeric) FieldKind.PIN else if (password) FieldKind.PASSWORD else FieldKind.TEXT"))
     }
 
@@ -74,6 +74,7 @@ class PrivateKeyboardTest {
             "R.string.watch_xpub", "R.string.search", "R.string.wallet_name", "R.string.erase_phrase_label",
             "R.string.send_address_label", "R.string.amount_in", "R.string.import_path",
             "R.string.enrol_label", "R.string.fiat_code_label", "R.string.fiat_rate_label",
+            "R.string.address_book_name", "R.string.address_book_note_field", "R.string.history_note_field",
         )
         var seen = 0
         for (f in ui.listFiles { x -> x.extension == "kt" }!!) {

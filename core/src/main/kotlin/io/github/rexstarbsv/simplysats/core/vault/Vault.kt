@@ -910,6 +910,7 @@ class Vault(
         return withLockKey(secret) {
             files.deleteTree(walletDir(id))
             files.deleteTree(scanDir(id))
+            files.deleteTree(frozenDir(id))
             val left = dropKeys(id)
             synchronized(attempts) { pendingKeys = if (left.isEmpty()) null else PendingKeys(id, left.toMutableList()) }
             if (currentId() == id) setCurrentId(null)
@@ -969,9 +970,16 @@ class Vault(
                 for (id in files.dirs(WALLETS)) runCatching { dropKeys(id) }
                 files.deleteTree(WALLETS)
                 files.deleteTree(LedgerStore.DIR)
+                files.deleteTree(VaultFrozenCoins.DIR)
                 files.deleteTree(LOCK_FILE)
                 files.deleteTree(CURRENT_FILE)
                 files.deleteTree(FiatRecord.FILE)
+                for (rec in listOf(DeviceSeal.ADDRESS_BOOK, DeviceSeal.TX_NOTES)) {
+                    files.deleteFile(rec.name)
+                    val dir = rec.name.substringBeforeLast('/', "")
+                    val prefix = rec.name.substringAfterLast('/') + ".unreadable-"
+                    for (n in files.names(dir)) if (n.startsWith(prefix)) files.deleteFile("$dir/$n")
+                }
                 pendingKeys = null
                 // No lock and no wallet exist here, so a second try inside this one reset cannot hit a live key.
                 // map runs every delete (no short circuit); each key gets a second try inside this one reset.
@@ -987,6 +995,7 @@ class Vault(
                 for (d in list().damaged.filter { it.reason == DamageReason.UNREADABLE || busyGone }) {
                     files.deleteTree(walletDir(d.id))
                     files.deleteTree(scanDir(d.id))
+                    files.deleteTree(frozenDir(d.id))
                     runCatching { dropKeys(d.id) }
                 }
                 setCurrentId(null)
@@ -1267,6 +1276,7 @@ class Vault(
 
     private fun walletDir(id: String) = "$WALLETS/$id"
     private fun scanDir(id: String) = "${LedgerStore.DIR}/$id"
+    private fun frozenDir(id: String) = "${VaultFrozenCoins.DIR}/$id"
     private fun metaPath(id: String) = "$WALLETS/$id/$META_FILE"
     private fun seedPath(id: String) = "$WALLETS/$id/${SeedPresence.PRIMARY}"
     private fun sealedName(id: String) = "wallet-$id.json"

@@ -115,6 +115,23 @@ class ViewModelTest {
     }
 
     @Test
+    fun requestDoneGoesStraightToPresent() {
+        val env = TestEnv(seeded = 1)
+        val home = HomeViewModel(env.services, env.settings)
+        home.openRequest(); assertTrue(home.state.requestOpen)
+        home.setRequestText("0.05")
+        home.confirmRequest()
+        assertFalse(home.state.requestOpen)
+        assertTrue(home.state.presentOpen)
+        home.closePresent(); assertFalse(home.state.presentOpen)
+        // Done with no amount just closes the dialog; there is nothing to present.
+        home.clearRequest(); home.openRequest()
+        home.confirmRequest()
+        assertFalse(home.state.requestOpen)
+        assertFalse(home.state.presentOpen)
+    }
+
+    @Test
     fun homePickerSwitchesWallets() {
         val env = TestEnv(seeded = 2)
         val home = HomeViewModel(env.services, env.settings)
@@ -137,6 +154,19 @@ class ViewModelTest {
         repeat(30) { home.newAddress() }
         assertTrue(home.state.guardBlocked)
         assertEquals(0, env.backend.gap(env.backend.currentId()!!).remaining)
+    }
+
+    @Test
+    fun hapticsChoicePersists() {
+        val env = TestEnv()
+        val store = io.github.rexstarbsv.simplysats.core.model.MemoryHapticsStore()
+        val vm = io.github.rexstarbsv.simplysats.core.vm.SettingsViewModel(env.services, hapticsStore = store)
+        assertTrue(vm.state.haptics)
+        vm.setHaptics(false)
+        assertFalse(vm.state.haptics)
+        assertFalse(store.value)
+        val fresh = io.github.rexstarbsv.simplysats.core.vm.SettingsViewModel(env.services, hapticsStore = store)
+        assertFalse(fresh.state.haptics)
     }
 
     @Test
@@ -173,6 +203,7 @@ class ViewModelTest {
         assertFalse(MoreRow.SIGNER in rows1)
         assertTrue(rows1.containsAll(listOf(MoreRow.BACKUP, MoreRow.ADDRESSES, MoreRow.XPUB, MoreRow.SWEEP, MoreRow.NETWORK, MoreRow.ERASE)))
         assertTrue(MoreRow.INKAN_CHECKER in rows1)
+        assertEquals(listOf(MoreRow.SWITCH_WALLET, MoreRow.ADD_WALLET, MoreRow.BACKUP), rows1.take(3))
         assertTrue(io.github.rexstarbsv.simplysats.core.nav.Route.InkanChecker in io.github.rexstarbsv.simplysats.core.nav.Route.all)
         val l3 = TestEnv(passwordSet = true)
         l3.backend.addWatch("xpub" + "B".repeat(40))

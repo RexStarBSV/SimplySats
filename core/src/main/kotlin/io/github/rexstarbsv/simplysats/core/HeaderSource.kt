@@ -205,7 +205,9 @@ object HeaderSync {
      * less work; the store kept its own.
      */
     data class Result(val fromHeight: Int, val tipHeight: Int, val changed: Boolean, val reorganized: Boolean,
-                      val lighter: Boolean = false)
+                      val lighter: Boolean = false, val aheadOfClock: Boolean = false,
+                      /** No source could help because this device's clock is far behind the chain: set the clock and retry. */
+                      val clockFarBehind: Boolean = false)
 
     /**
      * One pass, with [nowSeconds] this device's clock. Throws an IOException for anything the source
@@ -247,7 +249,7 @@ object HeaderSync {
         var winner = -1
         var firstError: java.io.IOException? = null
         val failed = ArrayList<Int>()
-        var changed = false; var reorganized = false; var lighter = false
+        var changed = false; var reorganized = false; var lighter = false; var aheadOfClock = false; var clockFarBehind = false; var served = false
         var from = Int.MAX_VALUE
         val tipBefore = store.tipHeight
         val hashBefore = store.tip.hash().toList()
@@ -265,6 +267,8 @@ object HeaderSync {
                 failed.add(i)
                 continue
             }
+            if (r.aheadOfClock) aheadOfClock = true
+            if (r.clockFarBehind) clockFarBehind = true else served = true   // a source that ran under the time-ceiling
             if (r.changed) {
                 if (winner < 0) winner = i
                 changed = true; from = minOf(from, r.fromHeight)
@@ -287,7 +291,12 @@ object HeaderSync {
         if (winner < 0) winner = firstOk?.first ?: 0
         if (firstOk == null && firstError != null) throw firstError
         if (firstOk == null) return AnyResult(Result(store.tipHeight, store.tipHeight, false, false), 0, notes, failed)
-        val res = Result(if (changed) from else firstOk.second.fromHeight, store.tipHeight, changed, reorganized, lighter && !changed)
+        // Conclude FAR_BEHIND (the "set your clock" state) only when the clock, not one bad source, is the cause: a source
+        // tripped the time-ceiling (flagged in pass()) and no source served the chain under this clock. A single over-claiming
+        // source among serving ones never forces it. The milder BEHIND state (held tip merely dated past the clock, the chain
+        // still usable) is decided separately by HeaderService from store.tip.time; flagging it here would wrongly escalate it.
+        val clockBehind = clockFarBehind && !served
+        val res = Result(if (changed) from else firstOk.second.fromHeight, store.tipHeight, changed, reorganized, lighter && !changed, aheadOfClock, clockBehind)
         return AnyResult(res, winner, notes, failed)
     }
 
@@ -296,7 +305,20 @@ object HeaderSync {
         val claimed = source.tipHeight()
         val ceiling = store.checkpointHeight + ((nowSeconds - store.header(store.checkpointHeight)!!.time) / 600).coerceAtLeast(0) + 10_000
         if (claimed > ceiling) {
-            throw HeaderSource.HeaderSourceError("the header source claims height $claimed, past what time allows ($ceiling)")
+            // The source answered, so this is never a dead network: the ceiling blends the checkpoint's time with THIS
+            // device's clock, so a clock set far behind real time pulls it below the real tip and an honest source trips it.
+            // Take nothing and FLAG it (clockFarBehind) for any source height that is still a plausible chain height, so the
+            // caller can ask the user to set the clock; only an impossible over-claim (a fetch-flood) is refused with an error.
+            // Both paths take nothing, so a flood is never acted on. Whether the flag becomes a user notice is decided by
+            // catchUpAny across all sources: one over-claiming source cannot force it while another serves under this clock.
+            // The claimed height, anchored at the checkpoint's time, implies a real time; a clock set behind by a realistic
+            // amount (up to ~50 years, e.g. a dead RTC or a wrong year) still implies a time within that window of this
+            // device's clock, so flag it. A height implying a time much further ahead is a source over-claiming (a fetch-flood).
+            val impliedRealSeconds = store.header(store.checkpointHeight)!!.time + (claimed.toLong() - store.checkpointHeight) * 600L
+            if (store.tip.time > nowSeconds + HeaderStore.MAX_FUTURE_SECONDS || impliedRealSeconds <= nowSeconds + 50L * 365L * 86_400L) {
+                return Result(store.tipHeight, store.tipHeight, changed = false, reorganized = false, clockFarBehind = true)
+            }
+            throw HeaderSource.HeaderSourceError("the header source claims height $claimed, past what time allows ($ceiling) and beyond any plausible chain")
         }
         val before = store.tipHeight
         var lowest = Int.MAX_VALUE
@@ -304,6 +326,7 @@ object HeaderSync {
         var start = maxOf(store.checkpointHeight + 1, store.tipHeight + 1 - OVERLAP)
         var stepBack = OVERLAP
         var batches = 0
+        var aheadOfClock = false
         // A branch read so far that does not yet carry more work than the chain held: the next batch
         // continues it (the next ask is never made of a parent the store never held).
         var branch: List<BlockHeader> = emptyList()
@@ -326,6 +349,7 @@ object HeaderSync {
             val offeredFrom = if (branch.isEmpty()) start else branchStart
             val offered = branch + headers
             val outcome = store.offer(offeredFrom, offered, nowSeconds)
+            if (outcome.aheadOfClock) aheadOfClock = true
             start += headers.size
             branch = emptyList()
             when (outcome.change) {
@@ -343,6 +367,6 @@ object HeaderSync {
             }
         }
         val changed = lowest != Int.MAX_VALUE
-        return Result(if (changed) lowest else before, store.tipHeight, changed, reorganized, lighter = branch.isNotEmpty())
+        return Result(if (changed) lowest else before, store.tipHeight, changed, reorganized, lighter = branch.isNotEmpty(), aheadOfClock = aheadOfClock)
     }
 }

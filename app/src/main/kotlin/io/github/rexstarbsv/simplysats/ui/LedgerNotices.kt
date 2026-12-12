@@ -24,6 +24,13 @@ import io.github.rexstarbsv.simplysats.ui.theme.LocalSatsColors
 /** Why the built-in Tor could not start, when the phone can tell; null otherwise. The app root provides it. */
 val LocalTorProblem = compositionLocalOf<TorProblem?> { null }
 
+/**
+ * The Tor problem WITHOUT the 5-second auto-timeout that [LocalTorProblem] carries. The Network
+ * screen, which the user deliberately opens to diagnose and retry, reads this so it keeps showing
+ * the reason and the Retry button for as long as the problem lasts.
+ */
+val LocalTorProblemRaw = compositionLocalOf<TorProblem?> { null }
+
 /** The words for a Tor start that failed in a way the person can act on, or null for any other state. */
 @Composable
 fun torProblemText(problem: TorProblem? = LocalTorProblem.current): String? = when (problem) {
@@ -78,6 +85,7 @@ fun noticeText(s: LedgerStatus): String? {
         Notice.NO_ROUTE -> torProblemText() ?: stringResource(R.string.notice_no_route)
         Notice.NO_HEADERS -> if (age != null) stringResource(R.string.notice_no_headers, age) else stringResource(R.string.notice_no_headers_never)
         Notice.CLOCK_BEHIND, Notice.CLOCK_AHEAD -> stringResource(R.string.notice_clock)
+        Notice.CLOCK_FAR_BEHIND -> stringResource(R.string.notice_clock_far_behind)
         Notice.CHECKPOINT_MISSING -> stringResource(R.string.notice_checkpoint)
         Notice.INCOMPLETE -> if (age != null) stringResource(R.string.notice_incomplete, age) else stringResource(R.string.notice_incomplete_never)
         Notice.NO_ANSWER -> stringResource(R.string.notice_no_answer)
@@ -101,7 +109,8 @@ fun LedgerNotices(
     val warning = LocalSatsColors.current.warning
     Column(modifier.padding(vertical = 4.dp)) {
         ledger?.let { st ->
-            val quiet = offline && st.notice == Notice.NO_ROUTE
+            val routeShown = rememberTimedNotice(st.notice == Notice.NO_ROUTE, st.notice, st.running)
+            val quiet = (offline && st.notice == Notice.NO_ROUTE) || (st.notice == Notice.NO_ROUTE && !routeShown)
             if (!quiet) noticeText(st)?.let { Text(it, style = androidx.compose.material3.MaterialTheme.typography.bodyMedium, color = warning) }
             if (!quiet && st.notice != Notice.NONE && st.notice != Notice.CHECKPOINT_MISSING && st.notice != Notice.RESTORE_CHECKED && !st.running) QuietButton(stringResource(R.string.retry), onRetry)
             SetAsideLines(st, unit, onAcknowledgeUnread)

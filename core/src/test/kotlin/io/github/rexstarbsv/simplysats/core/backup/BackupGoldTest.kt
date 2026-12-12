@@ -34,7 +34,7 @@ class BackupGoldTest {
     @Test
     fun theLedgerHasABackupFileRowAndTheHashOfTheSet() {
         val ledger = GoldFiles.text("FORMAT-LEDGER.md")
-        assertTrue(Regex("\\| `backup file` \\| 1 \\| \\d{4}-\\d{2}-\\d{2} \\|").containsMatchIn(ledger), "no dated 'backup file v1' row")
+        assertTrue(Regex("\\| `backup file` \\| 2 \\| \\d{4}-\\d{2}-\\d{2} \\|").containsMatchIn(ledger), "no dated 'backup file v2' row")
         val line = ledger.lines().last { it.startsWith("| `g9-backup/SHA256SUMS` |") }
         assertTrue(line.contains(sha(File(dir, "SHA256SUMS").readBytes())), "g9-backup changed since its latest ledger line; a change needs a dated decision")
     }
@@ -67,7 +67,7 @@ class BackupGoldTest {
     @Test
     fun theRecordSamplesDecodeAndAreStillWrittenByteForByte() {
         val files = File(dir, "format").listFiles { f -> f.name.endsWith(".json") }!!.sortedBy { it.name }
-        assertEquals(listOf("f1-words.json", "f2-passphrase-no-seal.json", "f3-watch.json", "f4-all.json", "f5-attachments.json", "f6-passphrase-attachments.json", "f7-level2-shape.json"), files.map { it.name })
+        assertEquals(listOf("f1-words.json", "f2-passphrase-no-seal.json", "f3-watch.json", "f4-all.json", "f5-attachments.json", "f6-passphrase-attachments.json", "f7-level2-shape.json", "f8-address-book.json", "f9-frozen-coins.json"), files.map { it.name })
         for (f in files) {
             val bytes = f.readBytes()
             val p = BackupFormat.decode(bytes)
@@ -156,6 +156,99 @@ class BackupGoldTest {
             assertTrue(older.wallets.none { it.paper != null || it.paperBad }, n)
         }
         p.wipe()
+    }
+
+    @Test
+    fun theAddressBookSampleIsV2AndReadsBackAndStaysCompatible() {
+        val bytes = File(dir, "format/f8-address-book.json").readBytes()
+        val text = String(bytes, Charsets.UTF_8)
+        assertTrue(text.contains("\"version\": 2"), "a record with v2 data is version 2")
+        val p = BackupFormat.decode(bytes)
+        assertEquals(0, p.damagedPayees)
+        assertEquals(0, p.damagedNotes)
+        assertEquals(listOf("Alice", "Charlie", "Bob", "Dave"), p.addressBook.map { it.label })
+        assertEquals(listOf("bubble gum", "books", null, null), p.addressBook.map { it.note })
+        assertEquals(listOf("address", "address", "paymail", "paymail"), p.addressBook.map { it.kind })
+        assertEquals(listOf("dinner split", "sold laptop"), p.txNotes.map { it.note })
+        assertContentEquals(bytes, BackupFormat.encode(p), "f8: encode(decode(x)) must be x")
+        p.wipe()
+
+        // backward: this reader opens the older v1 samples with an empty book and notes
+        for (n in listOf("f1-words.json", "f4-all.json", "f5-attachments.json")) {
+            val b = File(dir, "format/$n").readBytes()
+            assertTrue(String(b, Charsets.UTF_8).contains("\"version\": 1"), "$n is v1")
+            val older = BackupFormat.decode(b)
+            assertTrue(older.addressBook.isEmpty() && older.txNotes.isEmpty(), n)
+            older.wipe()
+        }
+
+        // forward: an unknown top-level section and an unknown field inside an entry are ignored, the rest is restored, nothing damaged
+        val withUnknown = text
+            .replace("\"created\": \"2026-12-01\"", "\"created\": \"2026-12-01\", \"future_section\": [1, 2, 3]")
+            .replace("\"label\": \"Alice\"", "\"label\": \"Alice\", \"future_field\": \"x\"")
+        val q = BackupFormat.decode(withUnknown.toByteArray())
+        assertEquals(listOf("Alice", "Charlie", "Bob", "Dave"), q.addressBook.map { it.label })
+        assertEquals(0, q.damagedPayees)
+        q.wipe()
+    }
+
+    @Test
+    fun theFrozenCoinsSampleIsV2AndReadsBackAndStaysCompatible() {
+        val bytes = File(dir, "format/f9-frozen-coins.json").readBytes()
+        val text = String(bytes, Charsets.UTF_8)
+        assertTrue(text.contains("\"version\": 2"), "a record with v2 data is version 2")
+        val p = BackupFormat.decode(bytes)
+        assertEquals(0, p.damagedFrozen)
+        // written in canonical (txid, vout) order
+        assertEquals(listOf("c".repeat(64) to 0, "c".repeat(64) to 1, "d".repeat(64) to 2), p.frozenCoins.map { it.txid to it.vout })
+        assertTrue(p.addressBook.isEmpty() && p.txNotes.isEmpty(), "this fixture carries only frozen coins")
+        assertContentEquals(bytes, BackupFormat.encode(p), "f9: encode(decode(x)) must be x")
+        p.wipe()
+
+        // backward: this reader opens the older v1 samples with no frozen coins
+        for (n in listOf("f1-words.json", "f7-level2-shape.json")) {
+            val older = BackupFormat.decode(File(dir, "format/$n").readBytes())
+            assertTrue(older.frozenCoins.isEmpty(), n)
+            older.wipe()
+        }
+
+        // forward: an unknown field inside a frozen entry is ignored, the rest is restored, nothing damaged
+        val withUnknown = text.replace("\"vout\": 0", "\"vout\": 0, \"future_field\": \"x\"")
+        val q = BackupFormat.decode(withUnknown.toByteArray())
+        assertEquals(3, q.frozenCoins.size)
+        assertEquals(0, q.damagedFrozen)
+        q.wipe()
+    }
+
+    @Test
+    fun theEncoderDropsABadV2EntryInsteadOfBlockingTheWalletBackup() {
+        val words = "abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon about"
+        val w = BackupWallet("Everyday", 1, BackupKind.WORDS, words.toCharArray(), 12, false, null, "ik120a2d9aea481c1e1", "2026-11-30")
+        val good = BackupPayee("address", "1A1zP1eP5QGefi2DMPTfTL5SLmv7DivfNa", "Alice", "bubble gum")
+        val badKind = BackupPayee("other", "x", "y", null)
+        val controlChar = BackupPayee("address", "1Abc\tdef", "Mallory", null)
+        val overLong = BackupPayee("address", "1".repeat(200), "Big", null)
+        val goodFrozen = BackupFrozenCoin("e".repeat(64), 3)
+        val p = BackupPayload(
+            "2026-12-01", listOf(w), addressBook = listOf(badKind, good, controlChar, overLong),
+            txNotes = listOf(BackupTxNote("zz", "bad txid")),
+            frozenCoins = listOf(BackupFrozenCoin("nothex", 0), BackupFrozenCoin("f".repeat(64), -1), goodFrozen),
+        )
+        val bytes = BackupFormat.encode(p) // must not throw: bad metadata never blocks the wallet backup
+        val back = BackupFormat.decode(bytes)
+        assertEquals(listOf("Alice"), back.addressBook.map { it.label }, "only the valid payee is written")
+        assertTrue(back.txNotes.isEmpty(), "the bad-txid note is dropped")
+        assertEquals(listOf("e".repeat(64) to 3), back.frozenCoins.map { it.txid to it.vout }, "only the valid frozen coin is written")
+        assertEquals(0, back.damagedPayees)
+        assertEquals(0, back.damagedNotes)
+        assertEquals(0, back.damagedFrozen)
+        assertContentEquals(bytes, BackupFormat.encode(back), "round-trips byte for byte")
+        back.wipe()
+
+        // when every v2 entry is invalid the file stays version 1, so an older app still reads it
+        val allBad = BackupFormat.encode(BackupPayload("2026-12-01", listOf(w), addressBook = listOf(badKind, overLong)))
+        assertTrue(String(allBad, Charsets.UTF_8).contains("\"version\": 1"))
+        assertFalse(String(allBad, Charsets.UTF_8).contains("address_book"))
     }
 
     /** A v1 reader as it was before the attachments field: format, version and the wallets it knows, every other field ignored. */

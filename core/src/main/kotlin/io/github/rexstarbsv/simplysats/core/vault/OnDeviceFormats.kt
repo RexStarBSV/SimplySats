@@ -24,6 +24,9 @@ object OnDeviceFormats {
         Format("settings/fiat", FiatRecord.VERSION, "Vault.readFiat, Vault.writeFiat with FiatRecord"),
         Format("settings/throttle", SealedThrottleStore.VERSION, "SealedThrottleStore.load with DeviceSeal"),
         Format("settings/network", DeviceSeal.VERSION, "FileNetworkStore.load with DeviceSeal"),
+        Format("settings/addressbook", DeviceSeal.VERSION, "VaultAddressBook.load with DeviceSeal"),
+        Format("settings/txnotes", DeviceSeal.VERSION, "VaultTxNotes.load with DeviceSeal"),
+        Format("frozen coins", DeviceSeal.VERSION, "VaultFrozenCoins.load with DeviceSeal"),
         Format("scan state", DeviceSeal.VERSION, "LedgerStore.load with DeviceSeal"),
     )
 }

@@ -22,9 +22,10 @@ object SpendSource {
 
     /**
      * The proven, non-ordinal coins of [accountXpub], each with the (chain, index) needed to sign it
-     * ([SpendBuilder.SpendableCoin]). The one place the proven + ordinal filter lives.
+     * ([SpendBuilder.SpendableCoin]). The one place the proven + ordinal + frozen filter lives: a coin whose outpoint is in
+     * [frozenOutpoints] is never offered, so a frozen coin cannot be selected, folded into fee or change, or sent.
      */
-    fun spendableCoins(coins: List<StoredCoin>, accountXpub: String): List<SpendBuilder.SpendableCoin> =
+    fun spendableCoins(coins: List<StoredCoin>, accountXpub: String, frozenOutpoints: Set<Pair<String, Int>> = emptySet()): List<SpendBuilder.SpendableCoin> =
         coins.asSequence()
             .filter { it.state == CoinState.PROVEN }
             .map { c ->
@@ -41,6 +42,7 @@ object SpendSource {
                 )
             }
             .filterNot { TxBuilder.mayCarryAnOrdinal(it.utxo) }
+            .filterNot { (it.utxo.txidHex to it.utxo.vout.toInt()) in frozenOutpoints }
             .toList()
 
     /**
@@ -48,7 +50,7 @@ object SpendSource {
      * could not read) in the same shape, the immature ones and any that may carry an ordinal left out. Offered only to a spend the user
      * ticked "spend anyway" for.
      */
-    fun heldCoins(held: List<io.github.rexstarbsv.simplysats.core.ledger.HeldCoin>, accountXpub: String): List<SpendBuilder.SpendableCoin> =
+    fun heldCoins(held: List<io.github.rexstarbsv.simplysats.core.ledger.HeldCoin>, accountXpub: String, frozenOutpoints: Set<Pair<String, Int>> = emptySet()): List<SpendBuilder.SpendableCoin> =
         held.asSequence()
             .filter { !it.immature }
             .map { c ->
@@ -58,5 +60,6 @@ object SpendSource {
                 )
             }
             .filterNot { TxBuilder.mayCarryAnOrdinal(it.utxo) }
+            .filterNot { (it.utxo.txidHex to it.utxo.vout.toInt()) in frozenOutpoints }
             .toList()
 }

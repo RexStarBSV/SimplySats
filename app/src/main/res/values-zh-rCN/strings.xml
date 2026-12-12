@@ -30,6 +30,7 @@
     <string name="channel_beta">测试版</string>
     <string name="channel_stable">稳定版</string>
     <string name="check_newer">检查是否有新版本</string>
+    <string name="check_newer_keep">请将新文件直接覆盖安装到本应用上，然后点按“更新”。不要先卸载 SimplySats，也不要清除它的数据：这两种做法都会抹掉本机上的所有钱包。只有您的恢复助记词能找回钱包。</string>
     <string name="check_newer_body">这会在您手机的浏览器中打开发布页面。浏览器不受应用的 Tor 设置约束，该网站会看到您的连接。SimplySats 不会发送任何内容。</string>
     <string name="check_newer_open">打开</string>
     <string name="check_newer_copy">复制链接</string>
@@ -63,6 +64,8 @@
     <string name="history">历史</string>
     <string name="wallets">钱包</string>
     <string name="add_wallet">添加或恢复钱包</string>
+    <string name="more_switch_wallet">切换钱包</string>
+    <string name="more_group_wallet">钱包</string>
     <string name="balance_proven">已证明的余额</string>
     <string name="balance_hidden">已隐藏</string>
     <string name="balance_reported">已报告 %1$s，尚未证明</string>
@@ -75,6 +78,8 @@
     <string name="scan_not_recognised_basic">这不是 BSV 地址、付款链接或纸质密钥。没有执行任何操作。</string>
     <string name="scan_no_waiting_send">这是签名设备回应的一帧，但没有等待回应的付款。请先开始付款，再扫描回应。</string>
     <string name="request_amount">请求金额</string>
+    <string name="request_frame_label">请求金额</string>
+    <string name="present_double_tap_to_close">双击关闭</string>
     <string name="new_address">新地址</string>
     <string name="guard_title">没有更多新地址了</string>
     <string name="guard_body">用助记词恢复时，会从最近一个已证明付款所用的地址起向后查找 20 个地址，付款到更远的地址可能会被漏掉。这 20 个地址已经发出，但还没有收到付款。请重复使用其中一个：这个限制无法绕过。</string>
@@ -89,6 +94,7 @@
     <string name="notice_no_headers">现在无法验证。这是最后一次已证明的数字，距今 %1$s。没有任何新内容被标记为已证明。</string>
     <string name="notice_no_headers_never">现在无法验证，而且还没有任何内容被证明。</string>
     <string name="notice_clock">请检查这部手机的时钟。它的日期与链上的日期相差很大，所以无法验证付款。</string>
+    <string name="notice_clock_far_behind">请准确设置此手机的日期和时间后重试。时间严重滞后，无法检查新区块。</string>
     <string name="notice_checkpoint">缺少区块头检查点。此版本暂时还不能在这个网络上验证付款。</string>
     <string name="notice_incomplete">上次检查未能读取全部内容。这些数字是最后一次完整的结果，距今 %1$s。</string>
     <string name="notice_incomplete_never">上次检查未能读取全部内容，因此暂不显示余额。</string>
@@ -130,6 +136,15 @@
     <string name="setting_unit">单位</string>
     <string name="setting_protection">保护</string>
     <string name="setting_theme">主题</string>
+    <string name="setting_haptics">振动</string>
+    <string name="setting_fee">手续费</string>
+    <string name="fee_standard">标准 (0.5 sat/byte)</string>
+    <string name="fee_priority">优先 (1 sat/byte)</string>
+    <string name="fee_maximum">最高 (2 sat/byte)</string>
+    <string name="fee_note">每笔支付在计划时使用的网络费率。标准是通常的费率，几乎总能让支付顺利通过；更高的费率会多花一点，只有在支付迟迟不通过时才有帮助。你也可以在某笔支付的确认页上单独更改它的费率。</string>
+    <string name="send_fee_rate">费率</string>
+    <string name="setting_on">开启</string>
+    <string name="setting_off">关闭</string>
     <string name="setting_language">语言</string>
     <string name="protection_password">PIN 码或密码</string>
     <string name="protection_fingerprint">PIN 码或密码，以及指纹</string>
@@ -140,6 +155,32 @@
 
     <string name="more_backup">备份钱包</string>
     <string name="more_addresses">地址</string>
+    <string name="more_address_book">地址簿</string>
+    <string name="more_coins">币</string>
+    <string name="coins_empty">此钱包还没有币。</string>
+    <string name="coins_unavailable">现在无法读取这些币。</string>
+    <string name="coins_note">冻结一枚币会让它不参与此钱包的支付。它仍然属于你，仍计入余额，只是永远不会被选来付款。解冻后即可再次花费。你的冻结选择按钱包分别保存，并会随备份一起转移。</string>
+    <string name="coins_ordinal">可能含有通证</string>
+    <string name="coins_view_only">仅查看</string>
+    <string name="coins_ordinal_note">可能含有通证或 ordinal 的币会显示在此，但始终不参与支付。要转移它，请使用支持通证的钱包。</string>
+    <string name="coins_frozen_total">已冻结 %1$s，不参与支付</string>
+    <string name="coins_frozen_unread">现在无法读取此钱包的冻结清单，因此无法冻结或解冻任何币。请稍后再试。</string>
+    <string name="coins_state_held">已保留，未重新核对</string>
+    <string name="address_book_add">添加收款人</string>
+    <string name="address_book_edit">编辑收款人</string>
+    <string name="address_book_delete">删除</string>
+    <string name="address_book_empty">尚无已保存的收款人。添加一个即可再次付款，无需重新输入地址。</string>
+    <string name="address_book_note">保存在此处和你的备份文件中。这不是机密，但绝不会向你付款的对象显示。</string>
+    <string name="address_book_name">名称</string>
+    <string name="address_book_kind_address">地址</string>
+    <string name="address_book_kind_paymail">PayMail</string>
+    <string name="address_book_address">BSV 地址</string>
+    <string name="address_book_paymail">PayMail</string>
+    <string name="address_book_note_field">备注（可选）</string>
+    <string name="address_book_not_saved">无法保存。可能已在地址簿中，或地址簿已满。</string>
+    <string name="send_from_address_book">地址簿</string>
+    <string name="history_note_field">备注</string>
+    <string name="history_note_saved">已保存</string>
     <string name="more_sweep">清扫</string>
     <string name="more_guide">冷钱包指南</string>
     <string name="more_disclaimer">免责声明</string>
@@ -181,7 +222,7 @@
     <string name="backup_words_none">这个钱包在这部手机上没有助记词。手机不保存它们。</string>
     <string name="backup_passphrase_note">这个钱包设置了第 25 个词。它不会保存在这部手机的任何地方，所以这里不显示。请妥善保管它。</string>
     <string name="backup_no_copy">屏幕会阻止截图和录屏，这些助记词也无法从这里复制。手机上为无障碍功能读取屏幕的工具仍有可能看到它们。请把它们抄下来，然后关闭此屏幕。</string>
-    <string name="data_wipe_notice">清除此应用的数据（Android 设置、应用、SimplySats、存储、清除数据或清除存储空间）或卸载此应用，会删除所有钱包以及您的 PIN 码或密码。只有助记词或备份文件才能找回钱包。二级钱包的文件中不含助记词，只有纸质备份才能支出；第 25 个词从不在文件中。</string>
+    <string name="data_wipe_notice">清除此应用的数据（Android 设置、应用、SimplySats、存储、清除数据或清除存储空间）或卸载此应用，会删除所有钱包以及您的 PIN 码或密码。只有助记词或备份文件才能找回钱包。二级钱包的文件中不含助记词，只有纸质备份才能支出；第 25 个词从不在文件中。如果您要更新到新版本，请将新文件覆盖安装到本应用上，然后点按“更新”：切勿先卸载它。</string>
     <string name="error_password_wrong">这个 PIN 码或密码不正确。</string>
     <string name="error_throttled">尝试次数过多。请等待 %1$d 秒后再试。</string>
 
@@ -818,6 +859,7 @@
     <string name="bridge_test">测试</string>
     <string name="bridge_remove">移除</string>
     <string name="bridge_note">onion 桥总是通过 Tor 访问。公共主机上的桥会通过 Tor 访问，除非开启了“不经 Tor 连接”。公共主机需要 https；onion 地址可以使用 http。永远不向桥付费：如果它对广播收费，就会被跳过。</string>
+    <string name="bridge_sable">Sable 是一个可由您自行运行的中继桥，专为通过 Tor 工作而设计。它是 Relay Federation 的分支，源代码按 BSL 1.1 许可证公开。</string>
     <string name="bridge_problem_empty">请输入你的桥的地址。</string>
     <string name="bridge_problem_no_scheme">地址必须以 https:// 开头（onion 地址可以用 http://）。</string>
     <string name="bridge_problem_wrong_scheme">只使用 https，onion 地址可以用 http。</string>
@@ -995,6 +1037,7 @@
     <string name="bf_words_sheet_note">默认关闭。一份含有你的助记词和私钥的 PDF 会放入文件中。它由备份密码保护，就像文件中已有的助记词一样。仅观察的钱包绝不会添加它。</string>
     <string name="bf_words_sheet_passphrase">对于带有第 25 个词的钱包，这一页含有助记词而没有私钥，因为第 25 个词不会被保留。</string>
     <string name="bf_done_sheets">文件中的 PDF 页也已回读并检查。</string>
+    <string name="bf_frozen_unread">你冻结的部分币无法读取，未包含在此备份中。待钱包能够读取后，请重新创建备份。</string>
     <string name="bf_tool_check">同时保存解密工具</string>
     <string name="bf_tool_note">文件检查完成后，应用会写入一个名为 simplysats-decrypt 的文件夹，内有适用于 Windows、Linux 和 macOS 的 age 工具、它的许可证、一份简短的使用说明，以及各工具的 SHA-256 哈希值。请把它和备份文件放在一起，这样多年以后也能打开文件，不必再去找软件。</string>
     <string name="bf_tool_title">保存解密工具</string>
@@ -1185,4 +1228,10 @@
     <string name="checker_err_print_id">Print ID 由 8 个字母和数字组成，例如 ABCD-2345，不含 0、1、I 和 O。</string>
     <string name="checker_err_page">页码和总页数都是整数，且页码不超过总页数。</string>
     <string name="checker_err_wallet">请输入钱包印章码（ik1 加 16 位 hex 数字）或 none。</string>
+    <string name="bf_fresh_never">尚未备份。备份文件可保存你的标签和冻结的币。</string>
+    <string name="bf_fresh_uptodate">你的标签和冻结的币已备份。</string>
+    <string name="bf_fresh_changed">自上次备份以来，你的 3 个列表中有 %1$d 个已更改。新的备份可使其保持最新。</string>
+    <string name="bf_fresh_unconfirmed">自上次备份以来，你的列表可能已更改。</string>
+    <string name="bf_fresh_when_block">上次备份约在区块 %1$s。</string>
+    <string name="bf_fresh_when_both">上次备份于 %1$s，约在区块 %2$s。</string>
 </resources>

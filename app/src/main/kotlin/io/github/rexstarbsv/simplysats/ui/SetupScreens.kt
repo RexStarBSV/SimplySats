@@ -332,15 +332,18 @@ private fun ShowWords(vm: SetupViewModel, st: SetupState) {
 
 @Composable
 private fun WordFields(vm: SetupViewModel, st: SetupState) {
+    val focuses = remember { mutableListOf<FieldFocus>() }
+    while (focuses.size < st.typed.size) focuses.add(FieldFocus())
+    if (focuses.isNotEmpty()) AutoFocusEffect(focuses[0])
     st.typed.forEachIndexed { i, word ->
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             Text("${i + 1}.", Modifier.padding(end = 4.dp), color = MaterialTheme.colorScheme.onBackground)
-            AppField(word, { vm.setWord(i, it) }, stringResource(R.string.word_n, i + 1), modifier = Modifier.weight(1f), mono = true, kind = FieldKind.WORD)
+            AppField(word, { vm.setWord(i, it) }, stringResource(R.string.word_n, i + 1), modifier = Modifier.weight(1f), mono = true, kind = FieldKind.WORD, focus = focuses[i])
         }
         val s = vm.suggestions(i)
         if (s.isNotEmpty()) {
             Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-                s.forEach { QuietButton(it, { vm.setWord(i, it) }) }
+                s.forEach { QuietButton(it, { vm.setWord(i, it); if (i + 1 < focuses.size) focuses[i + 1].request() }) }
             }
         }
     }
@@ -364,10 +367,11 @@ private fun Gate(vm: SetupViewModel, st: SetupState) {
 private fun PasswordStep(vm: SetupViewModel, st: SetupState) {
     val err = setupError(st.error, st.waitSeconds)
     val offMain = rememberOffMain()
+    val focus = rememberFieldFocus(true)
     if (vm.lockIsSet) {
         val pin = vm.existingLockKind == LockKind.PIN
         Body(stringResource(R.string.setup_password_enter_body))
-        AppField(st.password, { vm.setPassword(it) }, stringResource(R.string.pin_or_password), password = !pin, numeric = pin)
+        AppField(st.password, { vm.setPassword(it) }, stringResource(R.string.pin_or_password), password = !pin, numeric = pin, focus = focus)
         ErrorText(err)
         PinnedBottom { AppButton(stringResource(R.string.setup_password_save), { offMain { vm.submitPassword() } }, Modifier.fillMaxWidth()) }
         return
@@ -379,7 +383,7 @@ private fun PasswordStep(vm: SetupViewModel, st: SetupState) {
         listOf(stringResource(R.string.lock_kind_pin), stringResource(R.string.lock_kind_password)),
         if (pin) 0 else 1,
     ) { vm.setLockKind(if (it == 0) LockKind.PIN else LockKind.PASSWORD) }
-    AppField(st.password, { vm.setPassword(it) }, stringResource(if (pin) R.string.pin else R.string.password), password = !pin, numeric = pin)
+    AppField(st.password, { vm.setPassword(it) }, stringResource(if (pin) R.string.pin else R.string.password), password = !pin, numeric = pin, focus = focus)
     AppField(
         st.passwordConfirm, { vm.setPasswordConfirm(it) },
         stringResource(if (pin) R.string.pin_again else R.string.password_again), password = !pin, numeric = pin,
@@ -400,13 +404,14 @@ private fun PasswordStep(vm: SetupViewModel, st: SetupState) {
 @Composable
 private fun StrengthenStep(vm: SetupViewModel, st: SetupState) {
     val offMain = rememberOffMain()
+    val focus = rememberFieldFocus(true)
     val pin = st.lockKind == LockKind.PIN
     Body(stringResource(R.string.setup_strengthen_body))
     Segmented(
         listOf(stringResource(R.string.lock_kind_pin), stringResource(R.string.lock_kind_password)),
         if (pin) 0 else 1,
     ) { vm.setLockKind(if (it == 0) LockKind.PIN else LockKind.PASSWORD) }
-    AppField(st.password, { vm.setPassword(it) }, stringResource(if (pin) R.string.pin else R.string.password), password = !pin, numeric = pin)
+    AppField(st.password, { vm.setPassword(it) }, stringResource(if (pin) R.string.pin else R.string.password), password = !pin, numeric = pin, focus = focus)
     AppField(
         st.passwordConfirm, { vm.setPasswordConfirm(it) },
         stringResource(if (pin) R.string.pin_again else R.string.password_again), password = !pin, numeric = pin,

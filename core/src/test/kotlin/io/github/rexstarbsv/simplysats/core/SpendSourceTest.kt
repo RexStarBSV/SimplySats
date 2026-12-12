@@ -55,6 +55,30 @@ class SpendSourceTest {
     }
 
     @Test
+    fun a_frozen_coin_is_never_spendable() {
+        val coins = listOf(coin(t1), coin(t2), coin(t3))
+        val frozen = setOf(t2 to 0)
+        val utxos = SpendSource.spendableCoins(coins, xpub, frozen).map { it.utxo.txidHex }
+        assertEquals(listOf(t1, t3), utxos, "the frozen outpoint is left out, the rest stay")
+    }
+
+    @Test
+    fun freezing_is_by_outpoint_so_another_vout_of_the_same_txid_stays() {
+        val coins = listOf(coin(t1, vout = 0), coin(t1, vout = 1))
+        val utxos = SpendSource.spendableCoins(coins, xpub, setOf(t1 to 0)).map { it.utxo.vout }
+        assertEquals(listOf(1L), utxos, "only vout 0 is frozen; vout 1 of the same txid is still spendable")
+    }
+
+    @Test
+    fun an_empty_frozen_set_changes_nothing() {
+        val coins = listOf(coin(t1), coin(t2))
+        assertEquals(
+            SpendSource.spendableCoins(coins, xpub).map { it.utxo.txidHex },
+            SpendSource.spendableCoins(coins, xpub, emptySet()).map { it.utxo.txidHex },
+        )
+    }
+
+    @Test
     fun spendable_coins_carry_the_derivation_path_for_signing() {
         val coins = listOf(
             coin(t1, chain = 0, index = 7, state = CoinState.PROVEN),

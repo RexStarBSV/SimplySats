@@ -57,10 +57,14 @@ home picker
 home menu
 home qr-sheet
 home request
+home request-present
+home big
+home big-present
 home scan-reported
 home scan-immature
 home scan-no-headers
 home scan-clock
+home scan-clock-set
 home scan-checkpoint
 home scan-incomplete
 home scan-bad-source
@@ -210,6 +214,8 @@ backupfile tool-skipped
 backupfile tool-write-failed
 backupfile tool-mismatch
 backupfile tool-missing
+backupfile fresh-uptodate
+backupfile fresh-changed
 testbackup -
 testbackup password
 testbackup wrong
@@ -231,6 +237,11 @@ addresses check-done
 addresses check-spent
 addresses check-cannot
 addresses check-none
+addressbook -
+addressbook empty
+coins -
+coins frozen
+coins empty
 address receive
 address reported
 address unused

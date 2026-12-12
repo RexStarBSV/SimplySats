@@ -33,7 +33,7 @@ class SignerViewModelTest {
         val ticks = ArrayList<Boolean>()
         var waiting: Quote? = null
 
-        override fun prepare(walletId: String, address: String, sats: Long?): Prepared = prepared?.invoke() ?: inner.prepare(walletId, address, sats)
+        override fun prepare(walletId: String, address: String, sats: Long?, feePerKb: Long): Prepared = prepared?.invoke() ?: inner.prepare(walletId, address, sats, feePerKb)
         override fun waitingQuote(walletId: String): Quote? = waiting
         override fun requestFrames(quote: Quote): List<String> = frames
         override fun acceptResponse(walletId: String, quote: Quote, response: ByteArray): SendResult {

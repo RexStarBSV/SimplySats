@@ -149,7 +149,9 @@ runs in the background to look. You find new versions yourself:
 - Read the release notes and announcements.
 
 To verify a new file before you install it, check the SHA-256 against the `SHA256SUMS` file on the release page, check
-the seal with the Inkan Checker, and check that the certificate fingerprint is the one pinned in the release.
+the seal with the [web verifier](https://rexstarbsv.github.io/Inkan/web/inkan-verify.html) in any browser (or with the
+Inkan Checker inside a copy of SimplySats you already trust), and check that the certificate fingerprint is the one
+pinned in the release.
 
 Keep your recovery words safe, and install the new version over the old one. Only an APK signed with the same key will
 install over the old app; if Android refuses, stop and check the file again.

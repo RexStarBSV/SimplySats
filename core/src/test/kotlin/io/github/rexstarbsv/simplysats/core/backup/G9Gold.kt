@@ -41,6 +41,31 @@ object G9Gold {
 
     private fun record(vararg w: BackupWallet) = BackupFormat.encode(BackupPayload("2026-12-01", w.toList()))
 
+    /** A v2 record: a wallet plus the format v2 address book and transaction notes. Written as version 2 only because that data is present. */
+    private fun withAddressBook(): ByteArray {
+        val book = listOf(
+            BackupPayee("address", "1A1zP1eP5QGefi2DMPTfTL5SLmv7DivfNa", "Alice", "bubble gum"),
+            BackupPayee("paymail", "bob@example.com", "Bob", null),
+            BackupPayee("address", "1BvBMSEYstWetqTFn5Au4m4GFg7xJaNVN2", "Charlie", "books"),
+            BackupPayee("paymail", "dave@example.com", "Dave", null),
+        )
+        val notes = listOf(
+            BackupTxNote("a".repeat(64), "dinner split"),
+            BackupTxNote("b".repeat(64), "sold laptop"),
+        )
+        return BackupFormat.encode(BackupPayload("2026-12-01", listOf(everyday()), addressBook = book, txNotes = notes))
+    }
+
+    /** A v2 record carrying the frozen coins section: coins kept out of spends, by their outpoint. Written as version 2 only because that data is present. */
+    private fun withFrozenCoins(): ByteArray {
+        val frozen = listOf(
+            BackupFrozenCoin("c".repeat(64), 0),
+            BackupFrozenCoin("d".repeat(64), 2),
+            BackupFrozenCoin("c".repeat(64), 1),
+        )
+        return BackupFormat.encode(BackupPayload("2026-12-01", listOf(everyday()), frozenCoins = frozen))
+    }
+
     private fun sheetOf(name: String, words: String?, count: Int, created: String, pass: String = ""): SheetInput {
         val account = Keygen.account(words ?: WORDS_24, pass)
         val xpub = account.xpub()
@@ -89,6 +114,8 @@ object G9Gold {
             "f5-attachments.json" to withAttachments(),
             "f6-passphrase-attachments.json" to withPassphraseAttachments(),
             "f7-level2-shape.json" to record(paperShape12(), paperShape24(), signer()),
+            "f8-address-book.json" to withAddressBook(),
+            "f9-frozen-coins.json" to withFrozenCoins(),
         )
         for ((n, b) in samples) File(format, n).writeBytes(b)
 
@@ -123,7 +150,7 @@ object G9Gold {
             )
         }
         val header = linkedMapOf<String, Any?>(
-            "set" to "G9 backup file: JSON record v1 samples and age files written by SimplySats's own writer",
+            "set" to "G9 backup file: JSON record v1 and v2 samples (f8 carries the format v2 address book and notes) and age files written by SimplySats's own writer",
             "how_produced" to "gradle :core:writeG9Gold (BackupFormat.encode and Age.encryptFixed); salt, file key and nonce are the first 16 bytes of " +
                 "SHA-256 of g9-<file name>-salt, -key and -nonce, so the files never change. The wallets are public test words: never fund them. " +
                 "w6-attachments-n10 (and format/f5-attachments.json) carries the optional attachments field: PDF sheets written by PdfWriter, kept as frozen bytes (nothing regenerates them at build time). " +

@@ -15,6 +15,10 @@ import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.Text
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -29,6 +33,19 @@ import io.github.rexstarbsv.simplysats.core.model.SealRole
 
 /** Opens the Inkan Checker filled in with a seal's kind and data. Null where the checker cannot be opened (setup, unlock). */
 val LocalCheckerOpener = staticCompositionLocalOf<((CheckerPrefill) -> Unit)?> { null }
+
+/** Opens a seal's sheet at screen level. Set by [SealHost]; a seal inside a dialog uses it so its sheet is not boxed in by the dialog window. */
+val LocalSealOpener = staticCompositionLocalOf<((SealDetails) -> Unit)?> { null }
+
+/** Holds the one seal sheet for everything under it, drawn above the dialogs and screens it serves. */
+@Composable
+fun SealHost(locked: Boolean, content: @Composable () -> Unit) {
+    var shown by remember { mutableStateOf<SealDetails?>(null) }
+    // The sheet is drawn above the route switch, so it would otherwise linger over the lock screen.
+    androidx.compose.runtime.LaunchedEffect(locked) { if (locked) shown = null }
+    androidx.compose.runtime.CompositionLocalProvider(LocalSealOpener provides { shown = it }) { content() }
+    shown?.let { SealSheet(it) { shown = null } }
+}
 
 @Composable
 private fun roleName(d: SealDetails): String = when (d.role) {

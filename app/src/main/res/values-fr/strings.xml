@@ -30,6 +30,7 @@
     <string name="channel_beta">bêta</string>
     <string name="channel_stable">stable</string>
     <string name="check_newer">Rechercher une version plus récente</string>
+    <string name="check_newer_keep">Installez le nouveau fichier par-dessus cette application et appuyez sur Mettre à jour. Ne désinstallez pas SimplySats d\'abord, et n\'effacez pas ses données : les deux effacent tous les portefeuilles de ce téléphone. Seuls vos mots de récupération ramènent un portefeuille.</string>
     <string name="check_newer_body">Cela ouvre la page des versions dans le navigateur de votre téléphone. Le navigateur n\'est pas couvert par le réglage Tor de l\'app et le site verra votre connexion. SimplySats n\'envoie rien.</string>
     <string name="check_newer_open">Ouvrir</string>
     <string name="check_newer_copy">Copier le lien</string>
@@ -63,6 +64,8 @@
     <string name="history">Historique</string>
     <string name="wallets">Portefeuilles</string>
     <string name="add_wallet">Ajouter ou restaurer un portefeuille</string>
+    <string name="more_switch_wallet">Changer de portefeuille</string>
+    <string name="more_group_wallet">Portefeuille</string>
     <string name="balance_proven">Solde prouvé</string>
     <string name="balance_hidden">Masqué</string>
     <string name="balance_reported">%1$s signalé, pas encore prouvé</string>
@@ -75,6 +78,8 @@
     <string name="scan_not_recognised_basic">Ce n\'est ni une adresse BSV, ni un lien de paiement, ni une clé papier. Rien n\'a été fait.</string>
     <string name="scan_no_waiting_send">Ceci est une image d\'une réponse d\'appareil de signature, mais aucun paiement n\'en attend. Commencez d\'abord le paiement, puis scannez la réponse.</string>
     <string name="request_amount">Demander un montant</string>
+    <string name="request_frame_label">Demande</string>
+    <string name="present_double_tap_to_close">Touchez deux fois pour fermer</string>
     <string name="new_address">Nouvelle adresse</string>
     <string name="guard_title">Plus de nouvelles adresses</string>
     <string name="guard_body">Une restauration à partir de vos mots cherche 20 adresses au-delà de la dernière adresse utilisée par un paiement prouvé, et un paiement vers une adresse plus lointaine pourrait passer inaperçu. Ces 20 adresses sont distribuées et pas encore payées. Réutilisez-en une ; il n\'y a aucun moyen de contourner cette limite.</string>
@@ -89,6 +94,7 @@
     <string name="notice_no_headers">Vérification impossible pour le moment. Voici le dernier chiffre prouvé, vieux de %1$s. Rien de nouveau n\'est marqué comme prouvé.</string>
     <string name="notice_no_headers_never">Vérification impossible pour le moment, et rien n\'a encore été prouvé.</string>
     <string name="notice_clock">Vérifiez l\'horloge de ce téléphone. Sa date est très éloignée de celle de la chaîne, donc les paiements ne peuvent pas être vérifiés.</string>
+    <string name="notice_clock_far_behind">Réglez la date et l\'heure de ce téléphone avec précision, puis réessayez. Elles sont si en retard que les nouveaux blocs ne peuvent pas être vérifiés.</string>
     <string name="notice_checkpoint">Le point de contrôle des en-têtes est absent. Cette version ne peut pas encore vérifier les paiements sur ce réseau.</string>
     <string name="notice_incomplete">La dernière vérification n\'a pas pu tout lire. Ces chiffres sont le dernier résultat complet, vieux de %1$s.</string>
     <string name="notice_incomplete_never">La dernière vérification n\'a pas pu tout lire, donc aucun solde n\'est affiché pour le moment.</string>
@@ -130,6 +136,15 @@
     <string name="setting_unit">Unité</string>
     <string name="setting_protection">Protection</string>
     <string name="setting_theme">Thème</string>
+    <string name="setting_haptics">Vibration</string>
+    <string name="setting_fee">Frais</string>
+    <string name="fee_standard">Standard (0.5 sat/byte)</string>
+    <string name="fee_priority">Priorité (1 sat/byte)</string>
+    <string name="fee_maximum">Maximum (2 sat/byte)</string>
+    <string name="fee_note">Le taux de frais réseau auquel chaque paiement est préparé. Standard est le taux habituel et suffit presque toujours à faire passer un paiement ; un taux plus élevé coûte un peu plus et n\'aide que si un paiement ne passe pas. Vous pouvez aussi changer le taux pour un seul paiement sur son récapitulatif.</string>
+    <string name="send_fee_rate">Taux de frais</string>
+    <string name="setting_on">Activée</string>
+    <string name="setting_off">Désactivée</string>
     <string name="setting_language">Langue</string>
     <string name="protection_password">Code PIN ou mot de passe</string>
     <string name="protection_fingerprint">Code PIN ou mot de passe, et empreinte digitale</string>
@@ -140,6 +155,32 @@
 
     <string name="more_backup">Sauvegarde du portefeuille</string>
     <string name="more_addresses">Adresses</string>
+    <string name="more_address_book">Carnet d\'adresses</string>
+    <string name="more_coins">Pièces</string>
+    <string name="coins_empty">Ce portefeuille n\'a pas encore de pièces.</string>
+    <string name="coins_unavailable">Les pièces ne peuvent pas être lues pour le moment.</string>
+    <string name="coins_note">Geler une pièce la garde hors des dépenses de ce portefeuille. Elle vous appartient toujours et compte toujours dans votre solde ; elle n\'est simplement jamais choisie pour payer. Dégelez-la pour la dépenser à nouveau. Vos choix de gel sont conservés par portefeuille et voyagent dans votre sauvegarde.</string>
+    <string name="coins_ordinal">Porte peut-être un jeton</string>
+    <string name="coins_view_only">Lecture seule</string>
+    <string name="coins_ordinal_note">Une pièce qui porte peut-être un jeton ou un ordinal est montrée ici mais toujours gardée hors des dépenses. Utilisez un portefeuille compatible avec les jetons pour la déplacer.</string>
+    <string name="coins_frozen_total">%1$s gelé, hors des dépenses</string>
+    <string name="coins_frozen_unread">La liste des pièces gelées de ce portefeuille ne peut pas être lue pour le moment, donc rien ne peut être gelé ni dégelé. Réessayez dans un instant.</string>
+    <string name="coins_state_held">Retenue, non revérifiée</string>
+    <string name="address_book_add">Ajouter un destinataire</string>
+    <string name="address_book_edit">Modifier le destinataire</string>
+    <string name="address_book_delete">Supprimer</string>
+    <string name="address_book_empty">Aucun destinataire enregistré pour l\'instant. Ajoutez-en un pour le payer à nouveau sans retaper l\'adresse.</string>
+    <string name="address_book_note">Enregistré ici et dans votre fichier de sauvegarde. Ce n\'est pas un secret, mais il n\'est jamais montré à ceux que vous payez.</string>
+    <string name="address_book_name">Nom</string>
+    <string name="address_book_kind_address">Adresse</string>
+    <string name="address_book_kind_paymail">PayMail</string>
+    <string name="address_book_address">Adresse BSV</string>
+    <string name="address_book_paymail">PayMail</string>
+    <string name="address_book_note_field">Note (facultatif)</string>
+    <string name="address_book_not_saved">Enregistrement impossible. Il est peut-être déjà dans le carnet, ou le carnet est plein.</string>
+    <string name="send_from_address_book">Carnet d\'adresses</string>
+    <string name="history_note_field">Note</string>
+    <string name="history_note_saved">Enregistré</string>
     <string name="more_sweep">Balayage</string>
     <string name="more_guide">Guide du portefeuille froid</string>
     <string name="more_disclaimer">Avertissement</string>
@@ -181,7 +222,7 @@
     <string name="backup_words_none">Ce portefeuille n\'a aucun mot sur ce téléphone. Le téléphone ne les contient pas.</string>
     <string name="backup_passphrase_note">Un 25e mot est défini pour ce portefeuille. Il n\'est enregistré nulle part sur ce téléphone, donc il n\'est pas affiché ici. Gardez-le en lieu sûr.</string>
     <string name="backup_no_copy">L\'écran bloque les captures d\'écran et l\'enregistrement, et ces mots ne peuvent pas être copiés d\'ici. Un outil du téléphone qui lit l\'écran pour l\'accessibilité peut encore les voir. Notez-les et fermez cet écran.</string>
-    <string name="data_wipe_notice">Effacer les données de cette application (Réglages Android, Applications, SimplySats, Stockage, Effacer les données ou Vider le stockage) ou la désinstaller supprime tous les portefeuilles ainsi que votre code PIN ou mot de passe. Seuls vos mots de récupération ou un fichier de sauvegarde permettent de retrouver un portefeuille. Pour un portefeuille de niveau 2, le fichier ne contient pas les mots : seul le papier peut dépenser ; un 25e mot n\'est jamais dans le fichier.</string>
+    <string name="data_wipe_notice">Effacer les données de cette application (Réglages Android, Applications, SimplySats, Stockage, Effacer les données ou Vider le stockage) ou la désinstaller supprime tous les portefeuilles ainsi que votre code PIN ou mot de passe. Seuls vos mots de récupération ou un fichier de sauvegarde permettent de retrouver un portefeuille. Pour un portefeuille de niveau 2, le fichier ne contient pas les mots : seul le papier peut dépenser ; un 25e mot n\'est jamais dans le fichier. Si vous passez à une version plus récente, installez le nouveau fichier par-dessus cette application et appuyez sur Mettre à jour : ne la désinstallez jamais d\'abord.</string>
     <string name="error_password_wrong">Ce code PIN ou ce mot de passe n\'est pas correct.</string>
     <string name="error_throttled">Trop d\'essais. Attendez %1$d secondes et réessayez.</string>
 
@@ -826,6 +867,7 @@
     <string name="bridge_test">Tester</string>
     <string name="bridge_remove">Retirer</string>
     <string name="bridge_note">Un pont onion est toujours joint par Tor. Un pont sur un hôte public est joint par Tor sauf si Se connecter sans Tor est activé. Un hôte public exige https ; une adresse onion peut utiliser http. Le pont n\'est jamais payé : s\'il fait payer les diffusions, il est ignoré.</string>
+    <string name="bridge_sable">Sable est un pont relais que vous pouvez faire fonctionner vous-même, conçu pour passer par Tor. C’est un fork de Relay Federation, et son code source est public sous la licence BSL 1.1.</string>
     <string name="bridge_problem_empty">Tapez l\'adresse de votre pont.</string>
     <string name="bridge_problem_no_scheme">L\'adresse doit commencer par https:// (ou http:// pour une adresse onion).</string>
     <string name="bridge_problem_wrong_scheme">Seul https est utilisé, ou http pour une adresse onion.</string>
@@ -1009,6 +1051,7 @@
     <string name="bf_words_sheet_note">Désactivé par défaut. Un PDF avec vos mots et la clé privée va dans le fichier. Il est protégé par le mot de passe de sauvegarde, comme les mots déjà dans le fichier. Il n\'est jamais ajouté pour un portefeuille en observation seule.</string>
     <string name="bf_words_sheet_passphrase">Pour un portefeuille avec un 25e mot, la feuille contient les mots et pas la clé privée, parce que le 25e mot n\'est pas conservé.</string>
     <string name="bf_done_sheets">Les feuilles PDF du fichier ont aussi été relues et vérifiées.</string>
+    <string name="bf_frozen_unread">Certaines pièces que vous avez gelées n\'ont pas pu être lues et ne sont pas dans cette sauvegarde. Faites une nouvelle sauvegarde une fois que le portefeuille peut les lire.</string>
     <string name="bf_tool_check">Enregistrer aussi l\'outil de déchiffrement</string>
     <string name="bf_tool_note">Une fois le fichier vérifié, l\'application écrit un dossier nommé simplysats-decrypt avec l\'outil age pour Windows, Linux et macOS, sa licence, un court mode d\'emploi et les empreintes SHA-256 des outils. Gardez-le avec le fichier de sauvegarde, pour pouvoir ouvrir le fichier dans des années sans chercher de logiciel.</string>
     <string name="bf_tool_title">Enregistrer l\'outil de déchiffrement</string>
@@ -1199,4 +1242,10 @@
     <string name="checker_err_print_id">Un Print ID compte 8 lettres et chiffres, par exemple ABCD-2345, sans 0, 1, I ni O.</string>
     <string name="checker_err_page">La page et le nombre de pages sont des nombres entiers, et la page ne dépasse pas le nombre de pages.</string>
     <string name="checker_err_wallet">Saisissez le code du sceau du portefeuille (ik1 et 16 chiffres hex) ou none.</string>
+    <string name="bf_fresh_never">Pas encore sauvegardé. Un fichier de sauvegarde conserve vos libellés et pièces gelées.</string>
+    <string name="bf_fresh_uptodate">Vos libellés et pièces gelées sont sauvegardés.</string>
+    <string name="bf_fresh_changed">%1$d de vos 3 listes ont changé depuis votre dernière sauvegarde. Une nouvelle sauvegarde les garde à jour.</string>
+    <string name="bf_fresh_unconfirmed">Vos listes ont peut-être changé depuis votre dernière sauvegarde.</string>
+    <string name="bf_fresh_when_block">Dernière sauvegarde vers le bloc %1$s.</string>
+    <string name="bf_fresh_when_both">Dernière sauvegarde le %1$s, vers le bloc %2$s.</string>
 </resources>

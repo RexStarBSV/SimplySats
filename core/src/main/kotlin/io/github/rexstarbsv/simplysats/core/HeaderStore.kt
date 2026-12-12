@@ -18,11 +18,15 @@ import java.math.BigInteger
  * easier difficulty. The pack's own headers are the history that rule reads; their bits are not
  * re-derived (they ship with the app, as the checkpoint does).
  *
- * Each new header's time obeys the network's two rules: later than the median of the
- * eleven headers before it, and no more than two hours past this device's clock. Without them a
- * source could date a chain of its own days apart, and the difficulty rule would let each header
- * cost less than the one before. What is left is the usual risk of one source: it can still offer
- * headers it made at the network's real difficulty, which cost what real blocks cost.
+ * Each new header's time obeys the network's median rule: later than the median of the eleven headers
+ * before it, which together with the difficulty rule stops a source dating a chain of its own to ease the
+ * work. The old "no more than two hours past this device's clock" REFUSAL is gone: a header dated past the
+ * clock is TAKEN, not refused (the chain is the trusted clock, not the phone), and [offer] only flags it
+ * ([Outcome.aheadOfClock]) so the caller can tell the user their clock looks behind. The residual is that a
+ * sole source can now offer future-dated headers, but it still cannot win: selection is most-cumulative-work
+ * above the immutable checkpoint and every header's proof-of-work is verified, so timestamp games cannot
+ * manufacture a heavier chain for less hashing. One source's real risk is unchanged: headers it made at the
+ * network's real difficulty, which cost what real blocks cost.
  *
  * Every read and write holds one lock: a sync from one wallet or a sweep can run while another pass reads.
  */
@@ -58,7 +62,7 @@ class HeaderStore(
      * What an offer did: [change]; the lowest height that changed, or for [Change.LIGHTER] the height
      * the branch departs from the chain held, or the tip for nothing new.
      */
-    data class Outcome(val change: Change, val fromHeight: Int, val tipHeight: Int)
+    data class Outcome(val change: Change, val fromHeight: Int, val tipHeight: Int, val aheadOfClock: Boolean = false)
 
     private val headers = ArrayList<BlockHeader>()          // index i is height baseHeight + i
     private val cumulative = ArrayList<BigInteger>()        // work from the base through i
@@ -103,8 +107,10 @@ class HeaderStore(
      * `startHeight - 1`. Headers this store already holds are skipped; past them, the rest is a
      * branch, verified header by header, and taken only if it ends with more work than the chain held
      * (which a plain extension of the tip always does). Throws [HeaderStoreError], changing nothing,
-     * if the branch does not connect or any header in it fails. [nowSeconds] is this device's clock,
-     * for the two-hour rule.
+     * if the branch does not connect or any header fails a work bound (proof-of-work, the median-time
+     * rule, or the difficulty rule). A header dated more than [MAX_FUTURE_SECONDS] past [nowSeconds]
+     * (this device's clock) is NOT refused: the chain is the trusted clock, so the branch is still taken
+     * and [Outcome.aheadOfClock] is set, for the caller to tell the user the phone's clock looks behind.
      */
     @Synchronized
     fun offer(startHeight: Int, branch: List<BlockHeader>, nowSeconds: Long = System.currentTimeMillis() / 1000): Outcome {
@@ -127,6 +133,7 @@ class HeaderStore(
 
         // Verify the new part against what it would sit on: linkage, PoW, time, and the bits rule.
         val newWork = ArrayList<BigInteger>(fresh.size)
+        var aheadOfClock = false
         var running = cumulative[forkHeight - 1 - baseHeight]
         val view = object : ChainView {
             override fun header(height: Int): BlockHeader? =
@@ -140,9 +147,7 @@ class HeaderStore(
             val prev = view.header(height - 1)!!
             if (!h.prevHash.contentEquals(prev.hash())) throw HeaderStoreError("header $height does not link to the one before it")
             if (!h.meetsProofOfWork()) throw HeaderStoreError("header $height does not meet its proof-of-work")
-            if (h.time > nowSeconds + MAX_FUTURE_SECONDS) {
-                throw HeaderStoreError("header $height is dated more than two hours $FUTURE_PHRASE")
-            }
+            if (h.time > nowSeconds + MAX_FUTURE_SECONDS) aheadOfClock = true    // flag, do not refuse: the device clock is a hint, not a gate
             medianTimePast(height, view)?.let { median ->
                 if (h.time <= median) throw HeaderStoreError("header $height is dated no later than the median of the eleven before it")
             }
@@ -153,14 +158,15 @@ class HeaderStore(
 
         val extending = forkHeight == tipHeight + 1
         if (!extending && running <= work) {
-            // A branch with no more work than the chain held is not taken (the first seen stays).
+            // A branch with no more work than the chain held is not taken (the first seen stays); a discarded
+            // branch tells us nothing about our clock, so it never flags aheadOfClock.
             return Outcome(Change.LIGHTER, forkHeight, tipHeight)
         }
         val keep = forkHeight - baseHeight
         while (headers.size > keep) { headers.removeAt(headers.size - 1); cumulative.removeAt(cumulative.size - 1) }
         headers.addAll(fresh)
         cumulative.addAll(newWork)
-        return Outcome(if (extending) Change.EXTENDED else Change.REORGANIZED, forkHeight, tipHeight)
+        return Outcome(if (extending) Change.EXTENDED else Change.REORGANIZED, forkHeight, tipHeight, aheadOfClock)
     }
 
     /**
@@ -220,11 +226,8 @@ class HeaderStore(
         /** How many headers before a new one its time is measured against. */
         const val MEDIAN_SPAN = 11
 
-        /** How far past this device's clock a header may be dated (the network's own rule). */
+        /** How far past this device's clock a header may be dated before [Outcome.aheadOfClock] is set (the network's own two-hour rule, used here to flag a wrong phone clock, not to refuse the header). */
         const val MAX_FUTURE_SECONDS = 2 * 60 * 60L
-
-        /** The end of the refusal for a header dated too far ahead: how a caller tells a wrong phone clock from a bad header. */
-        const val FUTURE_PHRASE = "past this device's clock"
     }
 
     /** True when [bump] proves [displayTxid] is in the block this store holds at the proof's height. A

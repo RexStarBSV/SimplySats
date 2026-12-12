@@ -30,6 +30,7 @@
     <string name="channel_beta">beta</string>
     <string name="channel_stable">estável</string>
     <string name="check_newer">Verificar se há uma versão mais recente</string>
+    <string name="check_newer_keep">Instale o novo ficheiro por cima desta aplicação e toque em Atualizar. Não desinstale o SimplySats primeiro e não limpe os dados dele: ambas as coisas apagam todas as carteiras deste telemóvel. Só as suas palavras de recuperação trazem uma carteira de volta.</string>
     <string name="check_newer_body">Isto abre a página de versões no navegador do seu telefone. O navegador não é coberto pela configuração de Tor do app e o site verá a sua conexão. O SimplySats não envia nada.</string>
     <string name="check_newer_open">Abrir</string>
     <string name="check_newer_copy">Copiar link</string>
@@ -63,6 +64,8 @@
     <string name="history">Histórico</string>
     <string name="wallets">Carteiras</string>
     <string name="add_wallet">Adicionar ou restaurar uma carteira</string>
+    <string name="more_switch_wallet">Trocar de carteira</string>
+    <string name="more_group_wallet">Carteira</string>
     <string name="balance_proven">Saldo comprovado</string>
     <string name="balance_hidden">Oculto</string>
     <string name="balance_reported">%1$s informado, ainda não comprovado</string>
@@ -75,6 +78,8 @@
     <string name="scan_not_recognised_basic">Isto não é um endereço BSV, um link de pagamento nem uma chave de papel. Nada foi feito.</string>
     <string name="scan_no_waiting_send">Este é um quadro de uma resposta de dispositivo assinador, mas nenhum pagamento está esperando por ela. Inicie primeiro o pagamento e depois escaneie a resposta.</string>
     <string name="request_amount">Solicitar um valor</string>
+    <string name="request_frame_label">Solicitando</string>
+    <string name="present_double_tap_to_close">Toque duas vezes para fechar</string>
     <string name="new_address">Novo endereço</string>
     <string name="guard_title">Sem mais endereços novos</string>
     <string name="guard_body">Uma restauração a partir das suas palavras procura 20 endereços além do último endereço usado por um pagamento comprovado, e um pagamento para um endereço mais distante poderia passar despercebido. Estes 20 endereços já foram entregues e ainda não foram pagos. Reutilize um deles; não há como contornar este limite.</string>
@@ -89,6 +94,7 @@
     <string name="notice_no_headers">Não é possível verificar agora. Este é o último valor comprovado, de %1$s atrás. Nada novo é marcado como comprovado.</string>
     <string name="notice_no_headers_never">Não é possível verificar agora, e nada foi comprovado ainda.</string>
     <string name="notice_clock">Confira o relógio deste celular. A data dele está muito distante da da cadeia, então os pagamentos não podem ser verificados.</string>
+    <string name="notice_clock_far_behind">Ajuste a data e a hora deste telefone corretamente e tente novamente. Estão tão atrasadas que não é possível verificar novos blocos.</string>
     <string name="notice_checkpoint">Falta o ponto de controle de cabeçalhos. Esta versão ainda não consegue verificar pagamentos nesta rede.</string>
     <string name="notice_incomplete">A última verificação não conseguiu ler tudo. Estes valores são o último resultado completo, de %1$s atrás.</string>
     <string name="notice_incomplete_never">A última verificação não conseguiu ler tudo, então nenhum saldo é mostrado ainda.</string>
@@ -130,6 +136,15 @@
     <string name="setting_unit">Unidade</string>
     <string name="setting_protection">Proteção</string>
     <string name="setting_theme">Tema</string>
+    <string name="setting_haptics">Vibração</string>
+    <string name="setting_fee">Taxa</string>
+    <string name="fee_standard">Padrão (0.5 sat/byte)</string>
+    <string name="fee_priority">Prioridade (1 sat/byte)</string>
+    <string name="fee_maximum">Máxima (2 sat/byte)</string>
+    <string name="fee_note">A taxa de rede com que cada pagamento é planejado. Padrão é a taxa usual e quase sempre leva um pagamento adiante; uma taxa maior custa um pouco mais e só ajuda se um pagamento não estiver passando. Você também pode mudar a taxa para um único pagamento na revisão dele.</string>
+    <string name="send_fee_rate">Taxa de rede</string>
+    <string name="setting_on">Ativada</string>
+    <string name="setting_off">Desativada</string>
     <string name="setting_language">Idioma</string>
     <string name="protection_password">PIN ou senha</string>
     <string name="protection_fingerprint">PIN ou senha, e impressão digital</string>
@@ -140,6 +155,32 @@
 
     <string name="more_backup">Backup da carteira</string>
     <string name="more_addresses">Endereços</string>
+    <string name="more_address_book">Catálogo de endereços</string>
+    <string name="more_coins">Moedas</string>
+    <string name="coins_empty">Esta carteira ainda não tem moedas.</string>
+    <string name="coins_unavailable">As moedas não podem ser lidas agora.</string>
+    <string name="coins_note">Congelar uma moeda a mantém fora dos gastos desta carteira. Ela continua sendo sua e continua contando no seu saldo; apenas nunca é escolhida para pagar. Descongele-a para gastá-la de novo. Suas escolhas de congelamento são guardadas por carteira e viajam no seu backup.</string>
+    <string name="coins_ordinal">Pode conter um token</string>
+    <string name="coins_view_only">Somente leitura</string>
+    <string name="coins_ordinal_note">Uma moeda que pode conter um token ou ordinal é mostrada aqui, mas sempre mantida fora dos gastos. Use uma carteira compatível com tokens para movê-la.</string>
+    <string name="coins_frozen_total">%1$s congelado, fora dos gastos</string>
+    <string name="coins_frozen_unread">A lista de moedas congeladas desta carteira não pode ser lida agora, então nada pode ser congelado ou descongelado. Tente de novo em instantes.</string>
+    <string name="coins_state_held">Retida, não verificada de novo</string>
+    <string name="address_book_add">Adicionar destinatário</string>
+    <string name="address_book_edit">Editar destinatário</string>
+    <string name="address_book_delete">Excluir</string>
+    <string name="address_book_empty">Ainda não há destinatários salvos. Adicione um para pagá-lo novamente sem digitar o endereço de novo.</string>
+    <string name="address_book_note">Salvo aqui e no seu arquivo de backup. Não é um segredo, mas nunca é mostrado a quem você paga.</string>
+    <string name="address_book_name">Nome</string>
+    <string name="address_book_kind_address">Endereço</string>
+    <string name="address_book_kind_paymail">PayMail</string>
+    <string name="address_book_address">Endereço BSV</string>
+    <string name="address_book_paymail">PayMail</string>
+    <string name="address_book_note_field">Nota (opcional)</string>
+    <string name="address_book_not_saved">Não foi possível salvar. Talvez já esteja no catálogo ou ele esteja cheio.</string>
+    <string name="send_from_address_book">Catálogo de endereços</string>
+    <string name="history_note_field">Nota</string>
+    <string name="history_note_saved">Salvo</string>
     <string name="more_sweep">Varredura</string>
     <string name="more_guide">Guia da carteira fria</string>
     <string name="more_disclaimer">Aviso legal</string>
@@ -181,7 +222,7 @@
     <string name="backup_words_none">Esta carteira não tem palavras neste celular. O celular não as guarda.</string>
     <string name="backup_passphrase_note">Há uma 25ª palavra definida para esta carteira. Ela não é guardada em lugar nenhum neste celular, por isso não é mostrada aqui. Guarde-a bem.</string>
     <string name="backup_no_copy">A tela bloqueia capturas e gravação, e estas palavras não podem ser copiadas daqui. Uma ferramenta do celular que leia a tela para acessibilidade ainda pode vê-las. Anote-as e feche esta tela.</string>
-    <string name="data_wipe_notice">Apagar os dados deste app (Configurações do Android, Apps, SimplySats, Armazenamento, Limpar dados ou Limpar armazenamento) ou desinstalar o app elimina todas as carteiras e o seu PIN ou senha. Somente as suas palavras de recuperação ou um arquivo de backup trazem uma carteira de volta. Em uma carteira de nível 2, o arquivo não contém as palavras, então só o papel pode gastar; a 25ª palavra nunca está no arquivo.</string>
+    <string name="data_wipe_notice">Apagar os dados deste app (Configurações do Android, Apps, SimplySats, Armazenamento, Limpar dados ou Limpar armazenamento) ou desinstalar o app elimina todas as carteiras e o seu PIN ou senha. Somente as suas palavras de recuperação ou um arquivo de backup trazem uma carteira de volta. Em uma carteira de nível 2, o arquivo não contém as palavras, então só o papel pode gastar; a 25ª palavra nunca está no arquivo. Se vai atualizar para uma versão mais recente, instale o novo ficheiro por cima desta aplicação e toque em Atualizar: nunca a desinstale primeiro.</string>
     <string name="error_password_wrong">Esse PIN ou senha não está certo.</string>
     <string name="error_throttled">Tentativas demais. Espere %1$d segundos e tente de novo.</string>
 
@@ -826,6 +867,7 @@
     <string name="bridge_test">Testar</string>
     <string name="bridge_remove">Remover</string>
     <string name="bridge_note">Uma ponte onion é sempre alcançada pelo Tor. Uma ponte em um host público é alcançada pelo Tor, a menos que Conectar sem Tor esteja ligado. Um host público precisa de https; um endereço onion pode usar http. A ponte nunca é paga: se cobrar por transmissões, ela é ignorada.</string>
+    <string name="bridge_sable">Sable é uma ponte de retransmissão que você mesmo pode executar, feita para funcionar pelo Tor. É um fork do Relay Federation, e o código-fonte é público sob a licença BSL 1.1.</string>
     <string name="bridge_problem_empty">Digite o endereço da sua ponte.</string>
     <string name="bridge_problem_no_scheme">O endereço deve começar com https:// (ou http:// para um endereço onion).</string>
     <string name="bridge_problem_wrong_scheme">Só se usa https, ou http para um endereço onion.</string>
@@ -1009,6 +1051,7 @@
     <string name="bf_words_sheet_note">Desativado por padrão. Um PDF com suas palavras e a chave privada vai dentro do arquivo. Ele é protegido pela senha de backup, como as palavras que já estão no arquivo. Nunca é adicionado para uma carteira somente de observação.</string>
     <string name="bf_words_sheet_passphrase">Para uma carteira com uma 25ª palavra, a folha tem as palavras e não tem a chave privada, porque a 25ª palavra não é guardada.</string>
     <string name="bf_done_sheets">As folhas PDF no arquivo também foram lidas de volta e conferidas.</string>
+    <string name="bf_frozen_unread">Algumas moedas que você congelou não puderam ser lidas e não estão neste backup. Faça um novo backup quando a carteira conseguir lê-las.</string>
     <string name="bf_tool_check">Salvar também a ferramenta de descriptografia</string>
     <string name="bf_tool_note">Depois que o arquivo for conferido, o app grava uma pasta chamada simplysats-decrypt com a ferramenta age para Windows, Linux e macOS, a licença dela, um guia curto e os hashes SHA-256 das ferramentas. Guarde-a junto com o arquivo de backup, para poder abrir o arquivo daqui a anos sem procurar software.</string>
     <string name="bf_tool_title">Salvar a ferramenta de descriptografia</string>
@@ -1199,4 +1242,10 @@
     <string name="checker_err_print_id">Um Print ID tem 8 letras e dígitos, como ABCD-2345, sem 0, 1, I nem O.</string>
     <string name="checker_err_page">A página e o total de páginas são números inteiros, e a página não passa do total.</string>
     <string name="checker_err_wallet">Digite o código do selo da carteira (ik1 e 16 dígitos hex) ou none.</string>
+    <string name="bf_fresh_never">Ainda sem backup. Um arquivo de backup guarda seus rótulos e moedas congeladas.</string>
+    <string name="bf_fresh_uptodate">Seus rótulos e moedas congeladas estão em backup.</string>
+    <string name="bf_fresh_changed">%1$d das suas 3 listas mudaram desde o último backup. Um novo backup as mantém atualizadas.</string>
+    <string name="bf_fresh_unconfirmed">Suas listas podem ter mudado desde o último backup.</string>
+    <string name="bf_fresh_when_block">Último backup por volta do bloco %1$s.</string>
+    <string name="bf_fresh_when_both">Último backup em %1$s, por volta do bloco %2$s.</string>
 </resources>

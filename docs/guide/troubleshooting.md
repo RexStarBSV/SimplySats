@@ -30,6 +30,12 @@ the app is offline, the same buttons ask "Go online?" first.
 
 **"Check this phone's clock."** The phone's date and time are far off. Set them to automatic in the phone's settings.
 
+**"Set this phone's date and time accurately, then retry."** The phone's clock is so far behind real time (more than
+about two months) that the app cannot check for new blocks: the chain looks impossibly tall for the date the phone
+thinks it is. Nothing is wrong with your coins or the network. Open the phone's settings, set the date and time
+correctly (automatic is best), then tap Retry. This is the one clock problem that stops new headers; a clock that is
+only a little off just shows the advisory above and keeps working.
+
 **"The last check read and proved everything except what is listed below."** An address with too many transactions, or a
 transaction longer than the app reads, was set aside, and the lines under the notice say which and why. The rest of the
 wallet is read and proven as usual, and coins at the set-aside places are not counted. Coins you had there before are shown

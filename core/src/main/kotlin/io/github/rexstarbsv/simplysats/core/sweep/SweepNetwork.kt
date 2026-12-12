@@ -17,6 +17,7 @@ import io.github.rexstarbsv.simplysats.core.electrum.NotEnoughOperators
 import io.github.rexstarbsv.simplysats.core.electrum.Purpose
 import io.github.rexstarbsv.simplysats.core.electrum.ServerRefused
 import io.github.rexstarbsv.simplysats.core.electrum.Traffic
+import io.github.rexstarbsv.simplysats.core.ledger.ClockState
 import io.github.rexstarbsv.simplysats.core.ledger.HeaderService
 import io.github.rexstarbsv.simplysats.core.ledger.HeaderStart
 import io.github.rexstarbsv.simplysats.core.ledger.Notice
@@ -108,11 +109,15 @@ class LedgerSweepNetwork(
 
     override fun open(): SweepSession {
         val start = headers.start() as? HeaderStart.Ready ?: throw SweepUnavailable(Notice.CHECKPOINT_MISSING)
-        when (headers.sync(clock() / 1000)) {
+        when (val s = headers.sync(clock() / 1000)) {
             SyncOutcome.NoSource -> throw SweepUnavailable(Notice.NO_HEADERS)
-            SyncOutcome.ClockBehind -> throw SweepUnavailable(Notice.CLOCK_BEHIND)
-            SyncOutcome.ClockAhead -> throw SweepUnavailable(Notice.CLOCK_AHEAD)
-            is SyncOutcome.Synced -> {}
+            is SyncOutcome.Synced -> when (s.clock) {
+                // A sweep is a one-shot spend: a wrong clock pauses it (a read still flows), told as before.
+                ClockState.FAR_BEHIND -> throw SweepUnavailable(Notice.CLOCK_FAR_BEHIND)
+                ClockState.BEHIND -> throw SweepUnavailable(Notice.CLOCK_BEHIND)
+                ClockState.AHEAD -> throw SweepUnavailable(Notice.CLOCK_AHEAD)
+                ClockState.OK -> {}
+            }
         }
         val secret = ByteArray(32).also { random.nextBytes(it) }
         val engine = newEngine(secret, chain.addressVersion)

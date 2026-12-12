@@ -9,6 +9,12 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.platform.LocalClipboardManager
+import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
@@ -88,4 +94,18 @@ fun BridgeBody(st: BridgeState, onEdit: (String) -> Unit, onAdd: () -> Unit, onT
         is BridgeTest.Done -> if (t.probe is BridgeProbe.Failed) WarningCard(bridgeTestText(t.probe)) else InfoCard { Body(bridgeTestText(t.probe)) }
     }
     Muted(stringResource(R.string.bridge_note))
+    SableNote()
+}
+
+private const val SABLE_URL = "https://github.com/RexStarBSV/sable-relay"
+
+/** The address is shown and copied, never opened: a browser would leave the app's Tor route. */
+@Composable
+private fun SableNote() {
+    var copied by remember { mutableStateOf(false) }
+    val clipboard = LocalClipboardManager.current
+    Body(stringResource(R.string.bridge_sable))
+    Muted(SABLE_URL)
+    QuietButton(stringResource(R.string.check_newer_copy), { clipboard.setText(AnnotatedString(SABLE_URL)); copied = true })
+    if (copied) Muted(stringResource(R.string.check_newer_copied))
 }

@@ -1,4 +1,4 @@
-# SimplySats backup file, format v1
+# SimplySats backup file, format v1 and v2
 
 A backup file is a second copy of your wallets. The paper words stay the main backup. The file is an
 [age](https://age-encryption.org/v1) file with one passphrase recipient, so `age -d` opens it on any computer without
@@ -113,7 +113,8 @@ and will not open the file. `gold/g9-backup/writer/w2-passphrase-unicode-n10.age
   A level 2 record also carries its word shape (next section) and restores as **level 2, able to spend from paper**. A level 3
   record, and a level 2 record from a file that has no word shape, restore **watching only, not spending**.
 - **Limits a writer stays inside.** A reader refuses the whole file (`BAD_JSON`) when the JSON nests deeper than 8 levels or holds
-  more than 20,000 values in total, unknown fields included. Names are at most 100 characters on read; the app keeps the first 40
+  more than 58,500 values in total (sized to hold the largest valid record — the frozen-coins, notes and address-book
+  sections at their limits — so any file the app writes always decodes), unknown fields included. Names are at most 100 characters on read; the app keeps the first 40
   (its own limit) when it restores a longer name. Attachment Base64 must be canonical (the unused trailing bits are zero).
 - **Versioning.** A reader ignores fields it does not know, within the limits above. A higher `version` is refused with a plain message ("made by a newer
   version of SimplySats"). A version is never redefined; a change is a new version.
@@ -174,6 +175,46 @@ A `words` PDF is as secret as `words`. A reader skips an entry of a `type` or `k
 (bad Base64, an index out of range, a bad name) as damaged without refusing the wallets. SimplySats checks every attachment after
 writing the file (it must decode and start with `%PDF-`), lists them in Test backup file, and ignores them when restoring: they are
 for printing again from a computer.
+
+### Address book and transaction notes (format version 2)
+
+A record gains two more optional top-level sections, `address_book` and `tx_notes`: your saved payees and the notes you put on
+transactions. Neither is a secret; the age file still protects them.
+
+**The version.** A record is written as `"version": 2` only when it carries one of these sections, so a backup with neither stays
+version 1 and an older app reads it unchanged. A backup that does carry them is version 2: an app that knows only version 1 refuses
+the whole file (so it cannot restore the wallets and silently drop the new data). A version 2 reader opens a version 1 file with an
+empty book and no notes.
+
+`address_book` is a list of payees, each an object:
+
+```
+"address_book": [
+  {"kind": "address", "value": "1A1zP1eP5QGefi2DMPTfTL5SLmv7DivfNa", "label": "Alice", "note": "bubble gum"},
+  {"kind": "paymail", "value": "bob@example.com", "label": "Bob"},
+  {"kind": "address", "value": "1BvBMSEYstWetqTFn5Au4m4GFg7xJaNVN2", "label": "Charlie", "note": "books"},
+  {"kind": "paymail", "value": "dave@example.com", "label": "Dave"}
+]
+```
+
+`kind` is `address` or `paymail`; `value` is the address or PayMail (1 to 120 characters); `label` is the name (up to 100); `note`
+is optional (up to 500). `tx_notes` is a list of `{"txid": <64 lower-case hex>, "note": <1 to 500 characters>}`. Both are written
+sorted (address book by value then label then kind, notes by txid) so the same data always writes the same bytes.
+
+A third optional version 2 section, `frozen_coins`, carries the coins you have frozen (kept out of spends), each an object
+`{"txid": <64 lower-case hex>, "vout": <integer 0 or more>}`:
+
+```
+"frozen_coins": [
+  {"txid": "cccc...cccc", "vout": 0},
+  {"txid": "dddd...dddd", "vout": 2}
+]
+```
+
+The list is written sorted by `txid` then `vout` and de-duplicated, so the same data always writes the same bytes.
+
+The writer writes only an entry a reader will take back, and a reader skips (and counts) one it cannot, so a bad entry never blocks
+the wallet backup and nothing changes on a round trip. No field here carries a word, key or seal.
 
 ## 4. Open a file without SimplySats
 

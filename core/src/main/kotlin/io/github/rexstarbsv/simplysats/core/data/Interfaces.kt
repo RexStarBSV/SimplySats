@@ -266,6 +266,9 @@ sealed interface Prepared {
 
     /** The PayMail host does not accept Tor. The screen may offer one direct request, saying the host will see the phone's address. */
     data object PayMailTorRefused : Prepared
+
+    /** A re-plan was asked for but no reviewed plan is waiting (it expired or was cleared): the review stands as it was. */
+    data object Stale : Prepared
 }
 
 /** The answer of [SendPlanner.send]. */
@@ -313,16 +316,25 @@ sealed interface SendResult {
 }
 
 interface SendPlanner {
-    fun maxSendable(walletId: String): Long
+    /** The most this wallet can send in one payment at [feePerKb] (satoshis per 1000 bytes); a higher rate leaves a little less. */
+    fun maxSendable(walletId: String, feePerKb: Long = io.github.rexstarbsv.simplysats.core.TxBuilder.DEFAULT_FEE_PER_KB): Long
 
     /**
      * Blocking. A payment to a PayMail name: the host is asked over Tor for the outputs of [sats], and the quote that comes
      * back lists every one of them. [direct]: the user agreed that this payment's requests to the host go without Tor.
+     * [feePerKb] is the network fee rate the plan is built at.
      */
-    fun preparePayMail(walletId: String, handle: String, sats: Long, direct: Boolean): Prepared
+    fun preparePayMail(walletId: String, handle: String, sats: Long, direct: Boolean, feePerKb: Long = io.github.rexstarbsv.simplysats.core.TxBuilder.DEFAULT_FEE_PER_KB): Prepared
 
-    /** Blocking (the app runs it off the main thread). [sats] null: send everything that can be sent. */
-    fun prepare(walletId: String, address: String, sats: Long?): Prepared
+    /** Blocking (the app runs it off the main thread). [sats] null: send everything that can be sent. [feePerKb] is the network fee rate. */
+    fun prepare(walletId: String, address: String, sats: Long?, feePerKb: Long = io.github.rexstarbsv.simplysats.core.TxBuilder.DEFAULT_FEE_PER_KB): Prepared
+
+    /**
+     * Blocking. Re-plan the payment under review at a new [feePerKb], reusing exactly the outputs already reviewed and, for a
+     * PayMail payment, the host's offer already received, so the host is never asked again just to change a fee. Used by the
+     * per-transaction fee override. [Prepared.Stale] when no reviewed plan is waiting (it expired or was cleared).
+     */
+    fun replan(walletId: String, feePerKb: Long): Prepared = Prepared.Stale
 
     /** Level 3: the animated QR frames of the signer request for the reviewed [quote] (empty when there is none). */
     fun requestFrames(quote: Quote): List<String>
@@ -492,6 +504,9 @@ interface LedgerView {
     fun refresh(walletId: String)
     fun restore(walletId: String)
 
+    /** The chain tip height the wallet holds, a clock-free "when" for the backup indicator; null when no tip is known yet. */
+    fun tipHeight(): Int? = null
+
     /** Calls the running pass off: it ends incomplete, blames nobody and loses nothing proven. */
     fun cancel(walletId: String) {}
 
@@ -509,6 +524,26 @@ interface LedgerView {
 
     /** The manual check of every coin with a second operator (spec 7.2). Blocking. Spent coins go back to Reported. */
     fun secondSource(walletId: String): SecondSourceOutcome = SecondSourceOutcome.CannotCheck
+
+    /**
+     * The wallet's unspent coins as the coins screen reads them, each by its outpoint, with its amount and where it stands.
+     * The held coins (proven earlier, not re-checked) are in the list too, marked [CoinRow.held]. Empty when nothing can be
+     * read now. Read-only: freezing a coin is a separate choice kept in the wallet's own frozen set, not here.
+     */
+    fun coins(walletId: String): List<CoinRow> = emptyList()
+}
+
+/**
+ * One unspent coin of a wallet for the coins screen: the outpoint ([txid]:[vout]), its amount, where its proof stands, and
+ * whether it is [held] (proven earlier and not re-checked, so outside the totals) or [immature] (a coinbase under 100 blocks).
+ */
+class CoinRow(
+    val txid: String, val vout: Int, val sats: Long,
+    val state: io.github.rexstarbsv.simplysats.core.ledger.CoinState, val held: Boolean, val immature: Boolean,
+    /** The coin looks like it may carry a 1Sat Ordinal (the same test the spend side uses to leave it out): shown "view only", never offered to a spend. */
+    val ordinal: Boolean = false,
+) {
+    override fun toString(): String = "CoinRow(vout=$vout, state=$state, held=$held, immature=$immature, ordinal=$ordinal)"
 }
 
 /** One coin's line in the manual second-source check. */

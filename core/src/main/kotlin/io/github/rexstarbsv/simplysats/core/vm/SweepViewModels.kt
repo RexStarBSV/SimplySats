@@ -27,7 +27,7 @@ enum class SweepPhase { INPUT, PASSPHRASE, DECRYPTING, LOOKING, REVIEW, SENDING,
 
 enum class SweepError {
     KEY_INVALID, OTHER_NETWORK, DAMAGED, WRONG_PASSPHRASE,
-    NO_ROUTE, NO_HEADERS, CLOCK, CHECKPOINT, INCOMPLETE, NOT_ENOUGH_SOURCES,
+    NO_ROUTE, NO_HEADERS, CLOCK, CLOCK_SET, CHECKPOINT, INCOMPLETE, NOT_ENOUGH_SOURCES,
     NOTHING_FOUND, ONLY_REPORTED, TOO_SMALL, REJECTED, CHECK_FAILED, NO_RECEIVE,
 
     /** This app is a copy or runs in an unusual place: no key is taken, nothing is looked up or swept. See [Services.copy]. */
@@ -46,6 +46,7 @@ internal fun errorOf(n: Notice): SweepError = when (n) {
     Notice.NO_ROUTE -> SweepError.NO_ROUTE
     Notice.NO_HEADERS -> SweepError.NO_HEADERS
     Notice.CLOCK_BEHIND, Notice.CLOCK_AHEAD -> SweepError.CLOCK
+    Notice.CLOCK_FAR_BEHIND -> SweepError.CLOCK_SET
     Notice.CHECKPOINT_MISSING -> SweepError.CHECKPOINT
     Notice.NOT_ENOUGH_SOURCES -> SweepError.NOT_ENOUGH_SOURCES
     else -> SweepError.INCOMPLETE

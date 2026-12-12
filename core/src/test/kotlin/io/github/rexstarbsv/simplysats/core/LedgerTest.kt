@@ -176,14 +176,14 @@ class LedgerTest {
     }
 
     @Test
-    fun `the phone's clock far off is told, and nothing is proven meanwhile`() {
-        // Behind: the chain's headers are dated more than two hours past this clock.
+    fun `the phone's clock far off is told, and coins are still proven`() {
+        // Behind: the chain's headers are dated more than two hours past this clock. The clock is flagged, never a gate, so the coin is still proven.
         LedgerRig(ownStore = true).use { r ->
             r.pay(0, 0, 60_000, mine = true)
             r.now = 1_000_000_000_000L                                      // 2001, the regtest chain is dated 2011
             val snap = r.ledger().refresh()
             assertEquals(Notice.CLOCK_BEHIND, snap.notice)
-            assertEquals(0L, snap.proven)
+            assertEquals(60_000L, snap.proven)
         }
         // Ahead: a chain whose tip is more than a day old under this clock (a network whose tip is current, here a testnet-shaped service).
         LedgerRig(ownStore = true).use { r ->
@@ -192,7 +192,7 @@ class LedgerTest {
             r.now = 1_900_000_000_000L                                      // far past the chain's date
             val snap = r.ledger(service = ahead).refresh()
             assertEquals(Notice.CLOCK_AHEAD, snap.notice)
-            assertEquals(0L, snap.proven)
+            assertEquals(60_000L, snap.proven)
         }
     }
 

@@ -9,6 +9,8 @@ import io.github.rexstarbsv.simplysats.core.data.SealProvider
 import io.github.rexstarbsv.simplysats.core.model.Seal
 import io.github.rexstarbsv.simplysats.core.ledger.WalletLedger
 import io.github.rexstarbsv.simplysats.core.model.ColdLevel
+import io.github.rexstarbsv.simplysats.core.model.FrozenCoins
+import io.github.rexstarbsv.simplysats.core.model.MemoryFrozenCoinsStore
 import io.github.rexstarbsv.simplysats.core.model.Quote
 import io.github.rexstarbsv.simplysats.core.model.WalletInfo
 import io.github.rexstarbsv.simplysats.core.paymail.PayMailHost
@@ -101,11 +103,18 @@ internal class SendFlowRig(
         override fun submit(offer: PayMailOffer, txid: String, rawHex: String, beefHex: String?) = payMail!!.submit(offer, txid, rawHex, beefHex)
     }
 
+    /** The frozen coins the spender reads at every plan and before every signing; empty by default so existing tests are unchanged. */
+    val frozenStore = MemoryFrozenCoinsStore()
+
+    /** When true, the frozen record reads as [FrozenCoins.Unreadable], so a spend must fail closed. */
+    var frozenUnreadable = false
+
     val spender = WalletSpender(
         { info }, { ledger }, { lr.xpub }, accounts, { tx, coins -> events += "broadcast"; sentTxs += tx; broadcaster.send(tx, coins) },
         seals, addressVersion, secrets, SpendCheck { e, c, h -> events += "check"; onCheck(); SecondOperatorCheck.run(e, c, allowOne = minSources() == 1, held = h) }, { lr.now },
         { a, f -> builder(a, f) }, payMailRef, radios,
         { signer }, { _, txid -> if (txid in parentOverride) parentOverride[txid] else ledger.heldProof(txid)?.tx?.serialize() },
+        frozenOf = { if (frozenUnreadable) FrozenCoins.Unreadable else frozenStore.load(it) },
     )
 
     /** A coin of [sats] at receive [index]: paid, mined, and seen by a pass, so it is proven. */

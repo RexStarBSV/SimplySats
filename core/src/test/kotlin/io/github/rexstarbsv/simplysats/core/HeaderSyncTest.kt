@@ -3,6 +3,9 @@
 package io.github.rexstarbsv.simplysats.core
 
 import io.github.rexstarbsv.simplysats.core.net.NetworkGate
+import io.github.rexstarbsv.simplysats.core.ledger.ClockState
+import io.github.rexstarbsv.simplysats.core.ledger.HeaderService
+import io.github.rexstarbsv.simplysats.core.ledger.SyncOutcome
 import java.io.ByteArrayOutputStream
 import kotlin.test.Test
 import kotlin.test.assertContentEquals
@@ -171,7 +174,6 @@ class HeaderSyncTest {
     fun `a source that lies is refused and the store keeps its chain`() {
         val served = chain(genesis, 30, 1)
         val hardAtFive = served.take(4) + chain(served[3], 26, 40, bits = 0x2007ffffL)          // not regtest's bits
-        val futureAtFive = served.take(4).let { it + mine(it.last(), 70, time = now + 3 * 3600) }.let { it + chain(it.last(), 25, 80) }
         for ((what, setup) in listOf<Pair<String, (FakeJungleBus) -> Unit>>(
             "a wrong hash" to { f -> f.tamper = { m -> if (m["height"] == 5) m["nonce"] = (m["nonce"] as Long) + 1 } },
             "a gap" to { f -> f.tamper = { m -> if (m["height"] == 5) m["height"] = 6 } },
@@ -180,7 +182,6 @@ class HeaderSyncTest {
             "a missing hash" to { f -> f.tamper = { m -> m.remove("hash") } },
             "bad bits" to { f -> f.tamper = { m -> m["bits"] = "zz" } },
             "a header the difficulty rule refuses" to { f -> f.served = { hardAtFive } },
-            "a header dated three hours ahead" to { f -> f.served = { futureAtFive } },
             "a reply that is not JSON" to { f -> f.tamper = { m -> m["hash"] = "\\u12" } },
         )) {
             FakeJungleBus { served }.use { fake ->
@@ -189,6 +190,59 @@ class HeaderSyncTest {
                 assertFailsWith<java.io.IOException>(what) { HeaderSync.catchUp(store, source(fake), now) }
                 assertTrue(store.tipHeight < 5, what)
             }
+        }
+    }
+
+    @Test
+    fun `a clock far behind the chain takes nothing and flags it, not a bare source error`() {
+        val served = chain(genesis, 30, 1)
+        FakeJungleBus { served }.use { fake ->
+            fake.tipOverride = 10_000_000                       // a height past the time-derived ceiling
+            val store = Chain.REGTEST.startStore()
+            val farBehind = store.tip.time - 1_000_000L         // this device's clock, well before the chain
+            val r = HeaderSync.catchUp(store, source(fake), farBehind)
+            assertTrue(r.clockFarBehind, "the far-behind clock is flagged")
+            assertFalse(r.changed)
+            assertEquals(0, store.tipHeight)                    // nothing fetched: the fetch guard still holds
+            assertTrue(fake.paths.none { it.startsWith("/v1/block_header/list/") }, "no batch was asked")
+        }
+    }
+
+    @Test
+    fun `with a correct clock an over-claimed height is still refused outright`() {
+        val served = chain(genesis, 30, 1)
+        FakeJungleBus { served }.use { fake ->
+            fake.tipOverride = 10_000_000
+            val store = Chain.REGTEST.startStore()
+            assertFailsWith<java.io.IOException> { HeaderSync.catchUp(store, source(fake), now) }
+            assertEquals(0, store.tipHeight)
+        }
+    }
+
+    @Test
+    fun `a far-behind clock seen through several sources is flagged once by the merged pass`() {
+        val served = chain(genesis, 30, 1)
+        FakeJungleBus { served }.use { a -> FakeJungleBus { served }.use { b ->
+            a.tipOverride = 10_000_000; b.tipOverride = 10_000_000
+            val store = Chain.REGTEST.startStore()
+            val farBehind = store.tip.time - 1_000_000L
+            val any = HeaderSync.catchUpAny(store, anySources(a, b), farBehind)
+            assertTrue(any.result.clockFarBehind)
+            assertFalse(any.result.changed)
+            assertEquals(0, store.tipHeight)
+        } }
+    }
+
+    @Test
+    fun `the header service reports FAR_BEHIND and keeps the tip when the clock is far behind`() {
+        val store = Chain.REGTEST.startStore()
+        HeaderFeedFake { store.header(it) }.use { feed ->
+            feed.tip = 10_000_000
+            val service = HeaderService(Chain.REGTEST, MemoryFiles(), { listOf(feed.headers) }, { store }, { null })
+            val out = service.sync(store.tip.time - 1_000_000L)
+            assertTrue(out is SyncOutcome.Synced)
+            assertEquals(ClockState.FAR_BEHIND, (out as SyncOutcome.Synced).clock)
+            assertEquals(0, out.tipHeight)
         }
     }
 

@@ -11,7 +11,7 @@ kotlin {
 dependencies {
     // Pre-resolved (keys and signatures), real dependency of :core.
     api(project(":inkan"))
-    implementation("org.bouncycastle:bcprov-jdk18on:1.78.1")
+    implementation("org.bouncycastle:bcprov-jdk18on:1.85")
     implementation("com.google.zxing:core:3.5.3")
     testImplementation(project(":fixtures"))
     testImplementation("junit:junit:4.13.2")

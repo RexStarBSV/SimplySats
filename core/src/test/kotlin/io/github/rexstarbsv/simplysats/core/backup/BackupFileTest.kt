@@ -19,6 +19,11 @@ import io.github.rexstarbsv.simplysats.core.print.PdfInspect
 import io.github.rexstarbsv.simplysats.core.vault.VaultBackup
 import io.github.rexstarbsv.simplysats.core.vault.VaultOutcome
 import io.github.rexstarbsv.simplysats.core.Keygen
+import io.github.rexstarbsv.simplysats.core.model.BackupFreshnessStatus
+import io.github.rexstarbsv.simplysats.core.model.FrozenCoins
+import io.github.rexstarbsv.simplysats.core.model.FrozenCoinsStore
+import io.github.rexstarbsv.simplysats.core.model.MemoryAddressBookStore
+import io.github.rexstarbsv.simplysats.core.model.MemoryBackupFreshnessStore
 import io.github.rexstarbsv.simplysats.core.vm.BackupExportViewModel
 import io.github.rexstarbsv.simplysats.core.vm.BackupOpenViewModel
 import io.github.rexstarbsv.simplysats.core.vm.ExportError
@@ -106,6 +111,38 @@ class BackupFileTest {
     }
 
     private fun plainOf(file: ByteArray, password: String = filePassword) = String(Age.decrypt(file, BackupPassword.bytes(password)), Charsets.UTF_8)
+
+    @Test
+    fun anUnreadableFrozenSetWarnsButStillMakesTheCheckedFile() {
+        val p = fullPhone()
+        val unreadable = object : FrozenCoinsStore {
+            override fun load(walletId: String): FrozenCoins = FrozenCoins.Unreadable
+            override fun save(walletId: String, coins: List<BackupFrozenCoin>) = throw IllegalStateException("unreadable")
+        }
+        val vm = BackupExportViewModel(p.services, frozen = unreadable, encrypt = ::fast)
+        vm.run()
+        assertEquals(ExportPhase.DONE, vm.state.phase)
+        assertTrue(vm.state.frozenUnread, "the file is made and the unreadable freeze set is flagged, not dropped in silence")
+    }
+
+    @Test
+    fun aCheckedBackupRecordsAMarkerAndALaterEditShowsChanged() {
+        val p = fullPhone()
+        val book = MemoryAddressBookStore()
+        val fresh = MemoryBackupFreshnessStore()
+        val vm = BackupExportViewModel(p.services, addressBook = book, freshness = fresh, encrypt = ::fast)
+        assertEquals(BackupFreshnessStatus.NEVER, vm.state.freshness?.status)
+        vm.run()
+        assertEquals(ExportPhase.DONE, vm.state.phase)
+        assertNotNull(fresh.load(), "a checked backup records a marker")
+        assertEquals(BackupFreshnessStatus.UP_TO_DATE, vm.state.freshness?.status)
+
+        // a later edit to the address book: a fresh screen reads the same stores and marker and reports the change.
+        book.save(listOf(BackupPayee("address", "1ChangedAfterBackup", "New payee", null)))
+        val after = BackupExportViewModel(p.services, addressBook = book, freshness = fresh, encrypt = ::fast)
+        assertEquals(BackupFreshnessStatus.CHANGED, after.state.freshness?.status)
+        assertEquals(1, after.state.freshness?.changedCategories)
+    }
 
     // ── export ──────────────────────────────────────────────────────────────────────────────────
 
@@ -442,7 +479,7 @@ class BackupFileTest {
     @Test
     fun aRecordFromANewerVersionAndAFileThatIsNotABackup() {
         val p = phone().also { it.lock() }
-        val newer = "{\"format\": \"simplysats-backup\", \"version\": 2, \"created\": \"2030-01-01\", \"wallets\": []}"
+        val newer = "{\"format\": \"simplysats-backup\", \"version\": 3, \"created\": \"2030-01-01\", \"wallets\": []}"
         val notBackup = "{\"hello\": 1}"
         for ((json, error) in listOf(newer to OpenError.TOO_NEW, notBackup to OpenError.NOT_A_BACKUP, "garbage" to OpenError.BAD_JSON)) {
             val vm = BackupOpenViewModel(p.services, keepRecords = false)
@@ -1173,5 +1210,78 @@ class BackupFileTest {
         val file = exporter(p).run()
         assertTrue(file.isNotEmpty())
         assertTrue(payloadOf(file).wallets.isNotEmpty())
+    }
+
+    // ── address book and transaction notes ──────────────────────────────────────────────────────
+
+    private val txA = "a".repeat(64)
+    private val txB = "b".repeat(64)
+
+    private fun payee(value: String, label: String, note: String? = null) = BackupPayee("paymail", value, label, note)
+
+    private fun bookOf(vararg e: BackupPayee) = io.github.rexstarbsv.simplysats.core.model.MemoryAddressBookStore(e.toList())
+
+    private fun notesOf(vararg e: BackupTxNote) = io.github.rexstarbsv.simplysats.core.model.MemoryTxNoteStore(e.toList())
+
+    private fun watchOnlyPhone(): Phone = phone().also {
+        it.lock()
+        it.addWatch("Signer", "legal winner thank year wave sausage worth useful legal winner thank year wave sausage worth useful legal winner thank year wave sausage worth title")
+    }
+
+    @Test
+    fun theSavedFileCarriesTheAddressBookAndNotesFromTheLiveStores() {
+        val p = watchOnlyPhone()
+        val book = bookOf(payee("bob@example.com", "Bob", "rent"))
+        val notes = notesOf(BackupTxNote(txA, "coffee"))
+        val vm = BackupExportViewModel(p.services, addressBook = book, txNotes = notes, encrypt = ::fast)
+        val file = vm.run()
+        val back = payloadOf(file)
+        assertEquals(listOf("bob@example.com"), back.addressBook.map { it.value })
+        assertEquals("rent", back.addressBook.single().note)
+        assertEquals(listOf(txA to "coffee"), back.txNotes.map { it.txid to it.note })
+    }
+
+    @Test
+    fun aBookThatCannotBeReadNeverStopsTheBackup() {
+        val p = watchOnlyPhone()
+        val broken = object : io.github.rexstarbsv.simplysats.core.model.AddressBookStore {
+            override fun load(): List<BackupPayee> = throw IllegalStateException("storage")
+            override fun save(list: List<BackupPayee>) = throw IllegalStateException("storage")
+        }
+        val file = BackupExportViewModel(p.services, addressBook = broken, encrypt = ::fast).run()
+        assertEquals(1, payloadOf(file).wallets.size)
+    }
+
+    @Test
+    fun aRestoreMergesTheFilesBookAndNotesAndKeepsWhatIsAlreadyHere() {
+        val src = watchOnlyPhone()
+        val file = BackupExportViewModel(
+            src.services,
+            addressBook = bookOf(payee("bob@example.com", "Bob from file"), payee("amy@example.com", "Amy")),
+            txNotes = notesOf(BackupTxNote(txA, "from file"), BackupTxNote(txB, "second")),
+            encrypt = ::fast,
+        ).run()
+        val fresh = phone().also { it.lock() }
+        val book = bookOf(payee("bob@example.com", "Bob here"), payee("zed@example.com", "Zed"))
+        val notes = notesOf(BackupTxNote(txA, "here"))
+        val setup = SetupViewModel(fresh.services, book, notes)
+        setup.openFile(file)
+        setup.restoreChosen()
+        if (setup.state.step == SetupStep.PASSWORD) { setup.setPassword(pin); setup.setPasswordConfirm(pin); setup.submitPassword() }
+        assertEquals(1, fresh.services.wallets.wallets().size, "the wallet was restored: ${setup.state.step} ${setup.state.error}")
+        assertEquals(listOf("Bob here", "Zed", "Amy"), book.load().map { it.label })
+        assertEquals(listOf(txA to "here", txB to "second"), notes.load().map { it.txid to it.note })
+    }
+
+    @Test
+    fun aRestoreOfAFileWithoutAnyBookLeavesTheLiveOnesAlone() {
+        val src = watchOnlyPhone()
+        val file = BackupExportViewModel(src.services, encrypt = ::fast).run()
+        val fresh = phone().also { it.lock() }
+        val book = bookOf(payee("zed@example.com", "Zed"))
+        val setup = SetupViewModel(fresh.services, book, notesOf())
+        setup.openFile(file)
+        setup.restoreChosen()
+        assertEquals(listOf("Zed"), book.load().map { it.label })
     }
 }

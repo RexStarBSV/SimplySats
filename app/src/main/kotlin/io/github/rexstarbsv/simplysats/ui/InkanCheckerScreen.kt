@@ -69,6 +69,7 @@ private fun ModeChoice(label: Int, selected: Boolean, modifier: Modifier, onPick
 @Composable
 private fun AnyFields(vm: InkanCheckerViewModel, kind: String?, otherKind: String, data: String, hex: Boolean) {
     var picking by remember { mutableStateOf(false) }
+    val dataFocus = rememberFieldFocus(true)
     val none = stringResource(R.string.checker_kind_default)
     val other = stringResource(R.string.checker_kind_other)
     val label = stringResource(R.string.checker_kind)
@@ -80,7 +81,7 @@ private fun AnyFields(vm: InkanCheckerViewModel, kind: String?, otherKind: Strin
         AppField(otherKind, { vm.setOtherKind(it) }, label, mono = true, kind = FieldKind.CHECKED)
         Muted(stringResource(R.string.checker_kind_help))
     }
-    AppField(data, { vm.setData(it) }, stringResource(R.string.checker_data), mono = true, kind = FieldKind.CHECKED)
+    AppField(data, { vm.setData(it) }, stringResource(R.string.checker_data), mono = true, kind = FieldKind.CHECKED, focus = dataFocus)
     Muted(stringResource(R.string.checker_data_help))
     if (data.isNotEmpty()) {
         Muted(stringResource(R.string.checker_data_count, data.codePointCount(0, data.length)))

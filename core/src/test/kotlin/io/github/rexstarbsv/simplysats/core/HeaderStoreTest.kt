@@ -129,7 +129,7 @@ class HeaderStoreTest {
     }
 
     @Test
-    fun `a header is dated after the median of the eleven before it, and at most two hours ahead`() {
+    fun `a header is dated after the median of the eleven before it, and far past this device's clock is taken but flagged`() {
         // From a genesis block, where fewer than eleven before it is the rule.
         val store = HeaderStore(0, listOf(genesis))
         store.offer(1, chain(genesis, 12, 1))             // dated genesis +1 .. +12
@@ -138,12 +138,16 @@ class HeaderStoreTest {
         assertTrue("median" in assertFailsWith<HeaderStore.HeaderStoreError> { store.offer(13, listOf(atMedian)) }.message!!)
         // Earlier than its parent but after the median: the network allows it, and so does the store.
         assertEquals(HeaderStore.Change.EXTENDED, store.offer(13, listOf(mine(store.tip, 201, time = 1_700_000_000L + 8))).change)
-        // More than two hours past this device's clock is refused; two hours exactly is taken.
+        // More than two hours past this device's clock is TAKEN now (flag, not refuse) and flagged aheadOfClock: the chain is the trusted clock.
         val now = 1_700_000_000L + 100
-        val far = mine(store.tip, 202, time = now + HeaderStore.MAX_FUTURE_SECONDS + 1)
-        assertTrue("two hours" in assertFailsWith<HeaderStore.HeaderStoreError> { store.offer(14, listOf(far), now) }.message!!)
-        assertEquals(HeaderStore.Change.EXTENDED, store.offer(14, listOf(mine(store.tip, 203, time = now + HeaderStore.MAX_FUTURE_SECONDS)), now).change)
-        assertEquals(14, store.tipHeight)
+        val far = store.offer(14, listOf(mine(store.tip, 202, time = now + HeaderStore.MAX_FUTURE_SECONDS + 1)), now)
+        assertEquals(HeaderStore.Change.EXTENDED, far.change)
+        assertTrue(far.aheadOfClock)
+        // Two hours exactly: taken, and not flagged.
+        val ok = store.offer(15, listOf(mine(store.tip, 203, time = now + HeaderStore.MAX_FUTURE_SECONDS)), now)
+        assertEquals(HeaderStore.Change.EXTENDED, ok.change)
+        assertFalse(ok.aheadOfClock)
+        assertEquals(15, store.tipHeight)
         // A store that holds fewer than eleven, and starts above the genesis block, cannot know the median.
         val short = HeaderStore(100, listOf(genesis))
         assertEquals(HeaderStore.Change.EXTENDED, short.offer(101, listOf(mine(genesis, 300, time = 1_600_000_000L))).change)

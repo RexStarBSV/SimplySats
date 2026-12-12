@@ -3,6 +3,22 @@
 package io.github.rexstarbsv.simplysats.ui
 
 import androidx.compose.foundation.background
+import androidx.compose.animation.core.LinearEasing
+import androidx.compose.animation.core.animateFloat
+import androidx.compose.animation.core.infiniteRepeatable
+import androidx.compose.animation.core.rememberInfiniteTransition
+import androidx.compose.animation.core.tween
+import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.border
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.ui.geometry.CornerRadius
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.window.Dialog
+import androidx.compose.ui.window.DialogProperties
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Arrangement
@@ -29,6 +45,7 @@ import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -42,6 +59,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.mutableStateOf
 import kotlinx.coroutines.withContext
 import androidx.compose.runtime.remember
+import androidx.compose.ui.focus.focusRequester
 import androidx.compose.runtime.setValue
 import io.github.rexstarbsv.simplysats.core.ledger.Notice
 import io.github.rexstarbsv.simplysats.core.model.ColdLevel
@@ -58,6 +76,7 @@ import io.github.rexstarbsv.simplysats.R
 import io.github.rexstarbsv.simplysats.core.model.AmountUnit
 import io.github.rexstarbsv.simplysats.core.model.LanguageChoice
 import io.github.rexstarbsv.simplysats.core.model.Protection
+import io.github.rexstarbsv.simplysats.core.model.FeeRate
 import io.github.rexstarbsv.simplysats.core.model.ThemeMode
 import io.github.rexstarbsv.simplysats.core.model.FiatLine
 import io.github.rexstarbsv.simplysats.core.model.WalletInfo
@@ -66,10 +85,9 @@ import io.github.rexstarbsv.simplysats.core.vm.ProtectionError
 import io.github.rexstarbsv.simplysats.core.data.UnlockResult
 import io.github.rexstarbsv.simplysats.core.vm.ScanReject
 import io.github.rexstarbsv.simplysats.core.vm.SettingsViewModel
-import io.github.rexstarbsv.simplysats.core.vm.WalletFigure
 import io.github.rexstarbsv.simplysats.ui.theme.LocalSatsColors
 
-private enum class Pick { UNIT, PROTECTION, THEME, LANGUAGE }
+private enum class Pick { UNIT, PROTECTION, THEME, LANGUAGE, HAPTICS, FEE }
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -91,6 +109,7 @@ fun HomeScreen(
     val st = vm.observe()
     val settings = settingsVm.observe()
     settingsVm.fiat.observe()
+    val haptic = rememberHaptic()
     val locale = currentLocale()
     var pick by remember { mutableStateOf<Pick?>(null) }
     var protectionTarget by remember { mutableStateOf<Protection?>(null) }
@@ -160,6 +179,14 @@ fun HomeScreen(
                                 onClick = { vm.closeMenu(); pick = Pick.THEME },
                             )
                             DropdownMenuItem(
+                                text = { MenuValue(stringResource(R.string.setting_haptics), stringResource(if (settings.haptics) R.string.setting_on else R.string.setting_off)) },
+                                onClick = { vm.closeMenu(); pick = Pick.HAPTICS },
+                            )
+                            DropdownMenuItem(
+                                text = { MenuValue(stringResource(R.string.setting_fee), feeRateName(settings.feeRate)) },
+                                onClick = { vm.closeMenu(); pick = Pick.FEE },
+                            )
+                            DropdownMenuItem(
                                 text = { MenuValue(stringResource(R.string.setting_language), languageName(settings.language)) },
                                 onClick = { vm.closeMenu(); pick = Pick.LANGUAGE },
                             )
@@ -220,8 +247,16 @@ fun HomeScreen(
                 BoxWithConstraints(Modifier.weight(3f, fill = false).padding(vertical = 8.dp), contentAlignment = Alignment.Center) {
                     val payload = vm.qrPayload
                     if (payload != null) {
-                        val full = minOf(maxWidth, 200.dp).value
-                        QrCode(payload, QrFit.side(full, maxHeight.value).dp, onClick = { vm.openActions() })
+                        val full = minOf(maxWidth, 280.dp).value
+                        val asked = st.requestSats
+                        if (asked == null) {
+                            QrCode(payload, QrFit.side(full, maxHeight.value).dp, onClick = { vm.openActions() })
+                        } else {
+                            // The frame, its label and the amount take about 100 dp above and below the code.
+                            RequestFrame(amountWithUnit(asked, settings.unit), vm.fiatRequest(locale)) {
+                                QrCode(payload, QrFit.side(full - 32f, maxHeight.value - 100f).dp, onClick = { vm.openPresent() })
+                            }
+                        }
                     } else if (st.historyUnavailable) {
                         Muted(stringResource(R.string.history_unavailable_why), Modifier.padding(horizontal = 16.dp, vertical = 8.dp))
                     } else Muted(stringResource(R.string.home_no_address), Modifier.padding(32.dp))
@@ -232,6 +267,16 @@ fun HomeScreen(
                         Text(a.seal.code, fontFamily = FontFamily.Monospace, color = MaterialTheme.colorScheme.onBackground)
                         Muted(shortAddress(a.address))
                     }
+                    if (vm.qrPayload != null) {
+                        Row(
+                            Modifier.fillMaxWidth().padding(top = 4.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.Center,
+                        ) {
+                            OutlinedButton(onClick = { vm.openRequest() }) { Text(stringResource(R.string.request_amount)) }
+                            if (st.requestSats != null) QuietButton(stringResource(R.string.clear), { vm.clearRequest() })
+                        }
+                    }
                 }
                 Box(
                     Modifier.weight(1f).fillMaxWidth().pointerInput(Unit) {
@@ -241,7 +286,7 @@ fun HomeScreen(
                                 tryAwaitRelease()
                                 holding = false
                             },
-                            onLongPress = { vm.openScan() },
+                            onLongPress = { haptic(Tap.Press); vm.openScan() },
                         )
                     },
                     contentAlignment = Alignment.Center,
@@ -270,11 +315,11 @@ fun HomeScreen(
                         Text(it, Modifier.padding(start = 16.dp, end = 16.dp, top = 8.dp), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.error)
                     }
                     Row(
-                        Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
+                        Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp),
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.SpaceBetween,
                     ) {
-                        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Row(Modifier.weight(1f, fill = false).padding(end = 8.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                             if (st.offline) Icon(Icons.Default.Warning, null, tint = MaterialTheme.colorScheme.error)
                             Text(
                                 if (st.isOffline) stringResource(R.string.network_mode_offline) else stringResource(R.string.route_line, routeName(st.route)),
@@ -337,7 +382,7 @@ fun HomeScreen(
         )
     }
 
-    if (st.pickerOpen) WalletPicker(st.wallets, settings.unit, wallet?.id, { vm.selectWallet(it) }, { vm.closePicker() }, { id -> vm.walletFigure(id, locale) }) { vm.closePicker(); onAddWallet() }
+    if (st.pickerOpen) WalletPicker(st.wallets, settings.unit, wallet?.id, { vm.selectWallet(it) }, { vm.closePicker() }, st.hidden, { id -> vm.walletProven(id) }, { id -> vm.fiatWallet(id, locale) }) { vm.closePicker(); onAddWallet() }
 
     if (st.actionsOpen) {
         ModalBottomSheet(onDismissRequest = { vm.closeActions() }, containerColor = MaterialTheme.colorScheme.surface) {
@@ -357,19 +402,30 @@ fun HomeScreen(
             onDismissRequest = { vm.closeRequest() },
             title = { Text(stringResource(R.string.request_amount)) },
             text = {
+                // Open straight into the amount field with the number pad up; the helper keeps a focus race from crashing the dialog.
+                val amountFocus = rememberAutoFocus()
                 DialogColumn(0.dp) {
                     AppField(
                         st.requestText, { vm.setRequestText(it) },
                         stringResource(R.string.amount_in, unitName(settings.unit)),
+                        modifier = Modifier.focusRequester(amountFocus),
                         keyboard = androidx.compose.ui.text.input.KeyboardType.Decimal,
                     )
                     if (st.requestComma) ErrorText(stringResource(R.string.error_amount_comma))
                     FiatFigureText(vm.fiatRequest(locale))
                 }
             },
-            confirmButton = { QuietButton(stringResource(R.string.done), { vm.closeRequest() }) },
+            confirmButton = { QuietButton(stringResource(R.string.done), { vm.confirmRequest() }) },
             dismissButton = { QuietButton(stringResource(R.string.clear), { vm.clearRequest() }) },
         )
+    }
+
+    if (st.presentOpen) {
+        val payload = vm.qrPayload
+        val asked = st.requestSats
+        if (payload != null && asked != null) {
+            PresentRequest(amountWithUnit(asked, settings.unit), payload) { haptic(Tap.Tick); vm.closePresent() }
+        }
     }
 
     if (st.guardBlocked) {
@@ -418,6 +474,17 @@ fun HomeScreen(
             settings.language, { settingsVm.setLanguage(it) }, { pick = null },
             note = stringResource(R.string.language_note),
         )
+        Pick.HAPTICS -> ChoiceDialog(
+            stringResource(R.string.setting_haptics),
+            listOf(true to stringResource(R.string.setting_on), false to stringResource(R.string.setting_off)),
+            settings.haptics, { settingsVm.setHaptics(it) }, { pick = null },
+        )
+        Pick.FEE -> ChoiceDialog(
+            stringResource(R.string.setting_fee),
+            FeeRate.entries.map { it to feeRateName(it) },
+            settings.feeRate, { settingsVm.setFeeRate(it) }, { pick = null },
+            note = stringResource(R.string.fee_note),
+        )
         null -> Unit
     }
 
@@ -456,6 +523,97 @@ fun HomeScreen(
             },
             dismissButton = { QuietButton(stringResource(R.string.cancel), { protectionTarget = null }) },
         )
+    }
+}
+
+/** Request mode: a green frame round the code, "Requesting" and the amount in large type above it, the own-rate value under it. The code stays black on white. */
+@Composable
+private fun RequestFrame(amount: String, fiat: FiatLine?, code: @Composable () -> Unit) {
+    val green = LocalSatsColors.current.positive
+    Column(
+        Modifier.border(3.dp, green, RoundedCornerShape(12.dp)).padding(8.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+    ) {
+        Text(stringResource(R.string.request_frame_label), style = MaterialTheme.typography.bodyMedium, color = green)
+        Text(amount, style = MaterialTheme.typography.headlineMedium, color = MaterialTheme.colorScheme.onBackground, textAlign = TextAlign.Center)
+        code()
+        FiatFigureText(fiat, Modifier.padding(top = 2.dp), align = TextAlign.Center)
+    }
+}
+
+/**
+ * The full-screen "show to payer" view. It draws only the requested amount and the QR inside a large
+ * green frame with an outward ripple. Nothing that identifies the wallet (no balance, wallet name,
+ * seal, address text or route) is shown, so the person paying sees only what they need. Tap anywhere
+ * to close.
+ */
+@Composable
+private fun PresentRequest(amount: String, payload: String, onClose: () -> Unit) {
+    Dialog(onDismissRequest = onClose, properties = DialogProperties(usePlatformDefaultWidth = false)) {
+        // A payer scans this. Make it easy: full brightness, and keep the screen on, since a screen timeout now locks the app.
+        val dialogWindow = (androidx.compose.ui.platform.LocalView.current.parent as? androidx.compose.ui.window.DialogWindowProvider)?.window
+        androidx.compose.runtime.DisposableEffect(dialogWindow) {
+            dialogWindow?.apply {
+                addFlags(android.view.WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+                attributes = attributes.apply { screenBrightness = 1f }
+            }
+            onDispose {
+                dialogWindow?.apply {
+                    clearFlags(android.view.WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+                    attributes = attributes.apply { screenBrightness = android.view.WindowManager.LayoutParams.BRIGHTNESS_OVERRIDE_NONE }
+                }
+            }
+        }
+        val green = LocalSatsColors.current.positive
+        val ripple = rememberInfiniteTransition(label = "present-ripple")
+        val phase by ripple.animateFloat(
+            initialValue = 0f,
+            targetValue = 1f,
+            animationSpec = infiniteRepeatable(tween(2800, easing = LinearEasing)),
+            label = "phase",
+        )
+        Box(
+            Modifier
+                .fillMaxSize()
+                .background(MaterialTheme.colorScheme.background)
+                .pointerInput(Unit) { detectTapGestures(onDoubleTap = { onClose() }) },
+            contentAlignment = Alignment.Center,
+        ) {
+            BoxWithConstraints(contentAlignment = Alignment.Center) {
+                val qr = minOf(maxWidth - 120.dp, 300.dp)
+                val margin = 52.dp
+                Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                    Text(stringResource(R.string.request_frame_label), style = MaterialTheme.typography.titleLarge, color = green)
+                    Text(amount, style = MaterialTheme.typography.headlineLarge, color = MaterialTheme.colorScheme.onBackground, textAlign = TextAlign.Center)
+                    Spacer(Modifier.height(28.dp))
+                    Box(contentAlignment = Alignment.Center) {
+                        Canvas(Modifier.size(qr + 48.dp + margin * 2)) {
+                            val borderHalf = (qr + 48.dp).toPx() / 2f
+                            val cx = size.width / 2f
+                            val cy = size.height / 2f
+                            val cr = 24.dp.toPx()
+                            val maxGrow = margin.toPx()
+                            for (i in 0 until 3) {
+                                val p = (phase + i / 3f) % 1f
+                                val half = borderHalf + p * maxGrow
+                                drawRoundRect(
+                                    color = green.copy(alpha = (1f - p) * 0.5f),
+                                    topLeft = Offset(cx - half, cy - half),
+                                    size = Size(half * 2f, half * 2f),
+                                    cornerRadius = CornerRadius(cr + p * maxGrow),
+                                    style = Stroke(width = 3.dp.toPx()),
+                                )
+                            }
+                        }
+                        Box(Modifier.border(4.dp, green, RoundedCornerShape(24.dp)).padding(20.dp)) {
+                            QrCode(payload, qr)
+                        }
+                    }
+                    Spacer(Modifier.height(32.dp))
+                    Muted(stringResource(R.string.present_double_tap_to_close))
+                }
+            }
+        }
     }
 }
 
@@ -517,7 +675,9 @@ private fun WalletPicker(
     currentId: String?,
     onPick: (String) -> Unit,
     onDismiss: () -> Unit,
-    figure: (String) -> WalletFigure?,
+    hidden: Boolean,
+    proven: (String) -> Long?,
+    fiat: (String) -> FiatLine?,
     onAdd: () -> Unit,
 ) {
     AlertDialog(
@@ -539,14 +699,14 @@ private fun WalletPicker(
                                 style = MaterialTheme.typography.bodyMedium,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                             )
-                            when (val f = figure(w.id)) {
-                                is WalletFigure.Known -> {
-                                    Text(amountWithUnit(f.sats, unit), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurface)
-                                    FiatFigureText(f.line)
-                                }
-                                WalletFigure.Unavailable ->
+                            if (!hidden) {
+                                val sats = proven(w.id)
+                                if (sats != null) {
+                                    Text(amountWithUnit(sats, unit), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurface)
+                                    FiatFigureText(fiat(w.id))
+                                } else {
                                     Text(stringResource(R.string.figure_unavailable), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                                null -> {}
+                                }
                             }
                         }
                         if (w.id == currentId) Text(stringResource(R.string.current), color = MaterialTheme.colorScheme.onSurfaceVariant)
@@ -569,6 +729,15 @@ fun themeName(t: ThemeMode): String = stringResource(
         ThemeMode.SYSTEM -> R.string.theme_system
         ThemeMode.LIGHT -> R.string.theme_light
         ThemeMode.DARK -> R.string.theme_dark
+    },
+)
+
+@Composable
+fun feeRateName(r: FeeRate): String = stringResource(
+    when (r) {
+        FeeRate.STANDARD -> R.string.fee_standard
+        FeeRate.PRIORITY -> R.string.fee_priority
+        FeeRate.MAXIMUM -> R.string.fee_maximum
     },
 )
 

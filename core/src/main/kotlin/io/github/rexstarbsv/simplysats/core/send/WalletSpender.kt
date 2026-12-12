@@ -26,6 +26,7 @@ import io.github.rexstarbsv.simplysats.core.data.SendPlanner
 import io.github.rexstarbsv.simplysats.core.data.SendResult
 import io.github.rexstarbsv.simplysats.core.ledger.WalletLedger
 import io.github.rexstarbsv.simplysats.core.model.ColdLevel
+import io.github.rexstarbsv.simplysats.core.model.FrozenCoins
 import io.github.rexstarbsv.simplysats.core.model.Quote
 import io.github.rexstarbsv.simplysats.core.model.QuoteOutput
 import io.github.rexstarbsv.simplysats.core.model.SkipReason
@@ -66,6 +67,10 @@ internal class Frozen(
     val offer: PayMailOffer? = null,
     /** The coins of [coins] that are held ones: no second operator is asked about them. */
     val heldOutpoints: Set<Pair<String, Int>> = emptySet(),
+    /** This was a "send everything" plan: a re-plan at another fee recomputes the amount, since the fee comes out of it. */
+    val max: Boolean = false,
+    /** The fee rate (satoshis per 1000 bytes) the plan was built at: the signer reproduces it, so the signed fee is the reviewed fee. */
+    val feePerKb: Long = TxBuilder.DEFAULT_FEE_PER_KB,
 ) {
     val destScript: ByteArray get() = payments[0].scriptPubKey
     val amountSats: Long get() = payments.sumOf { it.valueSats }
@@ -102,6 +107,8 @@ class WalletSpender internal constructor(
     private val parentOf: (String, String) -> ByteArray? = { _, _ -> null },
     /** Whether the wallet's saved history cannot be read now: nothing is planned from a missing history. */
     private val unreadable: (String) -> Boolean = { false },
+    /** The coins a wallet keeps out of its spends (frozen), read at every plan and before every signing: [FrozenCoins.Unreadable] refuses a spend rather than offer a coin whose freeze cannot be confirmed. */
+    private val frozenOf: (String) -> FrozenCoins = { FrozenCoins.Known(emptyList()) },
 ) : SendPlanner, PaperSpender {
 
     constructor(
@@ -111,8 +118,9 @@ class WalletSpender internal constructor(
         payMail: PayMailHost? = null, radios: RadioGuard = QuietRadios,
         signerOf: (String) -> SignerEnrolment? = { null }, parentOf: (String, String) -> ByteArray? = { _, _ -> null },
         unreadable: (String) -> Boolean = { false },
+        frozenOf: (String) -> FrozenCoins = { FrozenCoins.Known(emptyList()) },
     ) : this(infoOf, ledgerOf, xpubOf, accounts, broadcast, seals, addressVersion, secrets, spendCheck, clock, ::signFrozen, payMail, radios,
-        signerOf, parentOf, unreadable)
+        signerOf, parentOf, unreadable, frozenOf)
 
     private val frozen = ConcurrentHashMap<String, Frozen>()
 
@@ -183,9 +191,21 @@ class WalletSpender internal constructor(
         return info.holdsWords || (paper && (paperWallet(info) || signerWallet(info)))
     }
 
-    /** What a refused plan says: the history cannot be read (for a wallet that would send), or this wallet does not send. */
+    /** What a refused plan says: the history or the frozen set cannot be read (for a wallet that would send), or this wallet does not send. */
     private fun cannotPlan(walletId: String): Prepared =
-        if (mayPlan(walletId, paper = true) && unreadable(walletId)) Prepared.HistoryUnavailable else Prepared.NotSupported
+        if (mayPlan(walletId, paper = true) && (unreadable(walletId) || frozenOutpoints(walletId) == null)) Prepared.HistoryUnavailable else Prepared.NotSupported
+
+    /** The outpoints a wallet has frozen, or null when the frozen record could not be read: a null must refuse a spend, never offer a coin whose freeze is unknown. */
+    private fun frozenOutpoints(walletId: String): Set<Pair<String, Int>>? = when (val f = frozenOf(walletId)) {
+        is FrozenCoins.Known -> f.coins.mapTo(HashSet()) { it.txid to it.vout }
+        FrozenCoins.Unreadable -> null
+    }
+
+    /** True when the frozen set cannot be read now, or any coin the reviewed plan would spend is now frozen: either way it must not be signed. */
+    private fun frozenNow(walletId: String, plan: Frozen): Boolean {
+        val fz = frozenOutpoints(walletId) ?: return true
+        return plan.outpoints.any { it in fz }
+    }
 
     private fun spendableOf(walletId: String, paper: Boolean = false): Spendable? {
         if (!mayPlan(walletId, paper)) return null
@@ -193,9 +213,10 @@ class WalletSpender internal constructor(
         val ledger = ledgerOf(walletId) ?: return null
         val xpub = xpubOf(walletId) ?: return null
         val snap = ledger.snapshot()
-        val heldCoins = if (walletId in heldOn) SpendSource.heldCoins(snap.held, xpub) else emptyList()
+        val fz = frozenOutpoints(walletId) ?: return null
+        val heldCoins = if (walletId in heldOn) SpendSource.heldCoins(snap.held, xpub, fz) else emptyList()
         val heldKeys = heldCoins.map { it.utxo.txidHex to it.utxo.vout.toInt() }.toSet()
-        val all = SpendSource.spendableCoins(snap.state.coins, xpub) + heldCoins
+        val all = SpendSource.spendableCoins(snap.state.coins, xpub, fz) + heldCoins
         if (!signerWallet(info)) return Spendable(ledger, xpub, all, heldOutpoints = heldKeys)
         val signer = signerOf(walletId) ?: return null
         val usable = ArrayList<SpendBuilder.SpendableCoin>()
@@ -204,8 +225,8 @@ class WalletSpender internal constructor(
         return Spendable(ledger, xpub, usable, signer, skipped, heldKeys)
     }
 
-    override fun maxSendable(walletId: String): Long =
-        spendableOf(walletId, paper = true)?.let { maxOf(0L, SpendBuilder.maxAmount(it.coins)) } ?: 0L
+    override fun maxSendable(walletId: String, feePerKb: Long): Long =
+        spendableOf(walletId, paper = true)?.let { maxOf(0L, SpendBuilder.maxAmount(it.coins, feePerKb = feePerKb)) } ?: 0L
 
     override fun requestFrames(quote: Quote): List<String> =
         requests.values.firstOrNull { it.plan.quote == quote && frozen.values.any { f -> f === it.plan } }?.frames ?: emptyList()
@@ -225,20 +246,20 @@ class WalletSpender internal constructor(
     private fun nothingToSpend(have: Spendable): Prepared? =
         if (have.signer != null && have.coins.isEmpty() && have.skipped.isNotEmpty()) Prepared.SignerParents(have.skipped) else null
 
-    override fun prepare(walletId: String, address: String, sats: Long?): Prepared {
+    override fun prepare(walletId: String, address: String, sats: Long?, feePerKb: Long): Prepared {
         forget(walletId)
         live(walletId)
         val have = spendableOf(walletId, paper = true) ?: return cannotPlan(walletId)
         nothingToSpend(have)?.let { return it }
         val destScript = Address.scriptForP2pkhAddress(address, addressVersion) ?: return Prepared.BadAddress
         val total = have.coins.sumOf { it.utxo.valueSats }
-        val amount = sats ?: SpendBuilder.maxAmount(have.coins, destScript)
+        val amount = sats ?: SpendBuilder.maxAmount(have.coins, destScript, feePerKb)
         if (sats == null && amount <= 0) return Prepared.Insufficient(total, 0)
         if (amount < TxBuilder.DUST_SATS) return Prepared.Dust(TxBuilder.DUST_SATS)
         if (amount > total) return Prepared.Insufficient(total, amount)
         // The address shown is read back from the script that will be paid, not taken from the text typed.
         Address.addressOfP2pkhScript(destScript, addressVersion) ?: return Prepared.BadAddress
-        return plan(walletId, have, listOf(TxBuilder.Output(destScript, amount)), max = sats == null, address, null, null)
+        return plan(walletId, have, listOf(TxBuilder.Output(destScript, amount)), max = sats == null, address, null, null, feePerKb)
     }
 
     /**
@@ -247,7 +268,7 @@ class WalletSpender internal constructor(
      * exactly as for an address: every host output is in the review, the second operator checks the coins, and signing
      * has to produce exactly these outputs and the change.
      */
-    override fun preparePayMail(walletId: String, handle: String, sats: Long, direct: Boolean): Prepared {
+    override fun preparePayMail(walletId: String, handle: String, sats: Long, direct: Boolean, feePerKb: Long): Prepared {
         forget(walletId)
         live(walletId)
         val have = spendableOf(walletId, paper = true) ?: return cannotPlan(walletId)
@@ -277,12 +298,27 @@ class WalletSpender internal constructor(
             return Prepared.PayMailRefused(e.problem)
         }
         val payments = offer.outputs.map { TxBuilder.Output(it.script, it.sats) }
-        return plan(walletId, have, payments, max = false, "", offer, name.text)
+        return plan(walletId, have, payments, max = false, "", offer, name.text, feePerKb)
+    }
+
+    override fun replan(walletId: String, feePerKb: Long): Prepared {
+        val cur = frozen[walletId] ?: return Prepared.Stale
+        live(walletId)
+        val have = spendableOf(walletId, paper = true) ?: return cannotPlan(walletId)
+        val total = have.coins.sumOf { it.utxo.valueSats }
+        // A "send everything" plan recomputes its amount at the new rate (the fee comes out of it); every other plan keeps
+        // exactly the outputs already reviewed, and a PayMail plan keeps the host's offer, so the host is never asked again.
+        val payments = if (cur.max) {
+            val amount = SpendBuilder.maxAmount(have.coins, cur.destScript, feePerKb)
+            if (amount < TxBuilder.DUST_SATS) return Prepared.Insufficient(total, 0)
+            listOf(TxBuilder.Output(cur.destScript, amount))
+        } else cur.payments
+        return plan(walletId, have, payments, cur.max, cur.address, cur.offer, cur.quote.payMail, feePerKb)
     }
 
     private fun plan(
         walletId: String, have: Spendable, payments: List<TxBuilder.Output>, max: Boolean, typed: String,
-        offer: PayMailOffer?, payMailName: String?,
+        offer: PayMailOffer?, payMailName: String?, feePerKb: Long,
     ): Prepared {
         val total = have.coins.sumOf { it.utxo.valueSats }
         val amount = payments.sumOf { it.valueSats }
@@ -293,11 +329,11 @@ class WalletSpender internal constructor(
         try {
             if (max) {
                 chosen = have.coins
-                selection = SpendBuilder.fixedSelection(chosen.map { it.utxo }, amount, TxBuilder.DEFAULT_FEE_PER_KB, dust, extra)
+                selection = SpendBuilder.fixedSelection(chosen.map { it.utxo }, amount, feePerKb, dust, extra)
             } else {
                 val secret = secrets.of(walletId)
                 val est = try {
-                    SpendBuilder.estimate(have.coins, amount, walletSecret = secret,
+                    SpendBuilder.estimate(have.coins, amount, feePerKb = feePerKb, walletSecret = secret,
                         destScript = payments[0].scriptPubKey, dustThresholdSats = dust, alsoScripts = payments.drop(1).map { it.scriptPubKey })
                 } finally {
                     secret.fill(0)
@@ -307,14 +343,14 @@ class WalletSpender internal constructor(
                 selection = TxBuilder.Selection(chosen.map { it.utxo }, est.feeSats, est.changeSats)
             }
         } catch (e: TxBuilder.InsufficientFunds) {
-            return Prepared.Insufficient(total, amount + TxBuilder.feeFor(have.coins.size, 2, extraBytes = extra))
+            return Prepared.Insufficient(total, amount + TxBuilder.feeFor(have.coins.size, 2, feePerKb, extraBytes = extra))
         }
         val changeIndex = if (selection.changeSats > 0) have.ledger.changeIndex() ?: return Prepared.ChangeBlocked else 0L
         val change = if (selection.changeSats > 0) {
             val a = have.ledger.address(1, changeIndex)
             QuoteOutput(a, selection.changeSats, seals.address(a))
         } else null
-        val folded = if (change == null) maxOf(0L, selection.feeSats - TxBuilder.feeFor(chosen.size, 1, extraBytes = extra)) else 0L
+        val folded = if (change == null) maxOf(0L, selection.feeSats - TxBuilder.feeFor(chosen.size, 1, feePerKb, extraBytes = extra)) else 0L
         val shown = payments.map { quoteOutput(it) ?: return Prepared.BadAddress }
         val quote = Quote(shown, selection.feeSats, change, folded, payMailName, have.skipped, hostNotTold = offer?.basic == true || (offer != null && offer.receiveTx == null && !PaymentBeef.canProve(chosen.map { it.utxo.txidHex }, have.ledger::heldProof, have.ledger::headerAt)), hostOnion = offer?.name?.isOnion == true, hostDns = offer?.viaDns)
         val heldChosen = chosen.map { it.utxo.txidHex to it.utxo.vout.toInt() }.filter { it in have.heldOutpoints }.toSet()
@@ -329,7 +365,7 @@ class WalletSpender internal constructor(
             SpendCheckResult.OneSourceOnly -> true
         }
         val reviewed = quote.copy(oneSourceOnly = oneSource, heldCoins = heldChosen.isNotEmpty())
-        val plan = Frozen(typed, payments, selection.feeSats, selection.changeSats, changeIndex, chosen, reviewed, clock(), offer, heldChosen)
+        val plan = Frozen(typed, payments, selection.feeSats, selection.changeSats, changeIndex, chosen, reviewed, clock(), offer, heldChosen, max, feePerKb)
         if (have.signer != null) {
             when (val r = request(walletId, have, have.signer, plan)) {
                 is Prepared -> return r
@@ -394,6 +430,7 @@ class WalletSpender internal constructor(
         if (plan.quote.oneSourceOnly && !quote.oneSourceTicked) return SendResult.OneSourceNotTicked
         if (plan.quote.hostNotTold && !quote.hostNotToldTicked) return SendResult.HostNotToldNotTicked
         if (plan.quote.heldCoins && !quote.heldTicked) return SendResult.HeldNotTicked
+        if (frozenNow(walletId, plan)) { frozen.remove(walletId); return SendResult.Stale }
         val have = spendableOf(walletId) ?: return SendResult.Stale
         if (!inFlight.add(walletId)) return SendResult.Stale
         try {
@@ -448,6 +485,7 @@ class WalletSpender internal constructor(
             if (plan.quote.oneSourceOnly && !quote.oneSourceTicked) return PaperSignResult.OneSourceNotTicked
             if (plan.quote.hostNotTold && !quote.hostNotToldTicked) return PaperSignResult.HostNotToldNotTicked
             if (plan.quote.heldCoins && !quote.heldTicked) return PaperSignResult.HeldNotTicked
+            if (frozenNow(walletId, plan)) { frozen.remove(walletId); return PaperSignResult.Stale }
             val have = spendableOf(walletId, paper = true) ?: return PaperSignResult.Stale
             val stored = Vault.parseAccountXpub(have.xpub) ?: return PaperSignResult.Stale
             if (!inFlight.add(walletId)) return PaperSignResult.Stale
@@ -575,6 +613,7 @@ class WalletSpender internal constructor(
         if (plan.quote.oneSourceOnly && !quote.oneSourceTicked) return SendResult.OneSourceNotTicked
         if (plan.quote.hostNotTold && !quote.hostNotToldTicked) return SendResult.HostNotToldNotTicked
         if (plan.quote.heldCoins && !quote.heldTicked) return SendResult.HeldNotTicked
+        if (frozenNow(walletId, plan)) { forget(walletId); return SendResult.Stale }
         val ledger = ledgerOf(walletId) ?: return SendResult.Stale
         val xpub = xpubOf(walletId) ?: return SendResult.Stale
         val node = Vault.parseAccountXpub(xpub) ?: return SendResult.Stale
@@ -736,6 +775,6 @@ class WalletSpender internal constructor(
 
         internal fun signFrozen(account: Bip32, f: Frozen): SpendBuilder.Plan =
             SpendBuilder.buildSignedFromPayments(account, f.coins, f.payments, f.changeIndex,
-                dustThresholdSats = TxBuilder.DUST_SATS - 1)
+                feePerKb = f.feePerKb, dustThresholdSats = TxBuilder.DUST_SATS - 1)
     }
 }

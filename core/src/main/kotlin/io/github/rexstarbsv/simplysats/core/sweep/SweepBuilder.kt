@@ -36,7 +36,7 @@ object SweepBuilder {
         val txid: String get() = tx.txidHex()
     }
 
-    /** Coins that are never swept: 1 satoshi or less. */
+    /** Coins that are never swept: 1 satoshi or less (the same floor the send path keeps clear of, [TxBuilder.mayCarryAnOrdinal]). */
     fun spendable(sats: Long): Boolean = sats > 1L
 
     fun estimate(inputs: List<Input>, feePerKb: Long = TxBuilder.DEFAULT_FEE_PER_KB): Estimate {

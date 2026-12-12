@@ -73,6 +73,9 @@ class LedgerHub(
     @Synchronized
     override fun retryHistory(walletId: String) { unavailableAt.remove(walletId) }
 
+    /** The shared header tip, read from any wallet's ledger (all share one header store); null when none can be opened. */
+    override fun tipHeight(): Int? = wallets().asSequence().mapNotNull { ledger(it.id)?.heldTip()?.height }.firstOrNull()
+
     /** The app is closing: every pass under way ends where it is, incomplete. */
     @Synchronized
     fun cancelAll() = ledgers.values.forEach { it.cancel() }
@@ -221,6 +224,35 @@ class LedgerHub(
 
     override fun secondSource(walletId: String): SecondSourceOutcome =
         ledger(walletId)?.checkWithSecondSource() ?: SecondSourceOutcome.NoCoins
+
+    override fun coins(walletId: String): List<io.github.rexstarbsv.simplysats.core.data.CoinRow> {
+        val snap = view(walletId) ?: return emptyList()
+        val xpub = xpubOf(walletId)
+        // The same ordinal test the spend side applies ([io.github.rexstarbsv.simplysats.core.SpendSource]): a coin's locking
+        // script is the bare P2PKH of its own key (that is how a watch-only wallet matched it), so this is the exact flag the
+        // exclusion uses. Null xpub (nothing to derive) falls back to the value signal, which is all that test can see anyway.
+        fun ordinal(txid: String, vout: Int, sats: Long, chain: Long, index: Long): Boolean =
+            if (xpub == null) sats == 1L
+            else io.github.rexstarbsv.simplysats.core.TxBuilder.mayCarryAnOrdinal(
+                io.github.rexstarbsv.simplysats.core.TxBuilder.Utxo(
+                    txid, vout.toLong(), sats,
+                    io.github.rexstarbsv.simplysats.core.TxBuilder.p2pkhScript(io.github.rexstarbsv.simplysats.core.WatchOnly.publicKeyAt(xpub, chain, index)),
+                ),
+            )
+        val proven = snap.state.coins.map {
+            io.github.rexstarbsv.simplysats.core.data.CoinRow(
+                it.txid, it.vout, it.sats, it.state, held = false, immature = it.state == CoinState.IMMATURE,
+                ordinal = ordinal(it.txid, it.vout, it.sats, it.chain, it.index),
+            )
+        }
+        val held = snap.held.map {
+            io.github.rexstarbsv.simplysats.core.data.CoinRow(
+                it.txid, it.vout, it.sats, if (it.immature) CoinState.IMMATURE else CoinState.PROVEN, held = true, immature = it.immature,
+                ordinal = ordinal(it.txid, it.vout, it.sats, it.chain, it.index),
+            )
+        }
+        return proven + held
+    }
 
     /** A restore of words just typed: the wallet is not saved yet, and its scan is the one thing asked about it. */
     override fun restore(walletId: String) {

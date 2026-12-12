@@ -30,6 +30,7 @@
     <string name="channel_beta">Beta</string>
     <string name="channel_stable">stabil</string>
     <string name="check_newer">Nach einer neueren Version suchen</string>
+    <string name="check_newer_keep">Installieren Sie die neue Datei über diese App und tippen Sie auf Aktualisieren. Deinstallieren Sie SimplySats vorher nicht und löschen Sie nicht seine Daten: beides löscht jede Wallet auf diesem Telefon. Nur Ihre Wiederherstellungswörter holen eine Wallet zurück.</string>
     <string name="check_newer_body">Dies öffnet die Seite mit den Veröffentlichungen im Browser Ihres Telefons. Der Browser fällt nicht unter die Tor-Einstellung der App, und die Website sieht Ihre Verbindung. SimplySats sendet nichts.</string>
     <string name="check_newer_open">Öffnen</string>
     <string name="check_newer_copy">Link kopieren</string>
@@ -63,6 +64,8 @@
     <string name="history">Verlauf</string>
     <string name="wallets">Wallets</string>
     <string name="add_wallet">Wallet hinzufügen oder wiederherstellen</string>
+    <string name="more_switch_wallet">Wallet wechseln</string>
+    <string name="more_group_wallet">Wallet</string>
     <string name="balance_proven">Nachgewiesenes Guthaben</string>
     <string name="balance_hidden">Verborgen</string>
     <string name="balance_reported">%1$s gemeldet, noch nicht nachgewiesen</string>
@@ -75,6 +78,8 @@
     <string name="scan_not_recognised_basic">Das ist keine BSV-Adresse, kein Zahlungslink und kein Papierschlüssel. Es wurde nichts getan.</string>
     <string name="scan_no_waiting_send">Das ist ein Bild einer Antwort des Signiergeräts, aber es wartet keine Zahlung darauf. Starten Sie zuerst die Zahlung und scannen Sie dann die Antwort.</string>
     <string name="request_amount">Betrag anfordern</string>
+    <string name="request_frame_label">Angefordert</string>
+    <string name="present_double_tap_to_close">Zum Schließen doppeltippen</string>
     <string name="new_address">Neue Adresse</string>
     <string name="guard_title">Keine weiteren neuen Adressen</string>
     <string name="guard_body">Eine Wiederherstellung aus Ihren Wörtern sucht 20 Adressen über die letzte Adresse hinaus, die eine nachgewiesene Zahlung benutzt hat. Eine Zahlung an eine weiter entfernte Adresse könnte übersehen werden. Diese 20 Adressen sind vergeben und noch nicht bezahlt. Benutzen Sie eine davon erneut; es gibt keinen Weg an dieser Grenze vorbei.</string>
@@ -89,6 +94,7 @@
     <string name="notice_no_headers">Prüfen ist jetzt nicht möglich. Das ist die zuletzt nachgewiesene Zahl, %1$s alt. Es wird nichts Neues als nachgewiesen markiert.</string>
     <string name="notice_no_headers_never">Prüfen ist jetzt nicht möglich, und es wurde noch nichts nachgewiesen.</string>
     <string name="notice_clock">Prüfen Sie die Uhr dieses Telefons. Ihr Datum liegt weit neben dem der Chain, deshalb können Zahlungen nicht überprüft werden.</string>
+    <string name="notice_clock_far_behind">Stellen Sie Datum und Uhrzeit dieses Telefons korrekt ein und versuchen Sie es erneut. Sie liegen so weit zurück, dass keine neuen Blöcke geprüft werden können.</string>
     <string name="notice_checkpoint">Header-Checkpoint fehlt. Diese Version kann Zahlungen in diesem Netzwerk noch nicht überprüfen.</string>
     <string name="notice_incomplete">Die letzte Prüfung konnte nicht alles lesen. Diese Zahlen sind das letzte vollständige Ergebnis, %1$s alt.</string>
     <string name="notice_incomplete_never">Die letzte Prüfung konnte nicht alles lesen, deshalb wird noch kein Guthaben angezeigt.</string>
@@ -130,6 +136,15 @@
     <string name="setting_unit">Einheit</string>
     <string name="setting_protection">Schutz</string>
     <string name="setting_theme">Design</string>
+    <string name="setting_haptics">Vibration</string>
+    <string name="setting_fee">Gebühr</string>
+    <string name="fee_standard">Standard (0.5 sat/byte)</string>
+    <string name="fee_priority">Priorität (1 sat/byte)</string>
+    <string name="fee_maximum">Maximum (2 sat/byte)</string>
+    <string name="fee_note">Die Netzwerk-Gebührenrate, mit der jede Zahlung geplant wird. Standard ist die übliche Rate und trägt eine Zahlung fast immer; eine höhere Rate kostet etwas mehr und hilft nur, wenn eine Zahlung nicht durchgeht. Du kannst die Rate auch für eine einzelne Zahlung in ihrer Prüfung ändern.</string>
+    <string name="send_fee_rate">Gebührenrate</string>
+    <string name="setting_on">An</string>
+    <string name="setting_off">Aus</string>
     <string name="setting_language">Sprache</string>
     <string name="protection_password">PIN oder Passwort</string>
     <string name="protection_fingerprint">PIN oder Passwort und Fingerabdruck</string>
@@ -140,6 +155,32 @@
 
     <string name="more_backup">Wallet sichern</string>
     <string name="more_addresses">Adressen</string>
+    <string name="more_address_book">Adressbuch</string>
+    <string name="more_coins">Coins</string>
+    <string name="coins_empty">Diese Wallet hat noch keine Coins.</string>
+    <string name="coins_unavailable">Die Coins können gerade nicht gelesen werden.</string>
+    <string name="coins_note">Einen Coin einzufrieren hält ihn aus den Ausgaben dieser Wallet heraus. Er gehört weiterhin dir und zählt weiterhin zu deinem Guthaben; er wird nur nie zum Bezahlen gewählt. Taue ihn auf, um ihn wieder auszugeben. Deine Einfrier-Entscheidungen werden pro Wallet gespeichert und wandern in deine Sicherung.</string>
+    <string name="coins_ordinal">Trägt vielleicht ein Token</string>
+    <string name="coins_view_only">Nur ansehen</string>
+    <string name="coins_ordinal_note">Eine Münze, die vielleicht ein Token oder Ordinal trägt, wird hier gezeigt, aber immer aus Ausgaben herausgehalten. Nutze eine token-fähige Wallet, um sie zu bewegen.</string>
+    <string name="coins_frozen_total">%1$s eingefroren, aus Ausgaben herausgehalten</string>
+    <string name="coins_frozen_unread">Die Liste der eingefrorenen Coins dieser Wallet kann gerade nicht gelesen werden, daher kann nichts eingefroren oder aufgetaut werden. Versuche es gleich noch einmal.</string>
+    <string name="coins_state_held">Gehalten, nicht erneut geprüft</string>
+    <string name="address_book_add">Empfänger hinzufügen</string>
+    <string name="address_book_edit">Empfänger bearbeiten</string>
+    <string name="address_book_delete">Löschen</string>
+    <string name="address_book_empty">Noch keine gespeicherten Empfänger. Füge einen hinzu, um ihn erneut zu bezahlen, ohne die Adresse neu einzugeben.</string>
+    <string name="address_book_note">Hier und in deiner Sicherungsdatei gespeichert. Kein Geheimnis, aber niemandem gezeigt, den du bezahlst.</string>
+    <string name="address_book_name">Name</string>
+    <string name="address_book_kind_address">Adresse</string>
+    <string name="address_book_kind_paymail">PayMail</string>
+    <string name="address_book_address">BSV-Adresse</string>
+    <string name="address_book_paymail">PayMail</string>
+    <string name="address_book_note_field">Notiz (optional)</string>
+    <string name="address_book_not_saved">Konnte nicht gespeichert werden. Vielleicht ist der Empfänger schon im Adressbuch oder das Adressbuch ist voll.</string>
+    <string name="send_from_address_book">Adressbuch</string>
+    <string name="history_note_field">Notiz</string>
+    <string name="history_note_saved">Gespeichert</string>
     <string name="more_sweep">Sweep</string>
     <string name="more_guide">Anleitung für Cold Wallets</string>
     <string name="more_disclaimer">Haftungsausschluss</string>
@@ -181,7 +222,7 @@
     <string name="backup_words_none">Dieses Wallet hat keine Wörter auf diesem Telefon. Das Telefon enthält sie nicht.</string>
     <string name="backup_passphrase_note">Für dieses Wallet ist ein 25. Wort festgelegt. Es wird nirgends auf diesem Telefon gespeichert und deshalb hier nicht angezeigt. Bewahren Sie es sicher auf.</string>
     <string name="backup_no_copy">Der Bildschirm blockiert Screenshots und Aufnahmen, und diese Wörter lassen sich von hier nicht kopieren. Ein Programm auf dem Telefon, das den Bildschirm für die Barrierefreiheit liest, kann sie womöglich trotzdem sehen. Schreiben Sie sie auf und schließen Sie diesen Bildschirm.</string>
-    <string name="data_wipe_notice">Wenn Sie die Daten dieser App löschen (Android-Einstellungen, Apps, SimplySats, Speicher, Daten löschen oder Speicher leeren) oder die App deinstallieren, werden alle Wallets und Ihre PIN oder Ihr Passwort gelöscht. Nur Ihre Wiederherstellungswörter oder eine Sicherungsdatei bringen ein Wallet zurück. Bei einem Wallet der Stufe 2 enthält die Datei keine Wörter, also kann nur das Papier ausgeben; ein 25. Wort steht nie in der Datei.</string>
+    <string name="data_wipe_notice">Wenn Sie die Daten dieser App löschen (Android-Einstellungen, Apps, SimplySats, Speicher, Daten löschen oder Speicher leeren) oder die App deinstallieren, werden alle Wallets und Ihre PIN oder Ihr Passwort gelöscht. Nur Ihre Wiederherstellungswörter oder eine Sicherungsdatei bringen ein Wallet zurück. Bei einem Wallet der Stufe 2 enthält die Datei keine Wörter, also kann nur das Papier ausgeben; ein 25. Wort steht nie in der Datei. Wenn Sie auf eine neuere Version aktualisieren, installieren Sie die neue Datei über diese App und tippen Sie auf Aktualisieren: deinstallieren Sie sie vorher niemals.</string>
     <string name="error_password_wrong">Diese PIN oder dieses Passwort stimmt nicht.</string>
     <string name="error_throttled">Zu viele Versuche. Warten Sie %1$d Sekunden und versuchen Sie es erneut.</string>
 
@@ -822,6 +863,7 @@
     <string name="bridge_test">Testen</string>
     <string name="bridge_remove">Entfernen</string>
     <string name="bridge_note">Eine Onion-Bridge wird immer über Tor erreicht. Eine Bridge auf einem öffentlichen Host wird über Tor erreicht, außer „Ohne Tor verbinden“ ist an. Ein öffentlicher Host braucht https; eine Onion-Adresse darf http verwenden. Die Bridge wird nie bezahlt: Wenn sie für das Senden Geld verlangt, wird sie übersprungen.</string>
+    <string name="bridge_sable">Sable ist eine Relay-Bridge, die Sie selbst betreiben können und die für den Betrieb über Tor gebaut ist. Sie ist ein Fork von Relay Federation, und der Quellcode ist unter der Lizenz BSL 1.1 öffentlich.</string>
     <string name="bridge_problem_empty">Geben Sie die Adresse Ihrer Bridge ein.</string>
     <string name="bridge_problem_no_scheme">Die Adresse muss mit https:// beginnen (oder http:// bei einer Onion-Adresse).</string>
     <string name="bridge_problem_wrong_scheme">Es wird nur https verwendet, oder http bei einer Onion-Adresse.</string>
@@ -1002,6 +1044,7 @@
     <string name="bf_words_sheet_note">Standardmäßig aus. Ein PDF mit Ihren Wörtern und dem privaten Schlüssel kommt in die Datei. Es ist durch das Sicherungspasswort geschützt, wie die Wörter, die schon in der Datei sind. Für ein Wallet nur zum Beobachten wird es nie hinzugefügt.</string>
     <string name="bf_words_sheet_passphrase">Bei einem Wallet mit einem 25. Wort hat das Blatt die Wörter und keinen privaten Schlüssel, weil das 25. Wort nicht aufbewahrt wird.</string>
     <string name="bf_done_sheets">Die PDF-Blätter in der Datei wurden ebenfalls zurückgelesen und geprüft.</string>
+    <string name="bf_frozen_unread">Einige von dir gesperrte Münzen konnten nicht gelesen werden und sind nicht in dieser Sicherung. Erstelle eine neue Sicherung, sobald die Wallet sie lesen kann.</string>
     <string name="bf_tool_check">Auch das Entschlüsselungswerkzeug speichern</string>
     <string name="bf_tool_note">Nach der Prüfung der Datei schreibt die App einen Ordner namens simplysats-decrypt mit dem age-Werkzeug für Windows, Linux und macOS, seiner Lizenz, einer kurzen Anleitung und den SHA-256-Prüfsummen der Werkzeuge. Bewahren Sie ihn bei der Sicherungsdatei auf, damit Sie die Datei in Jahren öffnen können, ohne Software suchen zu müssen.</string>
     <string name="bf_tool_title">Das Entschlüsselungswerkzeug speichern</string>
@@ -1192,4 +1235,10 @@
     <string name="checker_err_print_id">Eine Print ID besteht aus 8 Buchstaben und Ziffern, etwa ABCD-2345, ohne 0, 1, I und O.</string>
     <string name="checker_err_page">Seite und Seitenzahl sind ganze Zahlen, und die Seite ist höchstens so groß wie die Seitenzahl.</string>
     <string name="checker_err_wallet">Geben Sie den Wallet-Siegelcode (ik1 und 16 Hex-Ziffern) oder none ein.</string>
+    <string name="bf_fresh_never">Noch nicht gesichert. Eine Sicherungsdatei bewahrt Ihre Bezeichnungen und gesperrten Coins.</string>
+    <string name="bf_fresh_uptodate">Ihre Bezeichnungen und gesperrten Coins sind gesichert.</string>
+    <string name="bf_fresh_changed">%1$d Ihrer 3 Listen haben sich seit der letzten Sicherung geändert. Eine neue Sicherung hält sie aktuell.</string>
+    <string name="bf_fresh_unconfirmed">Ihre Listen haben sich möglicherweise seit der letzten Sicherung geändert.</string>
+    <string name="bf_fresh_when_block">Letzte Sicherung etwa bei Block %1$s.</string>
+    <string name="bf_fresh_when_both">Letzte Sicherung am %1$s, etwa bei Block %2$s.</string>
 </resources>

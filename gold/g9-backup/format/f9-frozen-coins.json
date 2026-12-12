@@ -1,0 +1,23 @@
+{
+  "format": "simplysats-backup",
+  "version": 2,
+  "created": "2026-12-01",
+  "wallets": [
+    {
+      "name": "Everyday",
+      "cold_level": 1,
+      "kind": "words",
+      "words": ["abandon", "abandon", "abandon", "abandon", "abandon", "abandon", "abandon", "abandon", "abandon", "abandon", "abandon", "about"],
+      "word_count": 12,
+      "path": "m/44'/0'/0'",
+      "has_passphrase": false,
+      "seal": "ik120a2d9aea481c1e1",
+      "created": "2026-11-30"
+    }
+  ],
+  "frozen_coins": [
+    {"txid": "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc", "vout": 0},
+    {"txid": "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc", "vout": 1},
+    {"txid": "dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd", "vout": 2}
+  ]
+}

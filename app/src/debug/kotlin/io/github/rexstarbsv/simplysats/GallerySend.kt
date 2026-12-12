@@ -22,14 +22,14 @@ class GallerySend(private val inner: SendPlanner) : SendPlanner by inner {
 
     private val forever = CountDownLatch(1)
 
-    override fun prepare(walletId: String, address: String, sats: Long?): Prepared {
+    override fun prepare(walletId: String, address: String, sats: Long?, feePerKb: Long): Prepared {
         if (hangPrepare) forever.await()
-        return prepared ?: inner.prepare(walletId, address, sats)
+        return prepared ?: inner.prepare(walletId, address, sats, feePerKb)
     }
 
-    override fun preparePayMail(walletId: String, handle: String, sats: Long, direct: Boolean): Prepared {
+    override fun preparePayMail(walletId: String, handle: String, sats: Long, direct: Boolean, feePerKb: Long): Prepared {
         if (hangPrepare) forever.await()
-        return prepared ?: inner.preparePayMail(walletId, handle, sats, direct)
+        return prepared ?: inner.preparePayMail(walletId, handle, sats, direct, feePerKb)
     }
 
     override fun send(walletId: String, quote: Quote, secret: String, passphrase: String): SendResult {

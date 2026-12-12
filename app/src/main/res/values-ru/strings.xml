@@ -30,6 +30,7 @@
     <string name="channel_beta">бета</string>
     <string name="channel_stable">стабильный</string>
     <string name="check_newer">Проверить наличие новой версии</string>
+    <string name="check_newer_keep">Установите новый файл поверх этого приложения и нажмите «Обновить». Не удаляйте SimplySats заранее и не очищайте его данные: и то и другое стирает все кошельки на этом телефоне. Вернуть кошелёк могут только ваши слова восстановления.</string>
     <string name="check_newer_body">Откроется страница выпусков в браузере вашего телефона. На браузер не действует настройка Tor в приложении, и сайт увидит ваше соединение. SimplySats ничего не отправляет.</string>
     <string name="check_newer_open">Открыть</string>
     <string name="check_newer_copy">Копировать ссылку</string>
@@ -63,6 +64,8 @@
     <string name="history">История</string>
     <string name="wallets">Кошельки</string>
     <string name="add_wallet">Добавить или восстановить кошелёк</string>
+    <string name="more_switch_wallet">Сменить кошелёк</string>
+    <string name="more_group_wallet">Кошелёк</string>
     <string name="balance_proven">Доказанный баланс</string>
     <string name="balance_hidden">Скрыт</string>
     <string name="balance_reported">%1$s сообщено, ещё не доказано</string>
@@ -75,6 +78,8 @@
     <string name="scan_not_recognised_basic">Это не адрес BSV, не платёжная ссылка и не бумажный ключ. Ничего не сделано.</string>
     <string name="scan_no_waiting_send">Это кадр ответа устройства для подписи, но ни один платёж его не ждёт. Сначала начните платёж, затем отсканируйте ответ.</string>
     <string name="request_amount">Запросить сумму</string>
+    <string name="request_frame_label">Запрос</string>
+    <string name="present_double_tap_to_close">Дважды нажмите, чтобы закрыть</string>
     <string name="new_address">Новый адрес</string>
     <string name="guard_title">Новых адресов больше нет</string>
     <string name="guard_body">Восстановление из ваших слов ищет 20 адресов после последнего адреса, использованного доказанным платежом, и платёж на более далёкий адрес может быть пропущен. Эти 20 адресов уже выданы и пока не оплачены. Используйте один из них повторно: обойти этот предел нельзя.</string>
@@ -89,6 +94,7 @@
     <string name="notice_no_headers">Сейчас проверить нельзя. Это последняя доказанная цифра, ей %1$s. Ничего нового не отмечается как доказанное.</string>
     <string name="notice_no_headers_never">Сейчас проверить нельзя, и пока ничего не доказано.</string>
     <string name="notice_clock">Проверьте часы этого телефона. Их дата сильно расходится с датой цепочки, поэтому платежи нельзя проверить.</string>
+    <string name="notice_clock_far_behind">Установите точные дату и время на этом телефоне и повторите попытку. Они настолько отстают, что новые блоки невозможно проверить.</string>
     <string name="notice_checkpoint">Нет контрольной точки заголовков. Эта сборка пока не может проверять платежи в этой сети.</string>
     <string name="notice_incomplete">Последняя проверка не смогла прочитать всё. Эти цифры: последний полный результат, ему %1$s.</string>
     <string name="notice_incomplete_never">Последняя проверка не смогла прочитать всё, поэтому баланс пока не показан.</string>
@@ -130,6 +136,15 @@
     <string name="setting_unit">Единица</string>
     <string name="setting_protection">Защита</string>
     <string name="setting_theme">Тема</string>
+    <string name="setting_haptics">Вибрация</string>
+    <string name="setting_fee">Комиссия</string>
+    <string name="fee_standard">Стандарт (0.5 sat/byte)</string>
+    <string name="fee_priority">Приоритет (1 sat/byte)</string>
+    <string name="fee_maximum">Максимум (2 sat/byte)</string>
+    <string name="fee_note">Ставка сетевой комиссии, по которой планируется каждый платёж. Стандарт это обычная ставка, её почти всегда хватает, чтобы платёж прошёл; более высокая ставка стоит немного дороже и помогает, только если платёж не проходит. Ставку можно изменить и для одного платежа на его проверке.</string>
+    <string name="send_fee_rate">Ставка комиссии</string>
+    <string name="setting_on">Вкл.</string>
+    <string name="setting_off">Выкл.</string>
     <string name="setting_language">Язык</string>
     <string name="protection_password">PIN-код или пароль</string>
     <string name="protection_fingerprint">PIN-код или пароль и отпечаток пальца</string>
@@ -140,6 +155,32 @@
 
     <string name="more_backup">Резервная копия кошелька</string>
     <string name="more_addresses">Адреса</string>
+    <string name="more_address_book">Адресная книга</string>
+    <string name="more_coins">Монеты</string>
+    <string name="coins_empty">В этом кошельке пока нет монет.</string>
+    <string name="coins_unavailable">Монеты сейчас не удаётся прочитать.</string>
+    <string name="coins_note">Заморозка монеты не даёт этому кошельку тратить её. Она по-прежнему принадлежит вам и учитывается в балансе; просто никогда не выбирается для оплаты. Разморозьте её, чтобы снова потратить. Ваш выбор заморозки хранится для каждого кошелька отдельно и переносится в резервную копию.</string>
+    <string name="coins_ordinal">Возможно, несёт токен</string>
+    <string name="coins_view_only">Только просмотр</string>
+    <string name="coins_ordinal_note">Монета, которая, возможно, несёт токен или ординал, показана здесь, но всегда остаётся вне трат. Чтобы переместить её, используйте кошелёк с поддержкой токенов.</string>
+    <string name="coins_frozen_total">%1$s заморожено, не тратится</string>
+    <string name="coins_frozen_unread">Список замороженных монет этого кошелька сейчас не удаётся прочитать, поэтому ничего нельзя заморозить или разморозить. Повторите попытку через мгновение.</string>
+    <string name="coins_state_held">Удержана, повторно не проверена</string>
+    <string name="address_book_add">Добавить получателя</string>
+    <string name="address_book_edit">Изменить получателя</string>
+    <string name="address_book_delete">Удалить</string>
+    <string name="address_book_empty">Пока нет сохранённых получателей. Добавьте одного, чтобы платить снова, не вводя адрес заново.</string>
+    <string name="address_book_note">Хранится здесь и в вашем файле резервной копии. Это не секрет, но никогда не показывается тому, кому вы платите.</string>
+    <string name="address_book_name">Имя</string>
+    <string name="address_book_kind_address">Адрес</string>
+    <string name="address_book_kind_paymail">PayMail</string>
+    <string name="address_book_address">Адрес BSV</string>
+    <string name="address_book_paymail">PayMail</string>
+    <string name="address_book_note_field">Заметка (необязательно)</string>
+    <string name="address_book_not_saved">Не удалось сохранить. Возможно, он уже в книге или книга заполнена.</string>
+    <string name="send_from_address_book">Адресная книга</string>
+    <string name="history_note_field">Заметка</string>
+    <string name="history_note_saved">Сохранено</string>
     <string name="more_sweep">Перенос ключа</string>
     <string name="more_guide">Руководство по холодному кошельку</string>
     <string name="more_disclaimer">Отказ от ответственности</string>
@@ -181,7 +222,7 @@
     <string name="backup_words_none">В этом кошельке нет слов на этом телефоне. Телефон их не хранит.</string>
     <string name="backup_passphrase_note">Для этого кошелька задано 25-е слово. Оно нигде не хранится на этом телефоне, поэтому здесь не показывается. Берегите его.</string>
     <string name="backup_no_copy">Экран блокирует снимки экрана и запись, и эти слова нельзя скопировать отсюда. Программа на телефоне, читающая экран для специальных возможностей, всё же может их увидеть. Запишите их и закройте этот экран.</string>
-    <string name="data_wipe_notice">Если очистить данные этого приложения (Настройки Android, Приложения, SimplySats, Хранилище, Очистить данные или Очистить хранилище) или удалить приложение, все кошельки и ваш PIN-код или пароль будут стёрты. Вернуть кошелёк можно только с помощью слов восстановления или файла резервной копии. У кошелька уровня 2 в файле нет слов, поэтому тратить можно только с бумаги; 25-е слово в файле не хранится никогда.</string>
+    <string name="data_wipe_notice">Если очистить данные этого приложения (Настройки Android, Приложения, SimplySats, Хранилище, Очистить данные или Очистить хранилище) или удалить приложение, все кошельки и ваш PIN-код или пароль будут стёрты. Вернуть кошелёк можно только с помощью слов восстановления или файла резервной копии. У кошелька уровня 2 в файле нет слов, поэтому тратить можно только с бумаги; 25-е слово в файле не хранится никогда. Если вы обновляетесь до более новой версии, установите новый файл поверх этого приложения и нажмите «Обновить»: никогда не удаляйте его заранее.</string>
     <string name="error_password_wrong">Этот PIN-код или пароль неверен.</string>
     <string name="error_throttled">Слишком много попыток. Подождите %1$d сек. и повторите.</string>
 
@@ -830,6 +871,7 @@
     <string name="bridge_test">Проверить</string>
     <string name="bridge_remove">Удалить</string>
     <string name="bridge_note">К onion-мосту всегда подключаются через Tor. К мосту на публичном хосте подключаются через Tor, если только не включено «Подключаться без Tor». Публичному хосту нужен https; onion-адрес может использовать http. Мосту никогда не платят: если он берёт плату за рассылку, он пропускается.</string>
+    <string name="bridge_sable">Sable представляет собой ретрансляционный мост, который вы можете запустить сами; он рассчитан на работу через Tor. Это форк Relay Federation, его исходный код открыт для чтения по лицензии BSL 1.1.</string>
     <string name="bridge_problem_empty">Введите адрес своего моста.</string>
     <string name="bridge_problem_no_scheme">Адрес должен начинаться с https:// (или http:// для onion-адреса).</string>
     <string name="bridge_problem_wrong_scheme">Используется только https, а для onion-адреса также http.</string>
@@ -1016,6 +1058,7 @@
     <string name="bf_words_sheet_note">По умолчанию выключено. PDF с вашими словами и закрытым ключом помещается внутрь файла. Он защищён паролем резервной копии, как и слова, уже находящиеся в файле. Для кошелька только для наблюдения он никогда не добавляется.</string>
     <string name="bf_words_sheet_passphrase">Для кошелька с 25-м словом в листе есть слова и нет закрытого ключа, потому что 25-е слово не сохраняется.</string>
     <string name="bf_done_sheets">PDF-листы в файле тоже прочитаны обратно и проверены.</string>
+    <string name="bf_frozen_unread">Некоторые замороженные вами монеты не удалось прочитать, и их нет в этой резервной копии. Сделайте новую копию, когда кошелёк сможет их прочитать.</string>
     <string name="bf_tool_check">Сохранить также инструмент расшифровки</string>
     <string name="bf_tool_note">После проверки файла приложение запишет папку simplysats-decrypt с инструментом age для Windows, Linux и macOS, его лицензией, короткой инструкцией и хешами SHA-256 инструментов. Храните её вместе с файлом резервной копии, чтобы через годы открыть файл, не ища программу.</string>
     <string name="bf_tool_title">Сохранить инструмент расшифровки</string>
@@ -1206,4 +1249,10 @@
     <string name="checker_err_print_id">Print ID состоит из 8 букв и цифр, например ABCD-2345, без 0, 1, I и O.</string>
     <string name="checker_err_page">Страница и число страниц должны быть целыми числами, а страница не больше числа страниц.</string>
     <string name="checker_err_wallet">Введите код печати кошелька (ik1 и 16 цифр hex) или none.</string>
+    <string name="bf_fresh_never">Резервной копии ещё нет. Файл резервной копии сохраняет ваши метки и замороженные монеты.</string>
+    <string name="bf_fresh_uptodate">Ваши метки и замороженные монеты сохранены в резервной копии.</string>
+    <string name="bf_fresh_changed">%1$d из ваших 3 списков изменились с последней резервной копии. Новая копия сохранит их актуальными.</string>
+    <string name="bf_fresh_unconfirmed">Ваши списки могли измениться с последней резервной копии.</string>
+    <string name="bf_fresh_when_block">Последняя резервная копия около блока %1$s.</string>
+    <string name="bf_fresh_when_both">Последняя резервная копия %1$s, около блока %2$s.</string>
 </resources>

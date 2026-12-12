@@ -123,8 +123,10 @@ fun NetworkModeSection(
             ),
         )
     }
-    val failed = mode == NetworkMode.ONLINE_TOR && LocalTorProblem.current != null
-    if (mode == NetworkMode.ONLINE_TOR) torProblemText()?.let { ErrorText(it) }
+    // Use the un-timed problem: this screen is opened to diagnose and retry, so it must not blank out after 5 s.
+    val problem = LocalTorProblemRaw.current
+    val failed = mode == NetworkMode.ONLINE_TOR && problem != null
+    if (mode == NetworkMode.ONLINE_TOR) torProblemText(problem)?.let { ErrorText(it) }
     PinnedBottom {
         if (failed) AppButton(stringResource(R.string.retry), onRetry, Modifier.fillMaxWidth())
         if (mode == NetworkMode.OFFLINE) AppButton(stringResource(R.string.go_online), onGoOnline, Modifier.fillMaxWidth())

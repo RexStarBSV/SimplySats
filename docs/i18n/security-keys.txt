@@ -12,6 +12,7 @@ notice_no_route
 notice_no_headers
 notice_no_headers_never
 notice_clock
+notice_clock_far_behind
 notice_checkpoint
 notice_incomplete_never
 notice_restore_pending
@@ -237,3 +238,4 @@ setup_stopped
 history_unavailable_why
 tor_no_network
 tor_blocked
+check_newer_keep

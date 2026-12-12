@@ -22,10 +22,8 @@ import androidx.compose.runtime.setValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import io.github.rexstarbsv.simplysats.core.net.NetworkMode
-import androidx.compose.ui.platform.LocalClipboardManager
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.text.AnnotatedString
 import io.github.rexstarbsv.simplysats.AppSession
 import io.github.rexstarbsv.simplysats.R
 import io.github.rexstarbsv.simplysats.core.check.CheckerPrefill
@@ -36,6 +34,7 @@ import io.github.rexstarbsv.simplysats.core.tor.TorStatus
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.first
 import io.github.rexstarbsv.simplysats.core.vm.AddressesViewModel
+import io.github.rexstarbsv.simplysats.core.vm.CoinsViewModel
 import io.github.rexstarbsv.simplysats.core.vm.PrintViewModel
 import io.github.rexstarbsv.simplysats.print.startPrint
 import io.github.rexstarbsv.simplysats.core.data.UnlockResult
@@ -72,7 +71,10 @@ fun AppRoot(holder: AppSession, onExit: () -> Unit, onFingerprint: () -> Unit = 
     val torProblem by holder.torProblem.collectAsState()
     val route = holder.nav.observe().last()
     val openChecker: ((CheckerPrefill) -> Unit)? = if (route != Route.InkanChecker && holder.canOpenChecker()) ({ p -> holder.openChecker(p) }) else null
-    CompositionLocalProvider(LocalFiat provides holder.settings.fiat, LocalCheckerOpener provides openChecker, LocalTorProblem provides torProblem) {
+    val networkReturns = rememberNetworkReturns()
+    val torShown = rememberTimedNotice(torProblem != null, torProblem, returns = networkReturns)
+    CompositionLocalProvider(LocalHapticsOn provides holder.settings.observe().haptics, LocalFiat provides holder.settings.fiat, LocalCheckerOpener provides openChecker, LocalTorProblem provides (if (torShown) torProblem else null), LocalTorProblemRaw provides torProblem, LocalNetworkReturns provides networkReturns) {
+      SealHost(locked = route == Route.Unlock) {
         val copy = holder.services.copy
         val copyBanner = !copy.clear && route != Route.Boot
         Column(Modifier.fillMaxSize()) {
@@ -89,6 +91,7 @@ fun AppRoot(holder: AppSession, onExit: () -> Unit, onFingerprint: () -> Unit = 
                 }
             }
         }
+      }
     }
     prompt?.let { GoOnlineDialog(it.viaTor, onYes = { net.accept() }, onNo = { net.decline() }) }
 }
@@ -108,16 +111,26 @@ private fun offerMove(holder: AppSession) {
     holder.nav.navigate(Route.Send)
 }
 
+/**
+ * Copy text to the system clipboard, marking the clip sensitive so a keyboard with clipboard history (for example Gboard)
+ * does not keep an xpub, address or txid in its on-disk history. The IS_SENSITIVE extra is honored from Android 13; on older
+ * systems the key is simply ignored.
+ */
+private fun copyToClipboard(context: android.content.Context, text: String) {
+    val clip = android.content.ClipData.newPlainText("", text)
+    clip.description.extras = android.os.PersistableBundle().apply { putBoolean("android.content.extra.IS_SENSITIVE", true) }
+    (context.getSystemService(android.content.Context.CLIPBOARD_SERVICE) as android.content.ClipboardManager).setPrimaryClip(clip)
+}
+
 @Composable
 private fun Screens(holder: AppSession, onExit: () -> Unit, onFingerprint: () -> Unit) {
     val stack = holder.nav.observe()
     val route = stack.last()
-    val clipboard = LocalClipboardManager.current
     val context = LocalContext.current
     val version = remember { context.packageManager.getPackageInfo(context.packageName, 0).versionName.orEmpty() }
     val services = holder.services
     val nav = holder.nav
-    val copy: (String) -> Unit = { clipboard.setText(AnnotatedString(it)) }
+    val copy: (String) -> Unit = { copyToClipboard(context, it) }
     val sheetTexts = rememberSheetTexts()
     SideEffect { holder.sheetTexts = { sheetTexts } }
 
@@ -224,7 +237,7 @@ private fun Screens(holder: AppSession, onExit: () -> Unit, onFingerprint: () ->
         }
         Route.History -> {
             val vm = holder.scoped(route, "history") { HistoryViewModel(services, holder.settings) }
-            HistoryScreen(vm, { nav.back() }, copy)
+            HistoryScreen(vm, { nav.back() }, copy, holder.addressBook)
         }
         Route.Send -> {
             val vm = holder.scoped(route, "send") { SendViewModel(services, holder.settings, SpendOutcomesReport) }
@@ -241,7 +254,7 @@ private fun Screens(holder: AppSession, onExit: () -> Unit, onFingerprint: () ->
                 if (st.phase == SendPhase.DONE && st.outcome == SendOutcome.SENT && st.level != io.github.rexstarbsv.simplysats.core.model.ColdLevel.TWO) toHistory()
             }
             val newWallet: () -> Unit = { holder.abandonSetup(); nav.popToHome(); nav.navigate(Route.Setup) }
-            SendScreen(vm, walletId, toHistory, newWallet) { if (vm.state.phase != SendPhase.EDIT) vm.cancel() else nav.back() }
+            SendScreen(vm, walletId, toHistory, newWallet, holder.addressBook) { if (vm.state.phase != SendPhase.EDIT) vm.cancel() else nav.back() }
         }
         Route.More -> {
             val vm = holder.scoped(route, "more") { MoreViewModel(services) }
@@ -252,10 +265,14 @@ private fun Screens(holder: AppSession, onExit: () -> Unit, onFingerprint: () ->
                     MoreRow.BACKUP_FILE -> nav.navigate(Route.BackupFile)
                     MoreRow.TEST_BACKUP -> nav.navigate(Route.TestBackup)
                     MoreRow.ADDRESSES -> nav.navigate(Route.Addresses)
+                    MoreRow.ADDRESS_BOOK -> nav.navigate(Route.AddressBook)
+                    MoreRow.COINS -> nav.navigate(Route.Coins)
                     MoreRow.XPUB -> nav.navigate(Route.Xpub)
                     MoreRow.SWEEP -> nav.navigate(Route.Sweep)
                     MoreRow.IMPORT -> nav.navigate(Route.ImportCash)
                     MoreRow.INKAN_CHECKER -> nav.navigate(Route.InkanChecker)
+                    MoreRow.SWITCH_WALLET -> { nav.popToHome(); holder.home.openPicker() }
+                    MoreRow.ADD_WALLET -> { holder.abandonSetup(); nav.popToHome(); nav.navigate(Route.Setup) }
                     MoreRow.GUIDE -> nav.navigate(Route.Guide)
                     MoreRow.DISCLAIMER -> nav.navigate(Route.Disclaimer)
                     MoreRow.NETWORK -> nav.navigate(Route.Network)
@@ -274,12 +291,17 @@ private fun Screens(holder: AppSession, onExit: () -> Unit, onFingerprint: () ->
             val pdf = holder.scoped(route, "pdf") { PrintViewModel(services) { holder.sheetTexts() }.standardPdfSaver(defaultPaper()) }
             PrintScreen(holder.scoped(route, "print") { PrintViewModel(services) { holder.sheetTexts() } }, { nav.back() }) { SaveAsPdf(pdf, holder.picker) }
         }
-        Route.BackupFile -> BackupFileScreen(holder.scoped(route, "backupfile") { BackupExportViewModel(services, defaultPaper = defaultPaper(), sheetTexts = { holder.sheetTexts() }) }, holder.picker) { nav.back() }
+        Route.BackupFile -> BackupFileScreen(holder.scoped(route, "backupfile") { BackupExportViewModel(services, defaultPaper = defaultPaper(), sheetTexts = { holder.sheetTexts() }, addressBook = holder.addressBookStore, txNotes = holder.txNoteStore, frozen = holder.frozenStore, freshness = holder.backupFreshness) }, holder.picker) { nav.back() }
         Route.TestBackup ->
             TestBackupScreen(holder.scoped(route, "testbackup") { BackupOpenViewModel(services, keepRecords = false) }, holder.picker) { nav.back() }
         Route.Addresses -> {
             val vm = holder.scoped(route, "addresses") { AddressesViewModel(services) }
             AddressesScreen(vm, settings.unit, { nav.back() }) { nav.navigate(Route.Address(it.chain, it.index)) }
+        }
+        Route.AddressBook -> AddressBookScreen(holder.addressBook) { nav.back() }
+        Route.Coins -> {
+            val vm = holder.scoped(route, "coins") { CoinsViewModel(services, holder.settings, holder.frozenCoins) }
+            CoinsScreen(vm) { nav.back() }
         }
         is Route.Address -> {
             val entry = remember(route) { AddressesViewModel(services).entry(route.chain, route.index) }

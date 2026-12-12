@@ -106,6 +106,7 @@ fun FiatDialog(vm: FiatViewModel) {
         onDismissRequest = { vm.close() },
         title = { Text(stringResource(R.string.setting_fiat)) },
         text = {
+            val rateFocus = rememberFieldFocus(true)
             Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Body(stringResource(R.string.fiat_explain))
                 Body(stringResource(R.string.fiat_own_number))
@@ -115,7 +116,7 @@ fun FiatDialog(vm: FiatViewModel) {
                 AppField(st.codeText, { vm.setCode(it) }, stringResource(R.string.fiat_code_label), error = codeError)
                 AppField(
                     st.rateText, { vm.setRate(it) }, stringResource(R.string.fiat_rate_label),
-                    keyboard = androidx.compose.ui.text.input.KeyboardType.Decimal, error = rateError,
+                    keyboard = androidx.compose.ui.text.input.KeyboardType.Decimal, error = rateError, focus = rateFocus,
                 )
                 val read = draft.rate as? RateCheck.Ok
                 val code = draft.code as? CodeCheck.Ok

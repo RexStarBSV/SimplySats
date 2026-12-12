@@ -159,7 +159,7 @@ class UpgradeForwardTest {
         val plain = Age.decrypt(Rc1Fixture.backupFile().readBytes(), BackupPassword.bytes(Rc1Fixture.FILE_PASSWORD))
         val text = String(plain, Charsets.UTF_8)
         assertTrue(text.contains("\"version\": 1"))
-        for (v in listOf(2, 3, 99)) {
+        for (v in listOf(3, 99)) {
             val e = assertFailsWith<FormatException> { BackupFormat.decode(text.replaceFirst("\"version\": 1", "\"version\": $v").toByteArray()) }
             assertEquals(FormatError.TOO_NEW, e.error)
         }

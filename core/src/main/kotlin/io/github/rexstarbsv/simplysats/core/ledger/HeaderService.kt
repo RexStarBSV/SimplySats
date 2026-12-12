@@ -17,23 +17,31 @@ sealed interface HeaderStart {
     data object CheckpointMissing : HeaderStart
 }
 
-/** What a header sync did. [ClockBehind] and [ClockAhead]: this phone's date is far from the headers'. */
+/**
+ * What a header sync did. A sync is never refused for a wrong device clock: headers that pass the work bounds
+ * (proof-of-work, median-time, difficulty) are always taken, and [Synced.clock] carries whether the device clock
+ * looks [ClockState.BEHIND] the chain (headers dated past it) or [ClockState.AHEAD] of it (the held tip older than a
+ * day), so the caller can tell the user without hiding their confirmations.
+ */
 sealed interface SyncOutcome {
-    class Synced(val tipHeight: Int, val reorganizedFrom: Int?) : SyncOutcome
+    class Synced(val tipHeight: Int, val reorganizedFrom: Int?, val clock: ClockState = ClockState.OK) : SyncOutcome
     data object NoSource : SyncOutcome
-    data object ClockBehind : SyncOutcome
-    data object ClockAhead : SyncOutcome
 }
 
-/** The phone's clock against the chain's: a header may not be dated more than two hours ahead of it, and blocks do not stop for a day. */
+/**
+ * How the device clock compares to the chain. [BEHIND]/[AHEAD] are hints only and never a gate: confirmations
+ * still show. [FAR_BEHIND] is different in kind: the clock is so far behind real time that the time-derived
+ * fetch ceiling falls below the real tip, so no source can extend the chain until the clock is set. Nothing is
+ * refused on trust (the chain is still the authority); the caller asks the user to set the clock and retry.
+ */
+enum class ClockState { OK, BEHIND, AHEAD, FAR_BEHIND }
+
+/** The phone's clock against the chain's: a held tip more than a day old marks the clock ahead. The two-hour future rule lives in [HeaderStore.offer], which flags it, never refuses. */
 object ClockCheck {
     const val MAX_TIP_AGE_SECONDS = 24 * 60 * 60L
 
     /** True when the tip is so old that this phone's date is more likely wrong than the chain stopped. */
     fun aheadOf(tipTimeSeconds: Long, nowSeconds: Long): Boolean = nowSeconds - tipTimeSeconds > MAX_TIP_AGE_SECONDS
-
-    /** True when a refused header's message says it was dated past this phone's clock. */
-    fun isBehindMessage(message: String?): Boolean = message?.contains(HeaderStore.FUTURE_PHRASE) == true
 }
 
 /**
@@ -63,6 +71,9 @@ class HeaderService(
 
     /** The store, made once; never waits for a sync, so a screen can ask whether a checkpoint is missing. */
     fun start(): HeaderStart = started ?: synchronized(startLock) { started ?: build().also { started = it } }
+
+    /** Builds the store now, for a caller off the main thread to run early: the saved headers are checked once, here, not at the first screen. */
+    fun warmUp() { start() }
 
     private fun build(): HeaderStart {
         return try {
@@ -102,16 +113,22 @@ class HeaderService(
         val result = try {
             HeaderSync.catchUpAny(store, feeds(), nowSeconds)
         } catch (e: IOException) {
-            return if (ClockCheck.isBehindMessage(e.message)) SyncOutcome.ClockBehind else SyncOutcome.NoSource
+            return SyncOutcome.NoSource
         } catch (e: IllegalArgumentException) {
             return SyncOutcome.NoSource
         }
-        if (ClockCheck.isBehindMessage(result.notes.firstOrNull { ClockCheck.isBehindMessage(it) }) && !result.result.changed) return SyncOutcome.ClockBehind
         if (result.result.changed) {
             val above = store.headersFrom(store.checkpointHeight + 1)
             files.write(path(), BlockHeader.joined(above))
         }
-        if (checkTipAge && ClockCheck.aheadOf(store.tip.time, nowSeconds) && store.tipHeight > store.checkpointHeight) return SyncOutcome.ClockAhead
-        return SyncOutcome.Synced(store.tipHeight, if (result.result.reorganized) result.result.fromHeight else null)
+        // BEHIND reflects the held chain, not just this pass: a future header taken this pass (aheadOfClock), or a held
+        // tip still dated past the clock (covers a take-then-fail that lost the flag, and a nothing-new sync).
+        val clock = when {
+            result.result.clockFarBehind -> ClockState.FAR_BEHIND
+            result.result.aheadOfClock || store.tip.time > nowSeconds + HeaderStore.MAX_FUTURE_SECONDS -> ClockState.BEHIND
+            checkTipAge && ClockCheck.aheadOf(store.tip.time, nowSeconds) && store.tipHeight > store.checkpointHeight -> ClockState.AHEAD
+            else -> ClockState.OK
+        }
+        return SyncOutcome.Synced(store.tipHeight, if (result.result.reorganized) result.result.fromHeight else null, clock)
     }
 }

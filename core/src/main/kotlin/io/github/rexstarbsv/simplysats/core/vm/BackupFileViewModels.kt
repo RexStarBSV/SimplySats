@@ -9,7 +9,10 @@ import io.github.rexstarbsv.simplysats.core.backup.BackupFormat
 import io.github.rexstarbsv.simplysats.core.backup.BackupInspector
 import io.github.rexstarbsv.simplysats.core.backup.BackupKind
 import io.github.rexstarbsv.simplysats.core.backup.BackupPassword
+import io.github.rexstarbsv.simplysats.core.backup.BackupFrozenCoin
+import io.github.rexstarbsv.simplysats.core.backup.BackupPayee
 import io.github.rexstarbsv.simplysats.core.backup.BackupPayload
+import io.github.rexstarbsv.simplysats.core.backup.BackupTxNote
 import io.github.rexstarbsv.simplysats.core.backup.BackupSheets
 import io.github.rexstarbsv.simplysats.core.backup.BackupVerifier
 import io.github.rexstarbsv.simplysats.core.backup.BackupWallet
@@ -26,6 +29,20 @@ import io.github.rexstarbsv.simplysats.core.backup.PasswordProblem
 import io.github.rexstarbsv.simplysats.core.backup.VerifyResult
 import io.github.rexstarbsv.simplysats.core.data.Services
 import io.github.rexstarbsv.simplysats.core.print.Paper
+import io.github.rexstarbsv.simplysats.core.ledger.Notice
+import io.github.rexstarbsv.simplysats.core.model.AddressBookStore
+import io.github.rexstarbsv.simplysats.core.model.BackupFreshness
+import io.github.rexstarbsv.simplysats.core.model.BackupFreshnessState
+import io.github.rexstarbsv.simplysats.core.model.BackupFreshnessStore
+import io.github.rexstarbsv.simplysats.core.model.FrozenCoins
+import io.github.rexstarbsv.simplysats.core.model.FrozenCoinsStore
+import io.github.rexstarbsv.simplysats.core.model.LastBackup
+import io.github.rexstarbsv.simplysats.core.model.MemoryAddressBookStore
+import io.github.rexstarbsv.simplysats.core.model.MemoryBackupFreshnessStore
+import io.github.rexstarbsv.simplysats.core.model.MemoryFrozenCoinsStore
+import io.github.rexstarbsv.simplysats.core.model.MemoryTxNoteStore
+import io.github.rexstarbsv.simplysats.core.model.MutableFingerprint
+import io.github.rexstarbsv.simplysats.core.model.TxNoteStore
 import io.github.rexstarbsv.simplysats.core.print.SheetTexts
 
 /** Held by a screen's view model so the app can zero what it holds when the app goes to the background. */
@@ -58,6 +75,8 @@ data class ExportState(
     val phrase: String = "",
     val suggestedName: String = "",
     val cloud: Boolean = false,
+    /** True when a chosen wallet's frozen-coin record could not be read, so its freezes are NOT in this file: shown as a warning, the backup is still made. */
+    val frozenUnread: Boolean = false,
     /** Add the printable words sheet (a PDF) to the file. Off unless ticked. */
     val includeWords: Boolean = false,
     /** The paper of the PDF sheets inside the file. */
@@ -66,6 +85,8 @@ data class ExportState(
     val saveTool: Boolean = true,
     /** Set once the tool step is over (null when it was not asked). */
     val tool: ToolOutcome? = null,
+    /** Whether the mutable user data (address book, notes, frozen coins) has changed since the last backup, for the passive indicator. */
+    val freshness: BackupFreshnessState? = null,
 ) {
     /** The words sheet can be added only for a wallet that has words. */
     val wordsSheetPossible: Boolean get() = candidates.any { it.id in selected && it.kind == BackupKind.WORDS }
@@ -84,6 +105,13 @@ class BackupExportViewModel(
     private val s: Services,
     defaultPaper: Paper = Paper.A4,
     private val sheetTexts: () -> SheetTexts = { SheetTexts.ENGLISH },
+    /** The address book and the transaction notes go into the file as they are on the phone. Memory for the gallery and the tests. */
+    private val addressBook: AddressBookStore = MemoryAddressBookStore(),
+    private val txNotes: TxNoteStore = MemoryTxNoteStore(),
+    /** The frozen coins go into the file as the union of the chosen wallets' sets. Memory for the gallery and the tests. */
+    private val frozen: FrozenCoinsStore = MemoryFrozenCoinsStore(),
+    /** The last-backup marker, written when a file is checked, so the screen can say whether the mutable data changed since. */
+    private val freshness: BackupFreshnessStore = MemoryBackupFreshnessStore(),
     private val encrypt: (plain: ByteArray, password: ByteArray) -> ByteArray = { p, w -> Age.encrypt(p, w) },
 ) : Store<ExportState>(ExportState(paper = defaultPaper)), Wipeable {
     private var collected: List<Collected> = emptyList()
@@ -94,9 +122,51 @@ class BackupExportViewModel(
     private var typedPhrase: String = ""
     private val lock = Any()
     private var epoch = 0
+    // The fingerprint of what a successful export wrote, captured while the lists are in hand and used once the file is checked.
+    private var pendingBookHash: String? = null
+    private var pendingNotesHash: String? = null
+    private var pendingFrozenHash: String? = null
+    private var pendingHeight: Int? = null
+    private var pendingStamp: Long = 0
 
     init {
         state = state.copy(candidates = s.backupVault.candidates())
+        state = state.copy(freshness = computeFreshness())
+    }
+
+    /** The wallet whose sync state carries the clock hint (chain-global, so any one does); null when there is none. */
+    private fun clockWalletId(): String? = s.wallets.currentId() ?: state.candidates.firstOrNull()?.id
+
+    private fun clockTrusted(): Boolean {
+        val id = clockWalletId() ?: return false
+        val st = s.ledger.status(id)
+        return st.ageMillis != null &&
+            st.notice != Notice.CLOCK_BEHIND && st.notice != Notice.CLOCK_AHEAD && st.notice != Notice.CLOCK_FAR_BEHIND
+    }
+
+    /** The current mutable-data fingerprint over every candidate wallet; the frozen hash is null if any set cannot be read. */
+    private fun currentFingerprint(): MutableFingerprint {
+        val book = try { addressBook.load() } catch (e: Exception) { emptyList() }
+        val notes = try { txNotes.load() } catch (e: Exception) { emptyList() }
+        var unread = false
+        val frozenCoins = state.candidates.flatMap { c ->
+            when (val f = try { frozen.load(c.id) } catch (e: Exception) { FrozenCoins.Unreadable }) {
+                is FrozenCoins.Known -> f.coins
+                FrozenCoins.Unreadable -> { unread = true; emptyList() }
+            }
+        }.distinctBy { it.txid to it.vout }
+        return MutableFingerprint(BackupFreshness.bookHash(book), BackupFreshness.notesHash(notes),
+            if (unread) null else BackupFreshness.frozenHash(frozenCoins))
+    }
+
+    private fun computeFreshness(): BackupFreshnessState =
+        BackupFreshness.state(currentFingerprint(), freshness.load(), clockTrusted())
+
+    /** Called once a file is written and checked: records what was backed up so the indicator can read "up to date". */
+    private fun recordBackup() {
+        val book = pendingBookHash ?: return
+        val notes = pendingNotesHash ?: return
+        try { freshness.save(LastBackup(book, notes, pendingFrozenHash, pendingHeight, pendingStamp)) } catch (e: Exception) { return }
     }
 
     fun unlock(secret: String) {
@@ -180,12 +250,31 @@ class BackupExportViewModel(
         var payload: BackupPayload? = null
         var plain: ByteArray? = null
         var failure: ExportError? = null
+        var frozenUnread = false
         val mine = synchronized(lock) { epoch }
         try {
             expected = chosen.map { Expected.of(it) }
             val files = BackupSheets.attachments(chosen, state.includeWords && state.wordsSheetPossible, state.paper, date, sheetTexts())
             expectedFiles = Expected.digests(files)
-            payload = BackupPayload(date, chosen.map { it.wallet }, files)
+            // the encoder drops what it could not read back; a list that cannot be read now never stops the wallet backup
+            val book = try { addressBook.load() } catch (e: Exception) { emptyList() }
+            val notes = try { txNotes.load() } catch (e: Exception) { emptyList() }
+            // one flat list for the file: the union of the chosen wallets' frozen coins, deduped by outpoint. A wallet whose record
+            // cannot be read adds none AND raises frozenUnread, so the backup is still made (the words are what matter) but the user
+            // is told loudly that its freezes are not in this file, rather than losing them in silence.
+            val frozenCoins = chosen.flatMap { c ->
+                when (val f = try { frozen.load(c.id) } catch (e: Exception) { FrozenCoins.Unreadable }) {
+                    is FrozenCoins.Known -> f.coins
+                    FrozenCoins.Unreadable -> { frozenUnread = true; emptyList() }
+                }
+            }.distinctBy { it.txid to it.vout }
+            // The fingerprint of exactly what this file holds, so the indicator reads "up to date" right after a successful check.
+            pendingBookHash = BackupFreshness.bookHash(book)
+            pendingNotesHash = BackupFreshness.notesHash(notes)
+            pendingFrozenHash = if (frozenUnread) null else BackupFreshness.frozenHash(frozenCoins)
+            pendingHeight = s.ledger.tipHeight()
+            pendingStamp = s.clock()
+            payload = BackupPayload(date, chosen.map { it.wallet }, files, addressBook = book, txNotes = notes, frozenCoins = frozenCoins)
             plain = BackupFormat.encode(payload)
             val made = encrypt(plain, pw)
             synchronized(lock) {
@@ -214,7 +303,7 @@ class BackupExportViewModel(
             expectedFiles = emptyList()
             update { it.copy(phase = ExportPhase.FAILED, error = failure) }
         } else {
-            update { it.copy(phase = ExportPhase.LOCATION, suggestedName = suggested(), error = null) }
+            update { it.copy(phase = ExportPhase.LOCATION, suggestedName = suggested(), error = null, frozenUnread = frozenUnread) }
         }
     }
 
@@ -264,7 +353,11 @@ class BackupExportViewModel(
         }
         wipe()
         when (result) {
-            VerifyResult.Ok -> update { it.copy(phase = if (it.saveTool) ExportPhase.TOOL_LOCATION else ExportPhase.DONE, error = null) }
+            VerifyResult.Ok -> {
+                recordBackup()
+                val fresh = computeFreshness()
+                update { it.copy(phase = if (it.saveTool) ExportPhase.TOOL_LOCATION else ExportPhase.DONE, error = null, freshness = fresh) }
+            }
             VerifyResult.Mismatch -> update { it.copy(phase = ExportPhase.FAILED, error = ExportError.MISMATCH) }
             is VerifyResult.Unreadable -> update { it.copy(phase = ExportPhase.FAILED, error = ExportError.READBACK_FAILED, readError = result.error) }
         }
@@ -417,6 +510,15 @@ class BackupOpenViewModel(
         if (!v.restorable) return
         update { it.copy(selected = if (index in it.selected) it.selected - index else it.selected + index) }
     }
+
+    /** The address book of the opened file (empty when it has none or the records were not kept). */
+    fun fileAddressBook(): List<BackupPayee> = payload?.addressBook.orEmpty()
+
+    /** The transaction notes of the opened file (empty when it has none or the records were not kept). */
+    fun fileTxNotes(): List<BackupTxNote> = payload?.txNotes.orEmpty()
+
+    /** The frozen coins of the opened file (empty when it has none or the records were not kept). */
+    fun fileFrozenCoins(): List<BackupFrozenCoin> = payload?.frozenCoins.orEmpty()
 
     /** The chosen records, for the restore. The caller wipes them after use ([wipe] does too). */
     fun chosenRecords(): List<BackupWallet> {

@@ -24,9 +24,14 @@ import io.github.rexstarbsv.simplysats.core.bridge.BridgeWhy
 import io.github.rexstarbsv.simplysats.core.net.MemoryNetworkStore
 import io.github.rexstarbsv.simplysats.core.net.NetworkSettings
 import io.github.rexstarbsv.simplysats.core.vm.BridgeViewModel
+import io.github.rexstarbsv.simplysats.core.data.CoinRow
 import io.github.rexstarbsv.simplysats.core.data.LedgerStatus
+import io.github.rexstarbsv.simplysats.core.ledger.CoinState
 import io.github.rexstarbsv.simplysats.core.ledger.Notice
 import io.github.rexstarbsv.simplysats.core.model.Balance
+import io.github.rexstarbsv.simplysats.core.model.BackupFreshness
+import io.github.rexstarbsv.simplysats.core.model.LastBackup
+import io.github.rexstarbsv.simplysats.core.model.MemoryBackupFreshnessStore
 import io.github.rexstarbsv.simplysats.core.model.GapStatus
 import io.github.rexstarbsv.simplysats.core.model.ProofState
 import io.github.rexstarbsv.simplysats.core.backup.Age
@@ -39,6 +44,7 @@ import io.github.rexstarbsv.simplysats.core.print.Paper
 import io.github.rexstarbsv.simplysats.core.vm.PdfSaveViewModel
 import io.github.rexstarbsv.simplysats.core.backup.BackupKind
 import io.github.rexstarbsv.simplysats.core.backup.BackupPassword
+import io.github.rexstarbsv.simplysats.core.backup.BackupPayee
 import io.github.rexstarbsv.simplysats.core.backup.BackupPayload
 import io.github.rexstarbsv.simplysats.core.backup.BackupWallet
 import io.github.rexstarbsv.simplysats.core.backup.PaperShape
@@ -312,6 +318,8 @@ class GalleryActivity : ComponentActivity() {
             "backupfile" -> Route.BackupFile
             "testbackup" -> Route.TestBackup
             "addresses" -> Route.Addresses
+            "addressbook" -> Route.AddressBook
+            "coins" -> Route.Coins
             "address" -> when (state) {
                 "receive", "pdf-note" -> Route.Address(Chain.RECEIVE, 1)
                 "reported" -> Route.Address(Chain.RECEIVE, 2)
@@ -350,6 +358,9 @@ class GalleryActivity : ComponentActivity() {
                     "menu" -> vm.openMenu()
                     "qr-sheet" -> vm.openActions()
                     "request" -> { vm.openRequest(); vm.setRequestText("0.05") }
+                    "request-present" -> { vm.setRequestText("0.05"); vm.openPresent() }
+                    "big" -> vm.setRequestText("9999.99999999")
+                    "big-present" -> { vm.setRequestText("9999.99999999"); vm.openPresent() }
                     "scan-camera" -> vm.openScan()
                     "scan-not-recognised" -> vm.showScanRejected(ScanReject.NOT_RECOGNISED)
                     "scan-no-signer-send" -> vm.showScanRejected(ScanReject.NO_WAITING_SEND)
@@ -395,6 +406,26 @@ class GalleryActivity : ComponentActivity() {
                     "check-done", "check-spent" -> vm.showSecondCheck(SecondCheckPhase.DONE, secondCheckFixture(s, state == "check-spent"))
                     "check-cannot" -> vm.showSecondCheck(SecondCheckPhase.DONE, SecondSourceOutcome.CannotCheck)
                     "check-none" -> vm.showSecondCheck(SecondCheckPhase.DONE, SecondSourceOutcome.NoCoins)
+                }
+            }
+            "addressbook" -> if (state != "empty") {
+                session.addressBook.add(BackupPayee("address", "1A1zP1eP5QGefi2DMPTfTL5SLmv7DivfNa", "Alice", "bubble gum"))
+                session.addressBook.add(BackupPayee("address", "1BvBMSEYstWetqTFn5Au4m4GFg7xJaNVN2", "Charlie", "books"))
+                session.addressBook.add(BackupPayee("paymail", "bob@example.com", "Bob", null))
+                session.addressBook.add(BackupPayee("paymail", "dave@example.com", "Dave", null))
+            }
+            "coins" -> {
+                val lg = s.ledger as GalleryLedger
+                if (state == "empty") {
+                    lg.coins = emptyList()
+                } else {
+                    lg.coins = listOf(
+                        CoinRow("22".repeat(32), 1, 1_000_000, CoinState.PROVEN, held = false, immature = false),
+                        CoinRow("11".repeat(32), 0, 250_000, CoinState.PROVEN, held = false, immature = false),
+                        CoinRow("33".repeat(32), 0, 5_000, CoinState.PROVEN, held = false, immature = false),
+                        CoinRow("44".repeat(32), 0, 1, CoinState.PROVEN, held = false, immature = false, ordinal = true),
+                    )
+                    if (state == "frozen") s.wallets.currentId()?.let { session.frozenCoins.freeze(it, "33".repeat(32), 0) }
                 }
             }
             "xpub" -> {
@@ -594,10 +625,12 @@ class GalleryActivity : ComponentActivity() {
         val hour = 3_600_000L
         val gap = Keygen.GAP_LIMIT
         when (state) {
+            "big", "big-present" -> b.balanceOverride = Balance(999_999_999_999, 12_345_678)
             "scan-reported" -> b.balanceOverride = Balance(250_000_000, 1_200_000)
             "scan-immature" -> b.balanceOverride = Balance(250_000_000, 0, 5_000_000_000)
             "scan-no-headers" -> holder.ledger.current = LedgerStatus(Notice.NO_HEADERS, 3 * hour, false)
             "scan-clock" -> holder.ledger.current = LedgerStatus(Notice.CLOCK_BEHIND, 5 * hour, false)
+            "scan-clock-set" -> holder.ledger.current = LedgerStatus(Notice.CLOCK_FAR_BEHIND, null, false)
             "scan-checkpoint" -> holder.ledger.current = LedgerStatus(Notice.CHECKPOINT_MISSING, null, false)
             "scan-incomplete" -> holder.ledger.current = LedgerStatus(Notice.INCOMPLETE, 40 * 60_000L, false)
             "scan-bad-source" -> holder.ledger.current = LedgerStatus(Notice.NONE, 60_000L, false, badSources = 2)
@@ -688,10 +721,17 @@ class GalleryActivity : ComponentActivity() {
                 "memory" -> BackupExportViewModel(s) { _, _ -> throw AgeException(AgeError.NOT_ENOUGH_MEMORY) }
                 "mismatch" -> BackupExportViewModel(s) { _, w -> Age.encrypt(BackupFormat.encode(other), w) }
                 "export-failed" -> BackupExportViewModel(s) { _, _ -> throw IllegalStateException("gallery") }
+                "fresh-uptodate" -> BackupExportViewModel(s, freshness = MemoryBackupFreshnessStore(LastBackup(
+                    BackupFreshness.bookHash(emptyList()), BackupFreshness.notesHash(emptyList()),
+                    BackupFreshness.frozenHash(emptyList()), 880_123, s.clock())))
+                "fresh-changed" -> BackupExportViewModel(s, freshness = MemoryBackupFreshnessStore(LastBackup(
+                    BackupFreshness.bookHash(listOf(BackupPayee("address", "1GalleryOldPayeeValue", "Old payee", null))),
+                    BackupFreshness.notesHash(emptyList()), BackupFreshness.frozenHash(emptyList()), 880_050, s.clock())))
                 else -> BackupExportViewModel(s)
             }
         }
         if (state == null) return
+        if (state == "fresh-uptodate" || state == "fresh-changed") return
         if (state == "pin-wrong") return vm.unlock("wrong")
         vm.unlock(password)
         if (state == "select") return

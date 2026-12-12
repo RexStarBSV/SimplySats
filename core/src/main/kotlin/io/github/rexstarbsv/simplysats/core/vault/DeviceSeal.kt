@@ -150,10 +150,21 @@ class DeviceSeal(private val keys: VaultKeys, private val random: SecureRandom =
         /** The network choices: eight servers with the longest address and a long pin still fit, with room to spare. */
         val NETWORK = Record("settings/network", listOf(16384))
 
+        /** The address book: at most 500 payees of at most about 800 bytes each in JSON, so 1 MiB holds the worst case. The size shows only which of the three sizes it is. */
+        val ADDRESS_BOOK = Record("settings/addressbook", listOf(16 * 1024, 128 * 1024, 1024 * 1024))
+
+        /** The transaction notes: at most 2000 of at most about 620 bytes each, so 2 MiB holds the worst case. */
+        val TX_NOTES = Record("settings/txnotes", listOf(16 * 1024, 128 * 1024, 2 * 1024 * 1024))
+
         /** The largest scan record: a state that does not fit is refused when saved and when read, so both limits agree. */
         const val SCAN_LARGEST = 16 * 1024 * 1024
         private val SCAN_SIZES = listOf(64 * 1024, 256 * 1024, 1024 * 1024, 4 * 1024 * 1024, SCAN_LARGEST)
 
         fun scan(walletId: String) = Record("scan/$walletId/state", SCAN_SIZES)
+
+        /** The frozen coins of a wallet: at most 10000 outpoints of about 95 bytes each in JSON, so 1 MiB holds the worst case. One set per wallet, like the scan state; the size shows only which of the three it is. */
+        private val FROZEN_SIZES = listOf(16 * 1024, 128 * 1024, 1024 * 1024)
+
+        fun frozen(walletId: String) = Record("frozen/$walletId/coins", FROZEN_SIZES)
     }
 }

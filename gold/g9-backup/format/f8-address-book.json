@@ -1,0 +1,28 @@
+{
+  "format": "simplysats-backup",
+  "version": 2,
+  "created": "2026-12-01",
+  "wallets": [
+    {
+      "name": "Everyday",
+      "cold_level": 1,
+      "kind": "words",
+      "words": ["abandon", "abandon", "abandon", "abandon", "abandon", "abandon", "abandon", "abandon", "abandon", "abandon", "abandon", "about"],
+      "word_count": 12,
+      "path": "m/44'/0'/0'",
+      "has_passphrase": false,
+      "seal": "ik120a2d9aea481c1e1",
+      "created": "2026-11-30"
+    }
+  ],
+  "address_book": [
+    {"kind": "address", "value": "1A1zP1eP5QGefi2DMPTfTL5SLmv7DivfNa", "label": "Alice", "note": "bubble gum"},
+    {"kind": "address", "value": "1BvBMSEYstWetqTFn5Au4m4GFg7xJaNVN2", "label": "Charlie", "note": "books"},
+    {"kind": "paymail", "value": "bob@example.com", "label": "Bob"},
+    {"kind": "paymail", "value": "dave@example.com", "label": "Dave"}
+  ],
+  "tx_notes": [
+    {"txid": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa", "note": "dinner split"},
+    {"txid": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb", "note": "sold laptop"}
+  ]
+}

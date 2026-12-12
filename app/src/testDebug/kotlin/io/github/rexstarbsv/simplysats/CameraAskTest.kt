@@ -30,7 +30,7 @@ class CameraAskTest {
     @Test
     fun theHomeStripAndWatchOpenTheScannerOnlyOnAction() {
         val home = File(ui, "HomeScreen.kt").readText()
-        assertTrue(home.contains("onLongPress = { vm.openScan() }"))
+        assertTrue(home.contains("onLongPress = { haptic(Tap.Press); vm.openScan() }"))
         val setup = File(ui, "SetupScreens.kt").readText()
         assertTrue(setup.contains("Watch(vm, st) { vm.scanXpub(true) }"))
         assertFalse(File("src/main/res/values/strings.xml").readText().contains("arrives in a later version"))

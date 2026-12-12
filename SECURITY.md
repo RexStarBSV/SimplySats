@@ -5,6 +5,9 @@
 Report a security problem **privately**, through GitHub's private vulnerability reporting on this repository (Security,
 then Report a vulnerability). Please do not open a public issue or pull request for it.
 
+If you cannot use private reporting, email the project at **SimplySats@protonmail.com**, or the author, RexStarBSV, at
+**RexStarBSV@protonmail.com**. Email is not encrypted, so send only enough to describe the problem.
+
 Include the version or commit, what you found, how to reproduce it, and what you think it allows. A short test or a
 description of the steps is enough.
 

@@ -9,6 +9,7 @@ import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -53,6 +54,10 @@ fun SweepScreen(vm: SweepViewModel, unit: AmountUnit, onBack: () -> Unit, onDone
     DisposableEffect(vm) { onDispose { vm.wipe() } }
     if (st.phase in SWEEP_KEEP_ON) KeepScreenOn()
     val offMain = rememberOffMain()
+    val haptic = rememberHaptic()
+    LaunchedEffect(st.phase) {
+        if (st.phase == SweepPhase.DONE) haptic(Tap.Confirm) else if (st.phase == SweepPhase.UNSEEN) haptic(Tap.Reject)
+    }
     var scanning by remember { mutableStateOf(false) }
     if (scanning) {
         QrScanScreen(onResult = { vm.setKey(it); scanning = false }, onCancel = { scanning = false })
@@ -74,8 +79,9 @@ fun PassphraseDialog(a: SweepActions, wrong: Boolean, onCancel: () -> Unit) {
         onDismissRequest = { },
         title = { Text(stringResource(R.string.sweep_passphrase_title)) },
         text = {
+            val passFocus = rememberFieldFocus(true)
             DialogColumn(0.dp) {
-                AppField(pass, { pass = it; a.setPassphrase(it) }, stringResource(R.string.passphrase), password = true,
+                AppField(pass, { pass = it; a.setPassphrase(it) }, stringResource(R.string.passphrase), password = true, focus = passFocus,
                     error = if (wrong) stringResource(R.string.error_sweep_passphrase) else null)
             }
         },
@@ -190,6 +196,7 @@ fun commonSweepError(e: SweepError): String = stringResource(
         SweepError.NO_ROUTE -> R.string.notice_no_route
         SweepError.NO_HEADERS -> R.string.error_sweep_no_headers
         SweepError.CLOCK -> R.string.notice_clock
+        SweepError.CLOCK_SET -> R.string.notice_clock_far_behind
         SweepError.CHECKPOINT -> R.string.notice_checkpoint
         SweepError.NOT_ENOUGH_SOURCES -> R.string.notice_not_enough
         SweepError.REJECTED -> R.string.error_sweep_rejected
@@ -223,6 +230,10 @@ fun ImportScreen(vm: ImportViewModel, unit: AmountUnit, onBack: () -> Unit, onDo
     DisposableEffect(vm) { onDispose { vm.wipe() } }
     if (st.phase in IMPORT_KEEP_ON) KeepScreenOn()
     val offMain = rememberOffMain()
+    val haptic = rememberHaptic()
+    LaunchedEffect(st.phase) {
+        if (st.phase == ImportPhase.DONE) haptic(Tap.Confirm) else if (st.phase == ImportPhase.UNSEEN) haptic(Tap.Reject)
+    }
     val actions = ImportActions(
         setBox = vm::setBox, setPath = vm::setPath, setPassphrase = vm::setPassphrase, read = vm::read, acknowledge = vm::acknowledge,
         scan = { offMain { vm.scan() } }, deeper = { offMain { vm.scanDeeper() } }, confirm = { offMain { vm.confirm() } },

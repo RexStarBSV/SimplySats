@@ -2,7 +2,10 @@
 
 package io.github.rexstarbsv.simplysats
 
+import android.content.BroadcastReceiver
 import android.content.Context
+import android.content.Intent
+import android.content.IntentFilter
 import android.os.Build
 import android.os.Bundle
 import android.provider.Settings
@@ -27,6 +30,17 @@ class MainActivity : FragmentActivity() {
     /** The language this activity was made with; a different choice later recreates it (Android 13 and newer: the system does). */
     private var madeWith = LanguageChoice.SYSTEM
 
+    /**
+     * The device screen turned off, so the phone is locking. Lock the app now rather than wait for onStop, which a
+     * quick power-off then fingerprint unlock can skip (the activity is only paused, never stopped). ACTION_SCREEN_OFF
+     * is a protected system broadcast, so a plain registration is allowed.
+     */
+    private val screenOff = object : BroadcastReceiver() {
+        override fun onReceive(context: Context?, intent: Intent?) {
+            if (intent?.action == Intent.ACTION_SCREEN_OFF) holder.session.onBackground()
+        }
+    }
+
     override fun attachBaseContext(newBase: Context) {
         super.attachBaseContext(AppLocale.wrap(newBase))
     }
@@ -50,6 +64,12 @@ class MainActivity : FragmentActivity() {
                 AppRoot(session, onExit = { finish() }, onFingerprint = { askFingerprint() })
             }
         }
+        registerReceiver(screenOff, IntentFilter(Intent.ACTION_SCREEN_OFF))
+    }
+
+    override fun onDestroy() {
+        unregisterReceiver(screenOff)
+        super.onDestroy()
     }
 
     /**

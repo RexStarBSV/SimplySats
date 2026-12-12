@@ -80,7 +80,8 @@ fun MoreScreen(vm: MoreViewModel, version: String, onBack: () -> Unit, onOpen: (
         },
     ) {
         for (row in vm.rows()) {
-            if (row == MoreRow.GUIDE || row == MoreRow.ABOUT) Divider()
+            if (row == MoreRow.SWITCH_WALLET) Muted(stringResource(R.string.more_group_wallet))
+            if (row == MoreRow.BACKUP || row == MoreRow.GUIDE || row == MoreRow.ABOUT) Divider()
             ListRow(stringResource(moreRowLabel(row))) { onOpen(row) }
         }
         Muted(stringResource(R.string.version_line, version))
@@ -116,8 +117,12 @@ private fun moreRowLabel(row: MoreRow): Int = when (row) {
     MoreRow.BACKUP_FILE -> R.string.more_backup_file
     MoreRow.TEST_BACKUP -> R.string.more_test_backup
     MoreRow.ADDRESSES -> R.string.more_addresses
+    MoreRow.ADDRESS_BOOK -> R.string.more_address_book
+    MoreRow.COINS -> R.string.more_coins
     MoreRow.XPUB -> R.string.more_xpub
     MoreRow.SWEEP -> R.string.more_sweep
+    MoreRow.SWITCH_WALLET -> R.string.more_switch_wallet
+    MoreRow.ADD_WALLET -> R.string.add_wallet
     MoreRow.IMPORT -> R.string.more_import
     MoreRow.INKAN_CHECKER -> R.string.more_inkan_checker
     MoreRow.GUIDE -> R.string.more_guide
@@ -207,6 +212,7 @@ fun NumberedWords(words: List<String>) {
 fun EraseScreen(vm: EraseViewModel, wallet: WalletInfo?, onBack: () -> Unit) {
     val st = vm.observe()
     val offMain = rememberOffMain()
+    val phraseFocus = rememberFieldFocus(true)
     ScreenScaffold(stringResource(R.string.more_erase), if (st.keysLeft.isNotEmpty()) ({ vm.finish() }) else onBack) {
         if (st.keysLeft.isNotEmpty()) {
             val words = stringResource(R.string.erase_key_words)
@@ -226,7 +232,7 @@ fun EraseScreen(vm: EraseViewModel, wallet: WalletInfo?, onBack: () -> Unit) {
         }
         WarningCard(stringResource(R.string.erase_warning, wallet?.title.orEmpty()))
         Body(stringResource(R.string.erase_type, vm.expectedPhrase))
-        AppField(st.phrase, { vm.setPhrase(it) }, stringResource(R.string.erase_phrase_label))
+        AppField(st.phrase, { vm.setPhrase(it) }, stringResource(R.string.erase_phrase_label), focus = phraseFocus)
         if (vm.needsPassword) AppField(st.password, { vm.setPassword(it) }, stringResource(R.string.pin_or_password), password = true)
         ErrorText(
             when (st.error) {
@@ -318,6 +324,9 @@ private fun CheckNewerVersion() {
     val clipboard = androidx.compose.ui.platform.LocalClipboardManager.current
     val label = stringResource(R.string.check_newer)
     QuietButton(label, { copied = false; ask = true }, Modifier.fillMaxWidth().semantics { contentDescription = label })
+    // Standing, not only inside the dialog: someone who never taps the button still reads it here, beside the
+    // version. Uninstalling to "install fresh" is the one upgrade mistake that cannot be undone.
+    WarningCard(stringResource(R.string.check_newer_keep))
     if (copied) Muted(stringResource(R.string.check_newer_copied))
     if (ask) {
         fun run(choice: ReleaseChoice) {
@@ -335,7 +344,17 @@ private fun CheckNewerVersion() {
             onDismissRequest = { run(ReleaseChoice.CANCEL) },
             title = { Text(label) },
             text = {
-                androidx.compose.foundation.layout.Column(Modifier.verticalScroll(rememberScrollState())) {
+                androidx.compose.foundation.layout.Column(
+                    Modifier.verticalScroll(rememberScrollState()),
+                    verticalArrangement = Arrangement.spacedBy(12.dp),
+                ) {
+                    // First in the dialog, and never below the fold: the one mistake that loses wallets is
+                    // uninstalling or clearing data before installing the new file over this one.
+                    Text(
+                        stringResource(R.string.check_newer_keep),
+                        style = MaterialTheme.typography.bodyMedium,
+                        fontWeight = androidx.compose.ui.text.font.FontWeight.Bold,
+                    )
                     Text(stringResource(R.string.check_newer_body), style = MaterialTheme.typography.bodyMedium)
                     Muted(RELEASES_URL)
                 }

@@ -30,6 +30,7 @@
     <string name="channel_beta">ベータ</string>
     <string name="channel_stable">安定版</string>
     <string name="check_newer">新しいバージョンを確認</string>
+    <string name="check_newer_keep">新しいファイルをこのアプリに上書きインストールし、「更新」をタップしてください。先に SimplySats をアンインストールしたり、データを消去したりしないでください。どちらもこの端末のすべてのウォレットを消去します。ウォレットを戻せるのは復元用の単語だけです。</string>
     <string name="check_newer_body">リリースページをお使いのスマートフォンのブラウザで開きます。ブラウザはアプリの Tor 設定の対象外で、サイトにあなたの接続が見えます。SimplySats は何も送信しません。</string>
     <string name="check_newer_open">開く</string>
     <string name="check_newer_copy">リンクをコピー</string>
@@ -63,6 +64,8 @@
     <string name="history">履歴</string>
     <string name="wallets">ウォレット</string>
     <string name="add_wallet">ウォレットを追加または復元</string>
+    <string name="more_switch_wallet">ウォレットを切り替える</string>
+    <string name="more_group_wallet">ウォレット</string>
     <string name="balance_proven">証明済みの残高</string>
     <string name="balance_hidden">非表示</string>
     <string name="balance_reported">%1$s 報告済み、まだ証明されていません</string>
@@ -75,6 +78,8 @@
     <string name="scan_not_recognised_basic">これは BSV アドレス、支払いリンク、紙の鍵のいずれでもありません。何も行われませんでした。</string>
     <string name="scan_no_waiting_send">これは署名デバイスの応答のフレームですが、応答を待っている支払いがありません。先に支払いを始めてから、応答をスキャンしてください。</string>
     <string name="request_amount">金額をリクエスト</string>
+    <string name="request_frame_label">請求中</string>
+    <string name="present_double_tap_to_close">ダブルタップで閉じる</string>
     <string name="new_address">新しいアドレス</string>
     <string name="guard_title">これ以上新しいアドレスは作れません</string>
     <string name="guard_body">ワードからの復元では、証明済みの支払いが使った最後のアドレスから20個先まで探します。それより先のアドレスへの支払いは見逃されるおそれがあります。この20個のアドレスはすでに配布済みで、まだ支払いを受けていません。そのうちの1つを再利用してください。この上限を回避する方法はありません。</string>
@@ -89,6 +94,7 @@
     <string name="notice_no_headers">今は検証できません。これは最後に証明された数字で、%1$s 前のものです。新しいものは証明済みにはなりません。</string>
     <string name="notice_no_headers_never">今は検証できません。また、まだ何も証明されていません。</string>
     <string name="notice_clock">このスマートフォンの時計を確認してください。日付がチェーンの日付と大きく離れているため、支払いを検証できません。</string>
+    <string name="notice_clock_far_behind">この端末の日付と時刻を正しく設定してから、もう一度お試しください。大きく遅れているため、新しいブロックを確認できません。</string>
     <string name="notice_checkpoint">ヘッダーのチェックポイントがありません。このビルドでは、まだこのネットワークの支払いを検証できません。</string>
     <string name="notice_incomplete">前回の確認ではすべてを読み取れませんでした。この数字は最後の完全な結果で、%1$s 前のものです。</string>
     <string name="notice_incomplete_never">前回の確認ではすべてを読み取れなかったため、まだ残高を表示できません。</string>
@@ -130,6 +136,15 @@
     <string name="setting_unit">単位</string>
     <string name="setting_protection">保護</string>
     <string name="setting_theme">テーマ</string>
+    <string name="setting_haptics">バイブレーション</string>
+    <string name="setting_fee">手数料</string>
+    <string name="fee_standard">標準 (0.5 sat/byte)</string>
+    <string name="fee_priority">優先 (1 sat/byte)</string>
+    <string name="fee_maximum">最大 (2 sat/byte)</string>
+    <string name="fee_note">すべての支払いを計画するときのネットワーク手数料率です。標準は通常の率で、ほとんどの場合そのまま支払いが通ります。高い率は少し多くかかり、支払いが通らないときにだけ役立ちます。確認画面で、ひとつの支払いだけ率を変えることもできます。</string>
+    <string name="send_fee_rate">手数料率</string>
+    <string name="setting_on">オン</string>
+    <string name="setting_off">オフ</string>
     <string name="setting_language">言語</string>
     <string name="protection_password">PIN またはパスワード</string>
     <string name="protection_fingerprint">PIN またはパスワードと指紋</string>
@@ -140,6 +155,32 @@
 
     <string name="more_backup">ウォレットのバックアップ</string>
     <string name="more_addresses">アドレス</string>
+    <string name="more_address_book">アドレス帳</string>
+    <string name="more_coins">コイン</string>
+    <string name="coins_empty">このウォレットにはまだコインがありません。</string>
+    <string name="coins_unavailable">コインを今は読み取れません。</string>
+    <string name="coins_note">コインを凍結すると、このウォレットの支払いから外れます。コインは引き続きあなたのもので、残高にも数えられますが、支払いには選ばれません。もう一度使うには凍結を解除してください。凍結の選択はウォレットごとに保存され、バックアップにも引き継がれます。</string>
+    <string name="coins_ordinal">トークンを含む可能性</string>
+    <string name="coins_view_only">表示のみ</string>
+    <string name="coins_ordinal_note">トークンやオーディナルを含む可能性のあるコインはここに表示されますが、常に支払いから除外されます。動かすにはトークン対応のウォレットを使ってください。</string>
+    <string name="coins_frozen_total">%1$s を凍結中、支払いから除外</string>
+    <string name="coins_frozen_unread">このウォレットの凍結リストを今は読み取れないため、凍結も解除もできません。しばらくしてからもう一度お試しください。</string>
+    <string name="coins_state_held">保留中、再確認なし</string>
+    <string name="address_book_add">送金先を追加</string>
+    <string name="address_book_edit">送金先を編集</string>
+    <string name="address_book_delete">削除</string>
+    <string name="address_book_empty">保存された送金先はまだありません。追加すると、アドレスを入力し直さずに再び支払えます。</string>
+    <string name="address_book_note">こことバックアップファイルに保存されます。秘密ではありませんが、支払う相手に表示されることはありません。</string>
+    <string name="address_book_name">名前</string>
+    <string name="address_book_kind_address">アドレス</string>
+    <string name="address_book_kind_paymail">PayMail</string>
+    <string name="address_book_address">BSV アドレス</string>
+    <string name="address_book_paymail">PayMail</string>
+    <string name="address_book_note_field">メモ（任意）</string>
+    <string name="address_book_not_saved">保存できませんでした。すでにアドレス帳にあるか、アドレス帳がいっぱいの可能性があります。</string>
+    <string name="send_from_address_book">アドレス帳</string>
+    <string name="history_note_field">メモ</string>
+    <string name="history_note_saved">保存しました</string>
     <string name="more_sweep">スイープ</string>
     <string name="more_guide">コールドウォレットのガイド</string>
     <string name="more_disclaimer">免責事項</string>
@@ -181,7 +222,7 @@
     <string name="backup_words_none">このウォレットのワードは、このスマートフォンにありません。スマートフォンには保存されていません。</string>
     <string name="backup_passphrase_note">このウォレットには25番目の単語が設定されています。それはこのスマートフォンのどこにも保存されないため、ここには表示されません。大切に保管してください。</string>
     <string name="backup_no_copy">この画面ではスクリーンショットと録画がブロックされ、ここからワードをコピーすることもできません。ただし、アクセシビリティのために画面を読み取るスマートフォン上のツールには、見えてしまう可能性があります。書き留めたら、この画面を閉じてください。</string>
-    <string name="data_wipe_notice">このアプリのデータを消去する（Android の設定、アプリ、SimplySats、ストレージ、データを消去またはストレージを消去）か、アプリをアンインストールすると、すべてのウォレットと PIN またはパスワードが消えます。ウォレットを取り戻せるのは、リカバリーワードまたはバックアップファイルだけです。レベル2のウォレットでは、ファイルにワードは入っていないため、支払えるのは紙だけです。25番目の単語がファイルに入ることはありません。</string>
+    <string name="data_wipe_notice">このアプリのデータを消去する（Android の設定、アプリ、SimplySats、ストレージ、データを消去またはストレージを消去）か、アプリをアンインストールすると、すべてのウォレットと PIN またはパスワードが消えます。ウォレットを取り戻せるのは、リカバリーワードまたはバックアップファイルだけです。レベル2のウォレットでは、ファイルにワードは入っていないため、支払えるのは紙だけです。25番目の単語がファイルに入ることはありません。新しいバージョンに更新するときは、新しいファイルをこのアプリに上書きインストールして「更新」をタップしてください。先にアンインストールしては絶対にいけません。</string>
     <string name="error_password_wrong">その PIN またはパスワードは正しくありません。</string>
     <string name="error_throttled">試行回数が多すぎます。%1$d 秒待ってから、もう一度お試しください。</string>
 
@@ -818,6 +859,7 @@
     <string name="bridge_test">テスト</string>
     <string name="bridge_remove">削除</string>
     <string name="bridge_note">onion のブリッジには、常に Tor 経由で接続します。公開ホスト上のブリッジには、「Tor なしで接続」がオンでない限り、Tor 経由で接続します。公開ホストには https が必要です。onion アドレスは http でも構いません。ブリッジには支払いません。ブロードキャストに料金がかかる場合は、使用されません。</string>
+    <string name="bridge_sable">Sable は自分で運用できるリレーブリッジで、Tor 経由で動くように作られています。Relay Federation のフォークで、ソースコードは BSL 1.1 ライセンスで公開されています。</string>
     <string name="bridge_problem_empty">ブリッジのアドレスを入力してください。</string>
     <string name="bridge_problem_no_scheme">アドレスは https:// で始まる必要があります（onion アドレスの場合は http:// でも可）。</string>
     <string name="bridge_problem_wrong_scheme">使えるのは https だけです。onion アドレスの場合は http も使えます。</string>
@@ -995,6 +1037,7 @@
     <string name="bf_words_sheet_note">初期設定ではオフです。ワードと秘密鍵を載せた PDF が、ファイルの中に入ります。ファイルにすでに入っているワードと同様に、バックアップ用パスワードで保護されます。監視専用のウォレットには追加されません。</string>
     <string name="bf_words_sheet_passphrase">25番目の単語があるウォレットでは、25番目の単語が保管されないため、シートにはワードだけがあり、秘密鍵はありません。</string>
     <string name="bf_done_sheets">ファイル内の PDF シートも、読み戻して確認しました。</string>
+    <string name="bf_frozen_unread">凍結したコインの一部を読み取れず、このバックアップには含まれていません。ウォレットが読み取れるようになったら、新しいバックアップを作成してください。</string>
     <string name="bf_tool_check">復号ツールも保存する</string>
     <string name="bf_tool_note">ファイルの確認が終わると、アプリは simplysats-decrypt という名前のフォルダーを書き込みます。中身は、Windows、Linux、macOS 用の age ツール、そのライセンス、短い使い方、各ツールの SHA-256 ハッシュです。数年後でもソフトを探さずにファイルを開けるよう、バックアップファイルと一緒に保管してください。</string>
     <string name="bf_tool_title">復号ツールを保存</string>
@@ -1185,4 +1228,10 @@
     <string name="checker_err_print_id">Print ID は ABCD-2345 のような英数字 8 文字で、0、1、I、O は使いません。</string>
     <string name="checker_err_page">ページと全ページ数は整数で、ページは全ページ数以下にしてください。</string>
     <string name="checker_err_wallet">ウォレットの印章コード（ik1 と 16 桁の 16 進数）または none を入力してください。</string>
+    <string name="bf_fresh_never">まだバックアップされていません。バックアップファイルはラベルと凍結したコインを保護します。</string>
+    <string name="bf_fresh_uptodate">ラベルと凍結したコインはバックアップされています。</string>
+    <string name="bf_fresh_changed">前回のバックアップ以降、3つのリストのうち %1$d 件が変更されました。新しいバックアップで最新の状態に保てます。</string>
+    <string name="bf_fresh_unconfirmed">前回のバックアップ以降、リストが変更された可能性があります。</string>
+    <string name="bf_fresh_when_block">前回のバックアップはおよそブロック %1$s です。</string>
+    <string name="bf_fresh_when_both">前回のバックアップは %1$s、およそブロック %2$s です。</string>
 </resources>

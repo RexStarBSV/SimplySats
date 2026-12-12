@@ -367,11 +367,11 @@ class FakeBackend(
     private fun feeNoChange() = 96L
 
     /** Fixtures: `@invalid.test` is no PayMail host, `@tor.test` turns Tor away, `@script.test` gives an output that is not an address, `@basic.test` offers only the basic destination (the host is not told). */
-    override fun preparePayMail(walletId: String, handle: String, sats: Long, direct: Boolean): Prepared {
+    override fun preparePayMail(walletId: String, handle: String, sats: Long, direct: Boolean, feePerKb: Long): Prepared {
         if (historyUnavailable) return Prepared.HistoryUnavailable
         if (handle.endsWith("@invalid.test")) return Prepared.PayMailRefused(io.github.rexstarbsv.simplysats.core.paymail.PayMailProblem.NOT_PAYMAIL)
         if (handle.endsWith("@tor.test") && !direct) return Prepared.PayMailTorRefused
-        val ready = prepare(walletId, fixtureAddress("paymail:$handle"), sats) as? Prepared.Ready ?: return prepare(walletId, fixtureAddress("paymail:$handle"), sats)
+        val ready = prepare(walletId, fixtureAddress("paymail:$handle"), sats, feePerKb) as? Prepared.Ready ?: return prepare(walletId, fixtureAddress("paymail:$handle"), sats, feePerKb)
         val q = ready.quote
         val outputs = if (handle.endsWith("@script.test")) {
             q.outputs.map { QuoteOutput("", it.sats, null, "6a0b68656c6c6f20776f726c64") }
@@ -379,11 +379,11 @@ class FakeBackend(
         return Prepared.Ready(q.copy(outputs = outputs, payMail = handle, hostNotTold = handle.endsWith("@basic.test")))
     }
 
-    override fun maxSendable(walletId: String): Long = maxOf(0L, (balance(walletId)?.proven ?: 0L) - feeNoChange())
+    override fun maxSendable(walletId: String, feePerKb: Long): Long = maxOf(0L, (balance(walletId)?.proven ?: 0L) - feeNoChange())
 
-    override fun prepare(walletId: String, address: String, sats: Long?): Prepared {
+    override fun prepare(walletId: String, address: String, sats: Long?, feePerKb: Long): Prepared {
         val proven = balance(walletId)?.proven ?: return Prepared.HistoryUnavailable
-        val amount = sats ?: maxSendable(walletId)
+        val amount = sats ?: maxSendable(walletId, feePerKb)
         if (amount <= 0) return Prepared.Insufficient(proven, sats ?: 0)
         if (amount < io.github.rexstarbsv.simplysats.core.TxBuilder.DUST_SATS) return Prepared.Dust(io.github.rexstarbsv.simplysats.core.TxBuilder.DUST_SATS)
         val dest = QuoteOutput(address, amount, seals.address(address))

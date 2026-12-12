@@ -71,6 +71,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
@@ -353,10 +354,12 @@ fun AppField(
     kind: FieldKind? = null,
     /** Words typed from paper get the show/hide toggle too (every password and PIN field has it already). */
     hideable: Boolean = false,
+    /** Takes focus (and the keyboard) when it appears, or lets the caller focus it later. */
+    focus: FieldFocus? = null,
 ) {
     val fieldKind = kind ?: if (numeric) FieldKind.PIN else if (password) FieldKind.PASSWORD else FieldKind.TEXT
     if (fieldKind.privateKeyboard) {
-        PrivateField(value, onChange, label, modifier, fieldKind, mono, error, readOnly, hideable)
+        PrivateField(value, onChange, label, modifier, fieldKind, mono, error, readOnly, hideable, focus)
         return
     }
     val c = MaterialTheme.colorScheme
@@ -364,7 +367,7 @@ fun AppField(
         value = value,
         onValueChange = onChange,
         label = { Text(label) },
-        modifier = modifier.fillMaxWidth(),
+        modifier = (if (focus != null) modifier.focusRequester(focus.requester) else modifier).fillMaxWidth(),
         singleLine = singleLine,
         readOnly = readOnly,
         isError = error != null,
@@ -519,7 +522,10 @@ fun proofLabel(state: ProofState): String = stringResource(
 fun SealView(seal: Seal, size: Dp = 40.dp, modifier: Modifier = Modifier, subject: String? = null, generic: Boolean = false) {
     var open by remember { mutableStateOf(false) }
     val label = stringResource(R.string.seal_open)
-    SealPicture(seal, size, modifier.clickable(onClickLabel = label, role = Role.Button) { open = true })
+    val host = LocalSealOpener.current
+    SealPicture(seal, size, modifier.clickable(onClickLabel = label, role = Role.Button) {
+        if (host != null) host(SealDetails(seal, subject, generic)) else open = true
+    })
     if (open) SealSheet(SealDetails(seal, subject, generic)) { open = false }
 }
 

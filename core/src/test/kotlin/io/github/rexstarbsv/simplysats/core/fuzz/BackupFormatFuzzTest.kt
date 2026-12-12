@@ -15,7 +15,7 @@ import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
 import kotlin.test.assertTrue
 
-/** Target 2: BackupFormat.decode on the record inside an opened backup file (UTF-8 JSON, depth 8, at most 20,000 values). */
+/** Target 2: BackupFormat.decode on the record inside an opened backup file (UTF-8 JSON, depth 8, at most MAX_NODES values — sized to the largest valid record). */
 class BackupFormatFuzzTest {
     private val dir = File(GoldFiles.dir(), "g9-backup/format")
     private val gold: List<String> = dir.listFiles()!!.sortedBy { it.name }.map { it.readText() }
@@ -33,9 +33,9 @@ class BackupFormatFuzzTest {
             f1.replace("\"name\": \"Everyday\"", "\"name\": \"" + "é".repeat(40) + "\""),
             f1.replace("\"created\": \"2026-12-01\"", "\"created\": \"2026-12-01\", \"x\": " + "[".repeat(8) + "]".repeat(8)),
             f1.replace("\"created\": \"2026-12-01\"", "\"created\": \"2026-12-01\", \"x\": " + "[".repeat(9) + "]".repeat(9)),
-            f1.replace("\"created\": \"2026-12-01\"", "\"created\": \"2026-12-01\", \"x\": [" + "1,".repeat(20_100) + "1]"),
+            f1.replace("\"created\": \"2026-12-01\"", "\"created\": \"2026-12-01\", \"x\": [" + "1,".repeat(BackupFormat.MAX_NODES) + "1]"),
             f1.replace("\"wallets\": [", "\"wallets\": [" + (one + ",").repeat(100)),
-            f1.replace("\"version\": 1", "\"version\": 2"),
+            f1.replace("\"version\": 1", "\"version\": 3"),
             f1.replace("\"version\": 1", "\"version\": 4294967297"),
             f1.replace("\"word_count\": 12", "\"word_count\": 4294967308"),
             f1.replace("\"name\": \"Everyday\"", "\"name\": \"" + "x".repeat(2_000_000) + "\""),

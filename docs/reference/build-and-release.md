@@ -22,7 +22,7 @@ rustup toolchain install 1.97.1 --profile minimal -t aarch64-linux-android -t ar
 `RUSTUP_AUTO_INSTALL=0` for every cargo and rustc it starts (a cargo or rustc you run by hand in `tor-shim/` is not covered), so on a machine without the toolchain it fails with
 "toolchain '1.97.1-...' is not installed" instead of fetching it.
 
-Kotlin 1.9.24, Android Gradle Plugin 8.5.2, Compose BOM 2024.06.00, Bouncy Castle 1.78.1, CameraX 1.3.4, ZXing 3.5.3,
+Kotlin 1.9.24, Android Gradle Plugin 8.5.2, Compose BOM 2024.06.00, Bouncy Castle 1.85, CameraX 1.3.4, ZXing 3.5.3,
 Arti 0.44.0.
 
 ## Modules

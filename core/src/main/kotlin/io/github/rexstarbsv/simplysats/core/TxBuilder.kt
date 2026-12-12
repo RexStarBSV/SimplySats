@@ -50,12 +50,13 @@ object TxBuilder {
      * True for a coin that may carry a 1Sat Ordinal or a token, which this wallet never pays away.
      * Ordinals ride on single satoshis. A freshly inscribed coin carries its envelope in its lock,
      * beside a P2PKH lock; once it is sent on, an ordinal is a plain P2PKH output of 1 satoshi, which
-     * only an indexer can tell from an ordinary coin. So every coin of 1 satoshi is kept, and every
-     * lock that holds a P2PKH lock and more besides: keeping an ordinary coin costs a satoshi, and
-     * spending an ordinal as a fee or as change loses it.
+     * only an indexer can tell from an ordinary coin. So every coin of 1 satoshi or less is kept, and
+     * every lock that holds a P2PKH lock and more besides: keeping an ordinary coin costs a satoshi,
+     * and spending an ordinal as a fee or as change loses it. The satoshi floor here is the same one
+     * the sweep path keeps clear of ([io.github.rexstarbsv.simplysats.core.sweep.SweepBuilder.spendable]).
      */
     fun mayCarryAnOrdinal(utxo: Utxo): Boolean =
-        utxo.valueSats == 1L || (utxo.scriptPubKey.size > 25 && holdsP2pkh(utxo.scriptPubKey))
+        utxo.valueSats <= 1L || (utxo.scriptPubKey.size > 25 && holdsP2pkh(utxo.scriptPubKey))
 
     /** Whether a P2PKH lock (OP_DUP OP_HASH160 <20 bytes> OP_EQUALVERIFY OP_CHECKSIG) sits anywhere in [script]. */
     private fun holdsP2pkh(script: ByteArray): Boolean =

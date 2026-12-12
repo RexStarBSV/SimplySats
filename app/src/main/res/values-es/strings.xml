@@ -30,6 +30,7 @@
     <string name="channel_beta">beta</string>
     <string name="channel_stable">estable</string>
     <string name="check_newer">Buscar una versión más reciente</string>
+    <string name="check_newer_keep">Instale el archivo nuevo encima de esta aplicación y toque Actualizar. No desinstale SimplySats antes, y no borre sus datos: ambas cosas borran todos los monederos de este teléfono. Solo sus palabras de recuperación devuelven un monedero.</string>
     <string name="check_newer_body">Esto abre la página de versiones en el navegador de su teléfono. El navegador no está cubierto por el ajuste de Tor de la app y el sitio verá su conexión. SimplySats no envía nada.</string>
     <string name="check_newer_open">Abrir</string>
     <string name="check_newer_copy">Copiar enlace</string>
@@ -63,6 +64,8 @@
     <string name="history">Historial</string>
     <string name="wallets">Monederos</string>
     <string name="add_wallet">Añadir o restaurar un monedero</string>
+    <string name="more_switch_wallet">Cambiar de monedero</string>
+    <string name="more_group_wallet">Monedero</string>
     <string name="balance_proven">Saldo comprobado</string>
     <string name="balance_hidden">Oculto</string>
     <string name="balance_reported">%1$s informado, aún no comprobado</string>
@@ -75,6 +78,8 @@
     <string name="scan_not_recognised_basic">Esto no es una dirección BSV, un enlace de pago ni una clave en papel. No se hizo nada.</string>
     <string name="scan_no_waiting_send">Este es un fotograma de una respuesta del dispositivo firmante, pero no hay ningún pago esperándola. Primero inicia el pago y luego escanea la respuesta.</string>
     <string name="request_amount">Solicitar un importe</string>
+    <string name="request_frame_label">Solicitando</string>
+    <string name="present_double_tap_to_close">Toca dos veces para cerrar</string>
     <string name="new_address">Nueva dirección</string>
     <string name="guard_title">No hay más direcciones nuevas</string>
     <string name="guard_body">Una restauración desde tus palabras busca 20 direcciones más allá de la última dirección usada por un pago comprobado, y un pago a una dirección más lejana podría pasar inadvertido. Estas 20 direcciones ya se entregaron y aún no se han pagado. Reutiliza una de ellas; no hay forma de saltarse este límite.</string>
@@ -89,6 +94,7 @@
     <string name="notice_no_headers">No se puede verificar ahora. Esta es la última cifra comprobada, de hace %1$s. Nada nuevo se marca como comprobado.</string>
     <string name="notice_no_headers_never">No se puede verificar ahora, y aún no se ha comprobado nada.</string>
     <string name="notice_clock">Revisa el reloj de este teléfono. Su fecha está lejos de la de la cadena, por lo que no se pueden verificar los pagos.</string>
+    <string name="notice_clock_far_behind">Ajusta la fecha y la hora de este teléfono con precisión y vuelve a intentarlo. Están tan atrasadas que no se pueden comprobar nuevos bloques.</string>
     <string name="notice_checkpoint">Falta el punto de control de encabezados. Esta compilación aún no puede verificar pagos en esta red.</string>
     <string name="notice_incomplete">La última comprobación no pudo leerlo todo. Estas cifras son el último resultado completo, de hace %1$s.</string>
     <string name="notice_incomplete_never">La última comprobación no pudo leerlo todo, así que aún no se muestra ningún saldo.</string>
@@ -130,6 +136,15 @@
     <string name="setting_unit">Unidad</string>
     <string name="setting_protection">Protección</string>
     <string name="setting_theme">Tema</string>
+    <string name="setting_haptics">Vibración</string>
+    <string name="setting_fee">Comisión</string>
+    <string name="fee_standard">Estándar (0.5 sat/byte)</string>
+    <string name="fee_priority">Prioridad (1 sat/byte)</string>
+    <string name="fee_maximum">Máxima (2 sat/byte)</string>
+    <string name="fee_note">La tasa de comisión de red con la que se planifica cada pago. Estándar es la tasa habitual y casi siempre basta para que un pago avance; una tasa más alta cuesta un poco más y solo ayuda si un pago no se confirma. También puedes cambiar la tasa para un solo pago en su revisión.</string>
+    <string name="send_fee_rate">Tasa de comisión</string>
+    <string name="setting_on">Activada</string>
+    <string name="setting_off">Desactivada</string>
     <string name="setting_language">Idioma</string>
     <string name="protection_password">PIN o contraseña</string>
     <string name="protection_fingerprint">PIN o contraseña, y huella digital</string>
@@ -140,6 +155,32 @@
 
     <string name="more_backup">Copia del monedero</string>
     <string name="more_addresses">Direcciones</string>
+    <string name="more_address_book">Libreta de direcciones</string>
+    <string name="more_coins">Monedas</string>
+    <string name="coins_empty">Este monedero aún no tiene monedas.</string>
+    <string name="coins_unavailable">Las monedas no se pueden leer en este momento.</string>
+    <string name="coins_note">Congelar una moneda la mantiene fuera de los gastos de este monedero. Sigue siendo tuya y sigue contando en tu saldo; simplemente nunca se elige para pagar. Descongélala para volver a gastarla. Tus decisiones de congelación se guardan por monedero y viajan en tu copia de seguridad.</string>
+    <string name="coins_ordinal">Puede llevar un token</string>
+    <string name="coins_view_only">Solo lectura</string>
+    <string name="coins_ordinal_note">Una moneda que puede llevar un token u ordinal se muestra aquí pero siempre se mantiene fuera de los gastos. Usa un monedero compatible con tokens para moverla.</string>
+    <string name="coins_frozen_total">%1$s congelado, fuera de los gastos</string>
+    <string name="coins_frozen_unread">La lista de monedas congeladas de este monedero no se puede leer en este momento, así que no se puede congelar ni descongelar nada. Inténtalo de nuevo en un momento.</string>
+    <string name="coins_state_held">Retenida, no verificada de nuevo</string>
+    <string name="address_book_add">Añadir destinatario</string>
+    <string name="address_book_edit">Editar destinatario</string>
+    <string name="address_book_delete">Eliminar</string>
+    <string name="address_book_empty">Aún no hay destinatarios guardados. Añade uno para volver a pagarle sin escribir la dirección de nuevo.</string>
+    <string name="address_book_note">Se guarda aquí y en tu archivo de copia de seguridad. No es un secreto, pero nunca se muestra a quien pagas.</string>
+    <string name="address_book_name">Nombre</string>
+    <string name="address_book_kind_address">Dirección</string>
+    <string name="address_book_kind_paymail">PayMail</string>
+    <string name="address_book_address">Dirección BSV</string>
+    <string name="address_book_paymail">PayMail</string>
+    <string name="address_book_note_field">Nota (opcional)</string>
+    <string name="address_book_not_saved">No se pudo guardar. Puede que ya esté en la libreta o que esté llena.</string>
+    <string name="send_from_address_book">Libreta de direcciones</string>
+    <string name="history_note_field">Nota</string>
+    <string name="history_note_saved">Guardado</string>
     <string name="more_sweep">Barrido</string>
     <string name="more_guide">Guía del monedero frío</string>
     <string name="more_disclaimer">Aviso legal</string>
@@ -181,7 +222,7 @@
     <string name="backup_words_none">Este monedero no tiene palabras en este teléfono. El teléfono no las guarda.</string>
     <string name="backup_passphrase_note">Este monedero tiene una palabra 25. No se guarda en ningún lugar de este teléfono, por eso no se muestra aquí. Guárdala bien.</string>
     <string name="backup_no_copy">La pantalla bloquea las capturas y la grabación, y estas palabras no se pueden copiar desde aquí. Una herramienta del teléfono que lea la pantalla por accesibilidad aún podría verlas. Anótalas y cierra esta pantalla.</string>
-    <string name="data_wipe_notice">Si borras los datos de esta app (Ajustes de Android, Aplicaciones, SimplySats, Almacenamiento, Borrar datos o Borrar almacenamiento) o la desinstalas, se borran todos los monederos y tu PIN o contraseña. Solo tus palabras de recuperación o un archivo de copia de seguridad recuperan un monedero. En un monedero de nivel 2 el archivo no contiene palabras, así que solo el papel puede gastar; una palabra 25 nunca está en el archivo.</string>
+    <string name="data_wipe_notice">Si borras los datos de esta app (Ajustes de Android, Aplicaciones, SimplySats, Almacenamiento, Borrar datos o Borrar almacenamiento) o la desinstalas, se borran todos los monederos y tu PIN o contraseña. Solo tus palabras de recuperación o un archivo de copia de seguridad recuperan un monedero. En un monedero de nivel 2 el archivo no contiene palabras, así que solo el papel puede gastar; una palabra 25 nunca está en el archivo. Si va a actualizar a una versión más reciente, instale el archivo nuevo encima de esta aplicación y toque Actualizar: nunca la desinstale antes.</string>
     <string name="error_password_wrong">Ese PIN o contraseña no es correcto.</string>
     <string name="error_throttled">Demasiados intentos. Espera %1$d segundos e inténtalo de nuevo.</string>
 
@@ -826,6 +867,7 @@
     <string name="bridge_test">Probar</string>
     <string name="bridge_remove">Quitar</string>
     <string name="bridge_note">Un puente onion siempre se alcanza por Tor. Un puente en un host público se alcanza por Tor salvo que Conectar sin Tor esté activado. Un host público necesita https; una dirección onion puede usar http. Al puente nunca se le paga: si cobra por difundir, se omite.</string>
+    <string name="bridge_sable">Sable es un puente de retransmisión que puede ejecutar usted mismo, hecho para funcionar a través de Tor. Es una bifurcación de Relay Federation y su código fuente es público bajo la licencia BSL 1.1.</string>
     <string name="bridge_problem_empty">Escribe la dirección de tu puente.</string>
     <string name="bridge_problem_no_scheme">La dirección debe empezar por https:// (o http:// para una dirección onion).</string>
     <string name="bridge_problem_wrong_scheme">Solo se usa https, o http para una dirección onion.</string>
@@ -1009,6 +1051,7 @@
     <string name="bf_words_sheet_note">Desactivado por defecto. Un PDF con tus palabras y la clave privada va dentro del archivo. Está protegido por la contraseña de copia, igual que las palabras que ya están en el archivo. Nunca se añade para un monedero solo de observación.</string>
     <string name="bf_words_sheet_passphrase">Para un monedero con una palabra 25, la hoja tiene las palabras y no la clave privada, porque la palabra 25 no se guarda.</string>
     <string name="bf_done_sheets">Las hojas PDF del archivo también se releyeron y se comprobaron.</string>
+    <string name="bf_frozen_unread">Algunas monedas que congelaste no se pudieron leer y no están en esta copia. Haz una copia nueva cuando la cartera pueda leerlas.</string>
     <string name="bf_tool_check">Guardar también la herramienta de descifrado</string>
     <string name="bf_tool_note">Una vez comprobado el archivo, la app escribe una carpeta llamada simplysats-decrypt con la herramienta age para Windows, Linux y macOS, su licencia, una guía breve y los hashes SHA-256 de las herramientas. Guárdala junto al archivo de copia, para poder abrir el archivo dentro de años sin buscar software.</string>
     <string name="bf_tool_title">Guardar la herramienta de descifrado</string>
@@ -1199,4 +1242,10 @@
     <string name="checker_err_print_id">Un Print ID tiene 8 letras y dígitos, como ABCD-2345, sin 0, 1, I ni O.</string>
     <string name="checker_err_page">La página y el total de páginas son números enteros, y la página no supera el total.</string>
     <string name="checker_err_wallet">Escribe el código del sello del monedero (ik1 y 16 dígitos hex) o none.</string>
+    <string name="bf_fresh_never">Aún sin copia de seguridad. Un archivo de copia guarda tus etiquetas y monedas congeladas.</string>
+    <string name="bf_fresh_uptodate">Tus etiquetas y monedas congeladas están respaldadas.</string>
+    <string name="bf_fresh_changed">%1$d de tus 3 listas cambiaron desde tu última copia. Una nueva copia las mantiene al día.</string>
+    <string name="bf_fresh_unconfirmed">Tus listas pueden haber cambiado desde tu última copia.</string>
+    <string name="bf_fresh_when_block">Última copia alrededor del bloque %1$s.</string>
+    <string name="bf_fresh_when_both">Última copia el %1$s, alrededor del bloque %2$s.</string>
 </resources>

@@ -3,6 +3,7 @@
 package io.github.rexstarbsv.simplysats.core.ledger
 
 import io.github.rexstarbsv.simplysats.core.Chain
+import io.github.rexstarbsv.simplysats.core.HeaderStore
 import io.github.rexstarbsv.simplysats.core.Hex
 import io.github.rexstarbsv.simplysats.core.Keygen
 import io.github.rexstarbsv.simplysats.core.Transport
@@ -33,9 +34,12 @@ enum class Notice {
     /** No header source answered: the last proven figure stays, with its age, and nothing new is marked proven. */
     NO_HEADERS,
 
-    /** This phone's date is far behind or far ahead of the chain's. */
+    /** This phone's date is far behind or far ahead of the chain's. Advisory: confirmations still show. */
     CLOCK_BEHIND,
     CLOCK_AHEAD,
+
+    /** This phone's date is so far behind real time that no source can extend the chain: set the clock and retry. */
+    CLOCK_FAR_BEHIND,
 
     /** The app ships no header checkpoint for this network yet, so nothing can be proven. */
     CHECKPOINT_MISSING,
@@ -128,6 +132,7 @@ class WalletLedger(
 ) {
     private var state: LedgerState
     private var notice = Notice.NONE
+    private var clockNotice = Notice.NONE                // a wrong device clock rides along a finished pass, it never ends it
     private var running = false
     private var sources = SourceNotes()
     @Volatile private var cancelled = false
@@ -167,7 +172,28 @@ class WalletLedger(
     /** What the screens read. Never waits for a pass: only the short updates of the state share this lock. */
     fun snapshot(): LedgerSnapshot {
         val missing = headers.start() is HeaderStart.CheckpointMissing
-        return synchronized(lock) { LedgerSnapshot(held(overlaid(state)), if (missing && (notice == Notice.NONE || notice == Notice.PARTIAL)) Notice.CHECKPOINT_MISSING else notice, running, clock(), sources, shownSetAside()) }
+        return synchronized(lock) { LedgerSnapshot(heldOverlaid(), if (missing && (notice == Notice.NONE || notice == Notice.PARTIAL)) Notice.CHECKPOINT_MISSING else notice, running, clock(), sources, shownSetAside()) }
+    }
+
+    private class HeldKey(val state: LedgerState, val store: HeaderStore?, val tip: String?)
+    private var heldKey: HeldKey? = null
+    private var heldValue: LedgerState? = null
+
+    /**
+     * [held] of [overlaid] of the state, kept while the state, the header store and its tip are the same ones: the
+     * answer depends on nothing else (a header at a height cannot change without the tip changing). Call under [lock].
+     */
+    private fun heldOverlaid(): LedgerState {
+        val s = state
+        val store = (headers.start() as? HeaderStart.Ready)?.store
+        val tip = store?.tip?.hashHex()
+        val k = heldKey
+        val v = heldValue
+        if (k != null && v != null && k.state === s && k.store === store && k.tip == tip) return v
+        val made = held(overlaid(s))
+        heldKey = HeldKey(s, store, tip)
+        heldValue = made
+        return made
     }
 
     /**
@@ -301,7 +327,10 @@ class WalletLedger(
      */
     fun checkWithSecondSource(
         check: (LookupEngine, List<CheckCoin>) -> Map<Pair<String, Int>, CoinVerdict>? = { e, c -> SecondSourceCheck.check(e, c, heldTip()) },
-    ): SecondSourceOutcome {
+    ): SecondSourceOutcome = synchronized(runLock) {
+        // The one LookupEngine is shared with refresh()/restore(); hold runLock (as they do) so a concurrent balance refresh
+        // and a second-source check cannot clobber the engine's per-request volatile state (cancel flag, server and elapsed
+        // figures) or cancel each other.
         val coins = snapshot().state.coins
         if (coins.isEmpty()) return SecondSourceOutcome.NoCoins
         val asked = coins.map { c ->
@@ -420,7 +449,7 @@ class WalletLedger(
     }
 
     private fun finish(n: Notice): LedgerSnapshot = synchronized(lock) {
-        notice = n
+        notice = if (n == Notice.NONE && clockNotice != Notice.NONE) clockNotice else n
         running = false
         wasCancelled = cancelled
         finishedAt = clock()
@@ -439,13 +468,20 @@ class WalletLedger(
         checkedReceive = 0
         checkedChange = 0
         cancelled = false
+        clockNotice = Notice.NONE
         val start = headers.start()
         if (start !is HeaderStart.Ready) return finish(Notice.CHECKPOINT_MISSING)
         when (val s = headers.sync(clock() / 1000)) {
             SyncOutcome.NoSource -> return finish(Notice.NO_HEADERS)
-            SyncOutcome.ClockBehind -> return finish(Notice.CLOCK_BEHIND)
-            SyncOutcome.ClockAhead -> return finish(Notice.CLOCK_AHEAD)
-            is SyncOutcome.Synced -> s.reorganizedFrom?.let { fork -> takeBack(fork) }
+            is SyncOutcome.Synced -> {
+                s.reorganizedFrom?.let { fork -> takeBack(fork) }
+                clockNotice = when (s.clock) {
+                    ClockState.FAR_BEHIND -> Notice.CLOCK_FAR_BEHIND
+                    ClockState.BEHIND -> Notice.CLOCK_BEHIND
+                    ClockState.AHEAD -> Notice.CLOCK_AHEAD
+                    ClockState.OK -> Notice.NONE
+                }
+            }
         }
         if (wipe) {
             mutate { LedgerState(secret = it.secret, restorePending = true) }

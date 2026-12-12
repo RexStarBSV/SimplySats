@@ -1,7 +1,11 @@
 # <img src="docs/icon.png" width="36" alt=""> SimplySats
 
-> **Beta.** SimplySats 0.1.0-rc1 is a release candidate for testing. Use small amounts only, keep your recovery words on
-> paper, and try a restore before you trust it with more. [Release notes](docs/release-notes/0.1.0-rc1.md).
+> **Beta.** SimplySats 0.1.0-rc2 is a release candidate for testing. Use small amounts only, keep your recovery words on
+> paper, and try a restore before you trust it with more. [Release notes](docs/release-notes/0.1.0-rc2.md).
+>
+> **Already running an earlier version? Install the new APK OVER the old app and tap Update. Do NOT uninstall it first,
+> and do NOT clear its data: either one erases every wallet on the phone, and only your recovery words bring them back.**
+> Full steps: [Updating and migrating](docs/guide/updating.md).
 >
 > Audits and bug reports are encouraged. Open an issue for a bug. For a security problem, follow
 > [Reporting a security issue](#reporting-a-security-issue) instead of opening a public issue.
@@ -280,7 +284,7 @@ and sends nothing) the fingerprint library's biometric permissions and `io.githu
 
 A step-by-step guide for non-technical readers: [Installing SimplySats](docs/guide/install.md). When a new beta arrives: [Updating and migrating](docs/guide/updating.md).
 
-Release notes for the current candidate: [0.1.0-rc1](docs/release-notes/0.1.0-rc1.md).
+Release notes for the current candidate: [0.1.0-rc2](docs/release-notes/0.1.0-rc2.md).
 
 ### Latest release
 
@@ -369,7 +373,7 @@ shows what it found, and sweeps the BSV into your SimplySats wallet. See
 
 ## Screens
 
-Pictures are from a Galaxy Note20 Ultra in dark mode, with sample data. The app also has a light theme. The last three show the printed paper pages.
+Pictures are from a Galaxy Note20 Ultra in dark mode, with sample data. The app also has a light theme. Three of them show the printed paper pages (the backup sheet and the two cards).
 
 <table>
 <tr><td valign="top" width="33%"><img src="docs/screens/01-home.png" width="220" alt="Home"><br><b>Home</b><br>The proven balance, the amount that is reported but not yet proven, and your receive address as a QR code. The seal under the code lets you compare the address with the one on paper. Press and hold to scan.</td><td valign="top" width="33%"><img src="docs/screens/02-set-up.png" width="220" alt="Set up a wallet"><br><b>Set up a wallet</b><br>Five ways to begin: a new wallet, restore from words, import from SimplyCash, restore from a backup file, or watch a wallet from its public key. Nothing can receive money until the backup is proven.</td><td valign="top" width="33%"><img src="docs/screens/03-your-words.png" width="220" alt="Your words"><br><b>Your words</b><br>The 24 words of a new wallet are shown once, with the path line and a seal. You write them on paper. On a real phone this screen blocks screenshots; this picture uses sample words.</td></tr>
@@ -379,6 +383,7 @@ Pictures are from a Galaxy Note20 Ultra in dark mode, with sample data. The app 
 <tr><td valign="top" width="33%"><img src="docs/screens/13-backup-file.png" width="220" alt="Backup file"><br><b>Backup file</b><br>A second copy of your wallets, locked with a backup password, as an age file you can open on any computer.</td><td valign="top" width="33%"><img src="docs/screens/14-change-cold-level.png" width="220" alt="Change cold level"><br><b>Change cold level</b><br>Moves a wallet to a colder level without moving coins or changing addresses.</td><td valign="top" width="33%"><img src="docs/screens/15-unlock.png" width="220" alt="Unlock"><br><b>Unlock</b><br>Your PIN or password. Each wrong try waits longer than the one before.</td></tr>
 <tr><td valign="top" width="33%"><img src="docs/screens/16-about.png" width="220" alt="About and licences"><br><b>About and licences</b><br>The app's package name, version, signing certificate and file fingerprints and its own Inkan seal, to compare with the release page. A copy of the app cannot vouch for itself, so the check that matters is the APK before you install it. This picture is from a test build, so its values differ from a release.</td><td valign="top" width="33%"><img src="docs/screens/17-inkan-checker.png" width="220" alt="Inkan Checker"><br><b>Inkan Checker</b><br>Type a kind and some data, or a Print ID and page number, and see the seal and code as you type, to compare with a seal on paper or on another screen.</td><td valign="top" width="33%"><img src="docs/screens/18-paper-backup-sheet.png" width="220" alt="Paper backup sheet"><br><b>Paper backup sheet</b><br>The sheet you write your words on: empty boxes, the path line, the wallet seal, a small label under each seal saying its kind and what it covers, and at the foot a Print ID, the page number and a page seal.</td></tr>
 <tr><td valign="top" width="33%"><img src="docs/screens/19-paper-watch-card.png" width="220" alt="Watch-only card"><br><b>Watch-only card</b><br>The card to keep with the sheet. It lets a phone watch the wallet and compare its seal; it cannot spend.</td><td valign="top" width="33%"><img src="docs/screens/20-paper-receive-card.png" width="220" alt="Receive card"><br><b>Receive card</b><br>A card with the full address to hand to a payer, so its address seal can be recreated from the paper. Its Print ID and page seal never carry the wallet seal.</td></tr>
+<tr><td valign="top" width="33%"><img src="docs/screens/21-show-to-payer.png" width="220" alt="Show to payer"><br><b>Show to payer</b><br>After you request an amount, a full-screen view you turn to the payer: the amount and the QR code only, in a green frame with a soft ripple. Your balance, wallet name, seals and route are not shown. Double-tap to close.</td></tr>
 </table>
 
 A standalone Inkan Checker app, for checking seals without a wallet, is planned for the Inkan repository at <https://github.com/RexStarBSV/Inkan>. It is not available yet; the checker in this app and the Inkan web verifier do the same job today.
@@ -393,7 +398,8 @@ translations are new, and the app says so. The BIP 39 words of a new wallet are 
 ## Reporting a security issue
 
 Please report security issues privately, through GitHub's private vulnerability reporting on this repository
-(Security, then Report a vulnerability). Do not open a public issue for a security problem. Include the version or
+(Security, then Report a vulnerability). If you cannot use it, email **SimplySats@protonmail.com** (or the author at
+**RexStarBSV@protonmail.com**). Do not open a public issue for a security problem. Include the version or
 commit, what you found and how to reproduce it. Never send your words, keys or a backup file that holds real coins.
 See [SECURITY.md](SECURITY.md).
 

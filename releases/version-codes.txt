@@ -2,3 +2,4 @@
 # The code of every later release is strictly greater than the one before. Android refuses an install whose code is lower.
 # The build checks this file against app/build.gradle.kts (VersionCodeOrderTest).
 0.1.0-rc1 1
+0.1.0-rc2 2

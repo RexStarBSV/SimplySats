@@ -20,6 +20,9 @@ sample, if a ledger row has no sample, or if a gold file has no line or changed 
 | `settings/fiat` | 1 | 2026-12-05 | `Vault.readFiat`, `Vault.writeFiat` with `FiatRecord` |
 | `settings/throttle` | 1 | 2026-12-05 | `SealedThrottleStore.load` with `DeviceSeal` |
 | `settings/network` | 1 | 2026-12-05 | `FileNetworkStore.load` with `DeviceSeal` |
+| `settings/addressbook` | 1 | 2026-12-09 | `VaultAddressBook.load` with `DeviceSeal` |
+| `settings/txnotes` | 1 | 2026-12-09 | `VaultTxNotes.load` with `DeviceSeal` |
+| `frozen coins` | 1 | 2026-12-10 | `VaultFrozenCoins.load` with `DeviceSeal` |
 | `scan state` | 1 | 2026-12-05 | `LedgerStore.load` with `DeviceSeal` |
 | `settings/network plain` | 1 | 2026-12-05 | `FileNetworkStore.load` (read once, then sealed in place) |
 | `scan state plain` | 1 | 2026-12-05 | `LedgerStore.load` (read once, then sealed in place) |
@@ -117,6 +120,17 @@ What each one is (all under the app's private files folder, none in any backup):
   are read once, written sealed (the same path is replaced whole, so no moment holds both; the counters are written first and the
   preferences removed after, so a stop between the two leaves both and the next read removes the old), and never written again.
   Not in the backup file. Samples R1 to R5 in `g6-storage.json` (`sealed_records`).
+- `settings/addressbook` and `settings/txnotes`, version 1 of the same sealed record (2026-12-09): one sealed, padded record each,
+  sizes 16 KiB, 128 KiB or 1 MiB (address book) and 16 KiB, 128 KiB or 2 MiB (transaction notes), the smallest that holds the
+  payload. The payload is `{"v":1,"items":[...]}`: the non-secret payees (kind, value, label, note) or transaction notes (txid,
+  note). A record that does not open reads as an empty list and is kept as `<path>.unreadable-<millis>` (one copy) before the next
+  save; a Keystore that does not answer reads as empty and refuses the save. Samples R6 and R7 in
+  `g6-storage.json`.
+- `frozen coins`, version 1 (2026-12-10): one sealed, padded record per wallet at `frozen/<id>/coins`, beside that wallet's
+  scan state and under the same seal, sizes 16 KiB, 128 KiB or 1 MiB (the worst case is `MAX_FROZEN` = 10000 outpoints). The
+  payload is `{"v":1,"items":[{"txid","vout"},...]}`: the outpoints the wallet keeps out of its spends. Unlike the address book,
+  a record that does not open reads as **Unreadable**, not empty, so a spend fails closed rather than offer a coin whose freeze
+  cannot be confirmed; a Keystore that does not answer still refuses the save. Sample R8 in `g6-storage.json`.
 - `current.txt` holds the id of the wallet last shown. It is a random id and nothing else, and has no version.
 
 The restore constants (`m/44'/0'/0'`, chains 0 and 1, P2PKH, compressed keys, address version `0x00`, gap limit 20,
@@ -157,6 +171,7 @@ Formats a person takes off the phone. They are not stored by the app; `StorageGo
 | Name | Version | Date | Read by |
 |---|---|---|---|
 | `backup file` | 1 | 2026-12-01 | `Age.decrypt` (age-encryption.org/v1, one scrypt recipient, logN up to 22) and `BackupFormat.decode` |
+| `backup file` | 2 | 2026-12-09 | adds the optional `address_book`, `tx_notes` and `frozen_coins` sections; written as version 2 only when that data is present |
 | `backup file v1: optional attachments field` | 1 | 2026-12-01 | `BackupFormat.decode` (an older v1 reader ignores the field, as it ignores any unknown field) |
 | `backup file v1: optional level 2 word shape` | 1 | 2026-12-02 | `BackupFormat.decode` (an older v1 reader ignores the two fields, as it ignores any unknown field) |
 | `level 3 wire format` | 1 | 2026-12-01 | `SignerWire` (the six payloads) and `AnimatedQr` / `FrameCollector` (the transport) |
@@ -187,6 +202,18 @@ Formats a person takes off the phone. They are not stored by the app; `StorageGo
   reader ignores them there. The seal short code stays as it was. Sample: `g9-backup/format/f7-level2-shape.json` and
   `g9-backup/writer/w8-level2-shape-n10.age`; every earlier sample is unchanged, byte for byte (`writer/writer.json`, the list of the
   writer files, gained one entry, and the folder's `README.md` counts were corrected).
+- `backup file v2: address book and transaction notes` (2026-12-09). The record gains two optional top-level sections after
+  `attachments`: `address_book` (each entry `{"kind": "address"|"paymail", "value", "label", "note"?}`) and `tx_notes`
+  (each `{"txid": <64 lower-case hex>, "note"}`). The writer emits `"version": 2` only when either section is present, so a
+  backup with neither stays version 1 and an older app reads it unchanged; a backup that does carry them makes an older app refuse
+  the whole file (`TOO_NEW`) rather than drop the new data silently. Both sections are written sorted (address_book by value then
+  label, tx_notes by txid) so the bytes are reproducible, and an entry a reader cannot take is counted, never fatal, the same as
+  `attachments`. Sample: `g9-backup/format/f8-address-book.json`; every earlier sample is unchanged, byte for byte.
+- `backup file v2: frozen coins` (2026-12-09). The record gains a third optional top-level section, `frozen_coins`: each entry
+  `{"txid": <64 lower-case hex>, "vout": <integer >= 0>}`, a coin the wallet keeps out of spends. It follows the same v2 rules as
+  the address book: the writer emits `"version": 2` only when the section (or another v2 section) is present, the list is written
+  sorted by `(txid, vout)` and de-duplicated so the bytes are reproducible, and an outpoint a reader cannot take is counted
+  (`damagedFrozen`), never fatal. Sample: `g9-backup/format/f9-frozen-coins.json`; every earlier sample is unchanged, byte for byte.
 - `level 3 wire format`, version 1 (2026-12-01; made and reproduced by the compatible offline signer, vectors in
   `g10-signer/`). What a phone and an offline signer show each other as animated QR. Every payload has `"v"` (the JSON integer 1) and
   `"type"`; a reader refuses another `v`, a `v` that is not a JSON integer, an unknown or missing member and a type not listed. Canonical JSON
@@ -245,10 +272,14 @@ Removed 2026-12-05, because only the two test phones ever ran a build that wrote
 | `g6-storage.json` | `d0830bd236b898898b69436a02b0da496043cdb254883e1eac5a96800e7f7d01` | 2026-12-05 | Changed (the user's own fiat rate is kept sealed in the vault, so a new `settings/fiat` format): sample vault S6 (a PIN lock whose lock key seals a rate, beside a level 2 and a watch-only wallet). Nothing before it changes: the file only gained S6, and S1 to S5 are byte for byte what they were. |
 | `g6-storage.json` | `2a649791877cad6b70ad749c30db42e0c2f766368c83b2b4ec595488dad78a60` | 2026-12-05 | Changed (what a person inspecting the phone could read about the wallet's history and use is sealed): the scan state, the network choices and the unlock counters become sealed, padded records (`settings/throttle`, `settings/network`, `scan state`, version 1), and the plain files of earlier builds (`settings/network plain`, `scan state plain`) are read once and sealed. A new top-level list `sealed_records` holds samples R1 to R5. Nothing before it changes: `snapshots` and `prefs_snapshots` are byte for byte what they were. |
 | `g6-storage.json` | `d917422adfe74f2d7826a9c86b19452dc01e7bf2ae1c0fec9c2d9b05f0b3e2cb` | 2026-12-05 | Changed (only the two test phones ever ran an earlier build, so the formats of those builds are no longer read): samples S1 to S3 (`lock.json` version 1, seeds with `wrapKey` v2) and the throttle counter sample P1 (version 1) were removed. S4 to S6 and P2 and the sealed record samples are byte for byte what they were. |
+| `g6-storage.json` | `c08b9e36ff4f21dcc2be04a03aa355881d4321a227f1882ac8475ee99b316894` | 2026-12-09 | Changed (the saved address book and transaction notes are sealed records): added samples R6 and R7 (`settings/addressbook`, `settings/txnotes`, version 1). Nothing before it changes, byte for byte. |
+| `g6-storage.json` | `bf84d85cd3550f8ba06ce3bb132b68e17a6fea36811db9a7e8f4905601820a20` | 2026-12-10 | Changed (the frozen coins are a sealed per-wallet record): added sample R8 (`frozen coins` version 1). Nothing before it changes, byte for byte. |
 | `g11-sheet-page.json` | `377e35fe629d28077b062a75ac247f544f9e3221f9ba7ad346dfc360b35e2e8e` | 2026-12-05 | Entered as frozen (2026-12-05: every paper backup page is individually marked, so copies and pages can be told apart and a swapped or altered page is spotted). The Print ID of a print job (SHA-256 of `simplysats/print-id/v1`, the wallet seal code or `none`, the UTC time to the second and 8 random bytes, 8 characters shown XXXX-XXXX) and the page seal of every page (Inkan kind `sheet page/v1`, data `print=XXXX-XXXX|page=n|of=m|wallet=ref`) for the 10 wallets of `g6-seals.json`, with fixed times and bytes. No word, key or secret is an input and nothing is stored. Made by `generators/gen_g11_sheet_page.py` with hashlib only; `PrintIdTest` reproduces every value through the app code. |
 | `g11-sheet-page.json` | `526cbfeeb80c0e0dd2cb593220a556a41e66d2445c70f723d9c2425ca1001f9e` | 2026-12-05 | Changed (2026-12-05, Print ID wording: every paper backup page is individually marked). A receive card prints no wallet seal and goes to payers, so its Print ID and page seal use `wallet=none` for every wallet: new list `receive_cards` (10 vectors). Every page seal vector now carries `pixels_sha256`, the SHA-256 of the 128x128x3 pixels the Inkan engine draws for kind `sheet page/v1`, because the picture depends on the kind; made by `gradle :core:writeG11Pixels` and the second step of `generators/gen_g11_sheet_page.py`. The header gained `print_id_text`, `receive_card` and `pixels`. Every `prints` and `extra_pages` vector is unchanged (same Print IDs, anchors and short codes). |
 | `g11-sheet-page.json` | `90b1a1eb86c5442745d700f02ddeedc150fef86872d8c5b39b218095477350af` | 2026-12-05 | Changed (2026-12-05: the paper page seal is not yet released, so it takes a short namespaced Inkan kind that follows the BRC-145 `namespace:name[@tier]` form and asks the least typing in the Inkan Checker). Kind `sheet page/v1` becomes `ss:page` (namespace `ss` is SimplySats, default tier, no suffix; a later change to the derivation gets a new kind such as `ss:page2`, never an in-place change). Data `print=XXXX-XXXX\|page=n\|of=m\|wallet=ref` becomes `ID\|n\|m\|ref`: the 8 Print ID characters without the hyphen, decimal page and count, and the 16 lower-case hex characters after `ik1` or `-` for none. The Print ID derivation, every Print ID and every printed label are unchanged; every page seal data string, anchor, short code and pixel hash changed. Made by `generators/gen_g11_sheet_page.py` and `gradle :core:writeG11Pixels`. |
 | `g9-backup/SHA256SUMS` | `f990122c6427f8bfb77a7b589052646516c45f79c6cf9d2955108dcb2d7d4c0b` | 2026-12-06 | Changed (fix: a level 2 wallet with a 25th word goes into a backup file with its xpub and no seal code, the same as a words record with a 25th word): `format/f7-level2-shape.json` wallet "Zed" and `writer/w8-level2-shape-n10.age` lose the `seal` field. The reader already accepts a watch record without a seal. |
+| `g9-backup/SHA256SUMS` | `6a4818f029fc0329e4902b0f37a10ec3c51977451484960ba418635305d930d1` | 2026-12-09 | Changed (backup format v2): added `format/f8-address-book.json`, a version 2 record carrying the optional `address_book` and `tx_notes` sections. `writer/writer.json` notes the v2 sample. Every earlier sample is unchanged, byte for byte. |
+| `g9-backup/SHA256SUMS` | `e17e1b2f0ed4d01c50528ccad0f87955c553d16b69095c5aba13af49e1b1c0b1` | 2026-12-09 | Changed (backup format v2): added `format/f9-frozen-coins.json`, a version 2 record carrying the optional `frozen_coins` section (coins kept out of spends, by outpoint). Every earlier sample is unchanged, byte for byte. |
 | `g11-sheet-page.json` | `14b1b738a2bd781897cd23132cb58e003558b2d3e71578c1edcce8bfc6a44b04` | 2026-12-06 | Changed (fix): the header `reason` says that a page whose Print ID or page number was changed shows, not that a swapped or altered page is spotted. The seal covers only its own four printed values and is not a signature. No vector changed. |
 | `g12-upgrade/rc1-device.json` | `c31c7b50cb071a367438cc5a7f52fc615a6694e885ddca90c8fe694267b80543` | 2026-12-06 | Entered as frozen (upgrade and migration gate): the whole private files folder as the rc1 candidate writes it (rc1 shape, pre-tag: source commit 4fd53cd, no rc1 tag exists yet), with the test Keystore keys. Read by `UpgradeGateTest`, `UpgradeForwardTest`, `UpgradeTruncationTest`. |
 | `g12-upgrade/rc1-backup.age` | `d7fd1264184d62462a81a0d9fded16ee4c2eabce4192fed643bd031516554276` | 2026-12-06 | Entered as frozen (upgrade and migration gate): a backup file of the same three wallets, with paper pages, as the rc1 candidate writes it (rc1 shape, pre-tag). |

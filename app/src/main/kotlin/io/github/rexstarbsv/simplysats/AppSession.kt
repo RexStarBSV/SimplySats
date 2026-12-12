@@ -11,12 +11,26 @@ import io.github.rexstarbsv.simplysats.core.bridge.BridgeProbe
 import io.github.rexstarbsv.simplysats.core.bridge.BridgeWhy
 import io.github.rexstarbsv.simplysats.core.electrum.ServerCheckResult
 import io.github.rexstarbsv.simplysats.core.electrum.ServerWhy
+import io.github.rexstarbsv.simplysats.core.model.AddressBookStore
 import io.github.rexstarbsv.simplysats.core.model.FiatRateStore
+import io.github.rexstarbsv.simplysats.core.model.BackupFreshnessStore
+import io.github.rexstarbsv.simplysats.core.model.FeeRateStore
+import io.github.rexstarbsv.simplysats.core.model.MemoryBackupFreshnessStore
+import io.github.rexstarbsv.simplysats.core.model.FrozenCoinsStore
+import io.github.rexstarbsv.simplysats.core.model.MemoryAddressBookStore
+import io.github.rexstarbsv.simplysats.core.model.MemoryFeeRateStore
+import io.github.rexstarbsv.simplysats.core.model.MemoryFrozenCoinsStore
+import io.github.rexstarbsv.simplysats.core.model.MemoryTxNoteStore
+import io.github.rexstarbsv.simplysats.core.model.TxNoteStore
+import io.github.rexstarbsv.simplysats.core.model.HapticsStore
 import io.github.rexstarbsv.simplysats.core.model.LanguageStore
 import io.github.rexstarbsv.simplysats.core.model.MemoryFiatRateStore
+import io.github.rexstarbsv.simplysats.core.model.MemoryHapticsStore
 import io.github.rexstarbsv.simplysats.core.model.MemoryLanguageStore
 import io.github.rexstarbsv.simplysats.core.net.NetworkSettings
 import io.github.rexstarbsv.simplysats.core.print.SheetTexts
+import io.github.rexstarbsv.simplysats.core.vm.AddressBookViewModel
+import io.github.rexstarbsv.simplysats.core.vm.FrozenCoinsViewModel
 import io.github.rexstarbsv.simplysats.core.vm.BridgeViewModel
 import io.github.rexstarbsv.simplysats.core.vm.ServersViewModel
 import io.github.rexstarbsv.simplysats.core.data.Services
@@ -49,14 +63,28 @@ class AppSession(
     fiat: FiatRateStore = MemoryFiatRateStore(),
     /** Why the Tor start failed, when it did and the phone can tell; null otherwise. */
     val torProblem: StateFlow<TorProblem?> = MutableStateFlow(null),
+    /** Where the vibration on/off choice is kept: the app's preferences, or memory for the gallery and the tests. */
+    haptics: HapticsStore = MemoryHapticsStore(),
+    /** Where the address book and the transaction notes are kept: sealed in the vault, or memory for the gallery and the tests. */
+    val addressBookStore: AddressBookStore = MemoryAddressBookStore(),
+    val txNoteStore: TxNoteStore = MemoryTxNoteStore(),
+    /** Where the frozen coins are kept: sealed per wallet in the vault, or memory for the gallery and the tests. */
+    val frozenStore: FrozenCoinsStore = MemoryFrozenCoinsStore(),
+    /** Where the app-wide default fee choice is kept: the app's preferences, or memory for the gallery and the tests. */
+    feeRate: FeeRateStore = MemoryFeeRateStore(),
+    /** Where the last-backup marker is kept: the app's preferences, or memory for the gallery and the tests. */
+    val backupFreshness: BackupFreshnessStore = MemoryBackupFreshnessStore(),
 ) {
     val policy = AccessPolicy(services.wallets, services.lock)
     val nav = Navigator(policy)
-    val settings = SettingsViewModel(services, languages, fiat)
+    val settings = SettingsViewModel(services, languages, fiat, haptics, feeRate)
 
     /** The texts of the printed sheet and the PDF in the language of the screen (see the paper rule); the screens keep it current. */
     var sheetTexts: () -> SheetTexts = { SheetTexts.ENGLISH }
-    val setup = SetupViewModel(services)
+    val addressBook = AddressBookViewModel(addressBookStore, txNoteStore)
+    /** Freeze and unfreeze coins, per wallet. The screen that drives it is slice 2; the store and the spend-time exclusion are live now. */
+    val frozenCoins = FrozenCoinsViewModel(frozenStore)
+    val setup = SetupViewModel(services, addressBookStore, txNoteStore, frozenStore)
     val boot = BootViewModel(services, nav, policy)
     val lockScreen = LockScreenViewModel(services, nav, policy) { secret ->
         // opening the sealed rate costs one more key derivation: off the screen's thread, and dropped if the app locks first

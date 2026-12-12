@@ -9,6 +9,7 @@ import io.github.rexstarbsv.simplysats.core.data.current
 import io.github.rexstarbsv.simplysats.core.model.AmountUnit
 import io.github.rexstarbsv.simplysats.core.model.Amounts
 import io.github.rexstarbsv.simplysats.core.model.ColdLevel
+import io.github.rexstarbsv.simplysats.core.model.FeeRate
 import io.github.rexstarbsv.simplysats.core.model.PaymentInput
 import io.github.rexstarbsv.simplysats.core.model.Quote
 import io.github.rexstarbsv.simplysats.core.model.RouteState
@@ -95,6 +96,8 @@ data class SendState(
     val amountText: String = "",
     /** "Send max" was pressed and the amount has not been typed over since: the planner sweeps every proven coin. */
     val max: Boolean = false,
+    /** The network fee rate this payment is planned at: the app-wide default, until the review overrides it for this payment only. */
+    val feeRate: FeeRate = FeeRate.DEFAULT,
     val phase: SendPhase = SendPhase.EDIT,
     val quote: Quote? = null,
     /** This spend's tick for "Checked by one source only": per spend, cleared with the quote, never remembered. */
@@ -151,7 +154,7 @@ class SendViewModel(
     private val s: Services,
     settings: SettingsViewModel,
     private val report: SpendReport = SpendReport.None,
-) : Store<SendState>(SendState(s.wallets.current()?.level ?: ColdLevel.ONE, settings.state.unit)), Wipeable {
+) : Store<SendState>(SendState(s.wallets.current()?.level ?: ColdLevel.ONE, settings.state.unit, feeRate = settings.state.feeRate)), Wipeable {
     private val id: String get() = s.wallets.currentId()!!
 
     init {
@@ -184,7 +187,7 @@ class SendViewModel(
     val oldPhoneWarning: Boolean get() = !s.wallets.mayHoldKeys()
 
     /** The most that can be sent now; null when the wallet's saved history cannot be read (never a number then). */
-    val maxSats: Long? get() = if (historyUnavailable) null else s.send.maxSendable(id)
+    val maxSats: Long? get() = if (historyUnavailable) null else s.send.maxSendable(id, state.feeRate.perKb)
 
     /** The saved history of this wallet cannot be read now: sends are refused with a plain message. */
     val historyUnavailable: Boolean get() = s.wallets.balance(id) == null
@@ -266,16 +269,20 @@ class SendViewModel(
         if (parsed !is PaymentInput.PayMail && sats == null && !st.max) return fail(SendError.AMOUNT_INVALID)
         update { it.copy(working = true, error = null, payMailProblem = null) }
         val prepared = try {
-            if (parsed is PaymentInput.PayMail) s.send.preparePayMail(id, parsed.handle, sats!!, direct) else s.send.prepare(id, address, sats)
+            if (parsed is PaymentInput.PayMail) s.send.preparePayMail(id, parsed.handle, sats!!, direct, st.feeRate.perKb) else s.send.prepare(id, address, sats, st.feeRate.perKb)
         } catch (e: RuntimeException) {
             update { it.copy(working = false) }
             throw e
         }
         update { it.copy(working = false) }
+        applyPrepared(st.level, prepared)
+    }
+
+    private fun applyPrepared(level: ColdLevel, prepared: Prepared) {
         when (prepared) {
             is Prepared.PayMailRefused -> update { it.copy(error = SendError.PAYMAIL_REFUSED, payMailProblem = prepared.problem) }
             Prepared.PayMailTorRefused -> fail(SendError.PAYMAIL_TOR_REFUSED)
-            is Prepared.Ready -> ready(st.level, prepared.quote)
+            is Prepared.Ready -> ready(level, prepared.quote)
             is Prepared.Insufficient -> update { it.copy(error = SendError.INSUFFICIENT, spendableSats = prepared.spendableSats, wantedSats = prepared.wantedSats) }
             is Prepared.Dust -> fail(SendError.DUST)
             Prepared.CoinSpent -> fail(SendError.COIN_SPENT)
@@ -286,7 +293,30 @@ class SendViewModel(
             Prepared.HistoryUnavailable -> fail(SendError.HISTORY_UNAVAILABLE)
             is Prepared.SignerParents -> update { it.copy(error = SendError.SIGNER_PARENTS, skipped = prepared.skipped) }
             is Prepared.RequestTooBig -> update { it.copy(error = SendError.REQUEST_TOO_BIG, tooBigFrames = prepared.frames) }
+            Prepared.Stale -> fail(SendError.STALE)
         }
+    }
+
+    /**
+     * Change the fee rate for this payment. On an open review (level 1 confirm or the level 2 paper review) it re-plans at
+     * the new rate at once, reusing exactly the outputs reviewed and, for a PayMail payment, the host's offer already
+     * received; blocking, so the screen runs it off the main thread. On the edit screen it just takes effect for the next plan.
+     */
+    fun setFeeRate(rate: FeeRate) {
+        if (rate == state.feeRate) return
+        val level = state.level
+        val onReview = state.phase == SendPhase.CONFIRM || state.phase == SendPhase.PAPER
+        update { it.copy(feeRate = rate) }
+        if (!onReview) return
+        update { it.copy(working = true, error = null) }
+        val prepared = try {
+            s.send.replan(id, rate.perKb)
+        } catch (e: RuntimeException) {
+            update { it.copy(working = false) }
+            throw e
+        }
+        update { it.copy(working = false) }
+        applyPrepared(level, prepared)
     }
 
     private fun ready(level: ColdLevel, quote: Quote) {

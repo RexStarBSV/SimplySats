@@ -128,6 +128,10 @@ and the headers are re-checked on load.
 - **`headers/<network>`**: accepted headers above the pack, 80 bytes each; re-checked on load. Public chain data, not sealed.
 - **`settings/network`** (sealed, see above): `{"v":1,"bridge":...}`, the minimum independent sources, the user's servers and
   "only mine". A record that does not open reads as the defaults and is kept beside before the next save.
+- **`settings/addressbook`** (sealed, see above): `{"v":1,"items":[...]}`, your saved payees (a name, an address or PayMail, an
+  optional note). Not a secret. A record that does not open reads as an empty book and is kept beside before the next save.
+- **`settings/txnotes`** (sealed, see above): `{"v":1,"items":[...]}`, the notes you put on transactions, by transaction id. Not a
+  secret; the same open-and-set-aside behaviour as the address book.
 
 ## Not sealed
 
@@ -145,6 +149,7 @@ Files that hold no secret and no history of use. A reader of the files sees them
 - **`current.txt`**: the id of the wallet shown first.
 - **`simplysats_settings`** (Android preferences, outside the vault folder): the app language.
 - **`settings/network.unreadable-<millis>`**: a network record that did not open, kept beside the new one.
+- **`settings/addressbook.unreadable-<millis>` and `settings/txnotes.unreadable-<millis>`**: an address book or notes record that did not open, kept beside the new one.
 
 ## Rules every format follows
 

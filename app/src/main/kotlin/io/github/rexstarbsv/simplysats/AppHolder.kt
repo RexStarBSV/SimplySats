@@ -6,6 +6,9 @@ import android.app.Application
 import android.os.Build
 import androidx.lifecycle.AndroidViewModel
 import io.github.rexstarbsv.simplysats.app.AndroidAppLock
+import io.github.rexstarbsv.simplysats.app.AndroidBackupFreshnessStore
+import io.github.rexstarbsv.simplysats.app.AndroidFeeRateStore
+import io.github.rexstarbsv.simplysats.app.AndroidHapticsStore
 import io.github.rexstarbsv.simplysats.app.AndroidLanguageStore
 import io.github.rexstarbsv.simplysats.app.AndroidKeystoreKeys
 import io.github.rexstarbsv.simplysats.app.AndroidRadioGuard
@@ -71,7 +74,10 @@ import io.github.rexstarbsv.simplysats.core.sweep.LedgerSweepNetwork
 import io.github.rexstarbsv.simplysats.core.vault.Vault
 import io.github.rexstarbsv.simplysats.core.vault.VaultAppLock
 import io.github.rexstarbsv.simplysats.core.vault.VaultBackup
+import io.github.rexstarbsv.simplysats.core.vault.VaultAddressBook
 import io.github.rexstarbsv.simplysats.core.vault.VaultFiat
+import io.github.rexstarbsv.simplysats.core.vault.VaultFrozenCoins
+import io.github.rexstarbsv.simplysats.core.vault.VaultTxNotes
 import io.github.rexstarbsv.simplysats.core.vault.VaultSecrets
 import io.github.rexstarbsv.simplysats.core.vault.VaultWallets
 import java.io.File
@@ -151,6 +157,8 @@ class AppHolder(app: Application) : AndroidViewModel(app) {
 
     /** The scan: its state files live beside the vault, under the same private folder and the same backup exclusions. */
     private val ledgerStore = LedgerStore(vaultFiles, deviceSeal)
+    /** The frozen coins: one sealed list per wallet, beside the scan state, under the same seal and the same backup exclusions and erase. */
+    private val frozenCoins = VaultFrozenCoins(vaultFiles, deviceSeal)
     private val chain = Chain.MAINNET
 
     /** A spreader over the operators in use now (the built-in ones and the user's own servers), read at every plan. */
@@ -160,6 +168,8 @@ class AppHolder(app: Application) : AndroidViewModel(app) {
     private val headerService = HeaderService(chain, vaultFiles, {
         HeaderSourceSpecs.parse(HeaderSourceSpecs.defaultsFor("mainnet")).specs.map { HeaderSourceSpecs.feed(transport, it) } + bridgeFeeds()
     })
+
+    init { scope.launch(Dispatchers.IO) { headerService.warmUp() } }
 
     private val hub: LedgerHub = LedgerHub(
         wallets = { wallets.wallets() }, xpubOf = { id -> wallets.xpubOf(id) }, seals = seals, store = ledgerStore,
@@ -199,6 +209,7 @@ class AppHolder(app: Application) : AndroidViewModel(app) {
         signerOf = { id -> if (Level3.enabled) vault.signerOf(id) else null },
         parentOf = { id, txid -> hub.ledger(id)?.heldProof(txid)?.tx?.serialize() },
         unreadable = hub::unreadable,
+        frozenOf = frozenCoins::load,
     )
 
     private var sweepNetwork: LedgerSweepNetwork? = null
@@ -221,7 +232,7 @@ class AppHolder(app: Application) : AndroidViewModel(app) {
             )
         }, extra = { bridgeExtra }, onBridge = { WalletLog.info("bridge", "sweep: ${it.javaClass.simpleName}") }, minSources = { network.minSources }).also { n -> sweepNetwork = n }
     }
-    val session = AppSession(services, torStatus.asStateFlow(), AndroidLanguageStore(app), VaultFiat(vault), torProblem.asStateFlow()).also {
+    val session = AppSession(services, torStatus.asStateFlow(), AndroidLanguageStore(app), VaultFiat(vault), torProblem.asStateFlow(), AndroidHapticsStore(app), VaultAddressBook(vaultFiles, deviceSeal), VaultTxNotes(vaultFiles, deviceSeal), frozenCoins, AndroidFeeRateStore(app), AndroidBackupFreshnessStore(app)).also {
         it.onLock = selectionSecrets::wipe
         it.bridge = BridgeViewModel(network) { ep -> RelayBridge(transport, ep).probe() }
         it.servers = ServersViewModel(network) { ep ->

@@ -37,13 +37,16 @@ fun UnlockScreen(vm: LockScreenViewModel, onFingerprint: () -> Unit) {
     var secret by remember { mutableStateOf("") }
     val pin = vm.kind == LockKind.PIN
     val offMain = rememberOffMain()
+    val focus = rememberFieldFocus(true)
+    val haptic = rememberHaptic()
     LaunchedEffect(Unit) { vm.refresh() }
+    LaunchedEffect(st.error) { if (st.error == LockScreenError.WRONG) haptic(Tap.Reject) }
     LaunchedEffect(st.fingerprintOffered) { if (st.fingerprintOffered) onFingerprint() }
     Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
         CenteredScroll(horizontalAlignment = androidx.compose.ui.Alignment.Start) {
             Text(stringResource(R.string.unlock_title_screen), style = MaterialTheme.typography.headlineLarge, color = MaterialTheme.colorScheme.onBackground)
             Body(stringResource(R.string.unlock_body))
-            AppField(secret, { secret = it }, stringResource(R.string.pin_or_password), password = !pin, numeric = pin)
+            AppField(secret, { secret = it }, stringResource(R.string.pin_or_password), password = !pin, numeric = pin, focus = focus)
             ErrorText(
                 when (st.error) {
                     LockScreenError.WRONG -> stringResource(R.string.error_password_wrong)
@@ -61,7 +64,7 @@ fun UnlockScreen(vm: LockScreenViewModel, onFingerprint: () -> Unit) {
             }
             PinnedBottom {
                 AppButton(stringResource(R.string.unlock), { val typed = secret; secret = ""; offMain { vm.submit(typed) } }, Modifier.fillMaxWidth(), secret.isNotEmpty())
-                if (st.fingerprintOffered) QuietButton(stringResource(R.string.unlock_fingerprint), onFingerprint, Modifier.fillMaxWidth())
+                if (st.fingerprintOffered) AppButton(stringResource(R.string.unlock_fingerprint), onFingerprint, Modifier.fillMaxWidth())
             }
         }
     }

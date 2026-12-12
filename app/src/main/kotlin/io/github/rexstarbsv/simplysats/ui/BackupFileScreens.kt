@@ -45,6 +45,8 @@ import io.github.rexstarbsv.simplysats.core.backup.SealState
 import io.github.rexstarbsv.simplysats.core.lock.LockKind
 import io.github.rexstarbsv.simplysats.core.model.ColdLevel
 import io.github.rexstarbsv.simplysats.core.model.FieldKind
+import io.github.rexstarbsv.simplysats.core.model.BackupFreshnessState
+import io.github.rexstarbsv.simplysats.core.model.BackupFreshnessStatus
 import io.github.rexstarbsv.simplysats.core.vm.BackupExportViewModel
 import io.github.rexstarbsv.simplysats.core.vm.BackupOpenViewModel
 import io.github.rexstarbsv.simplysats.core.vm.ExportError
@@ -177,6 +179,7 @@ fun BackupFileScreen(vm: BackupExportViewModel, picker: PickerGuard, onBack: () 
     ScreenScaffold(stringResource(R.string.bf_title), if (busy) null else onBack) {
         when (st.phase) {
             ExportPhase.PIN -> {
+                st.freshness?.let { BackupFreshnessCard(it) }
                 Body(stringResource(R.string.bf_intro))
                 Body(stringResource(R.string.bf_pin_intro))
                 val isPin = vm.lockKind == LockKind.PIN
@@ -244,9 +247,10 @@ fun BackupFileScreen(vm: BackupExportViewModel, picker: PickerGuard, onBack: () 
                 PinnedBottom { AppButton(stringResource(R.string.bf_continue), { vm.continueFromSelect() }, Modifier.fillMaxWidth()) }
             }
             ExportPhase.PASSWORD -> {
+                val passwordFocus = rememberFieldFocus(true)
                 Heading(stringResource(R.string.bf_password_title))
                 Body(stringResource(R.string.bf_password_body))
-                AppField(typed, { typed = it }, stringResource(R.string.bf_password_field), password = true)
+                AppField(typed, { typed = it }, stringResource(R.string.bf_password_field), password = true, focus = passwordFocus)
                 AppField(again, { again = it }, stringResource(R.string.bf_password_again), password = true)
                 ErrorText(exportError(st.error, st.waitSeconds, st.problem))
                 PinnedBottom {
@@ -325,6 +329,7 @@ fun BackupFileScreen(vm: BackupExportViewModel, picker: PickerGuard, onBack: () 
                 Heading(stringResource(R.string.bf_done))
                 Body(stringResource(R.string.bf_done_note))
                 Muted(stringResource(R.string.bf_done_sheets))
+                if (st.frozenUnread) ErrorText(stringResource(R.string.bf_frozen_unread))
                 when (st.tool) {
                     ToolOutcome.SAVED -> Body(stringResource(R.string.bf_tool_saved))
                     ToolOutcome.WRITE_FAILED -> ErrorText(stringResource(R.string.bf_tool_fail_write))
@@ -396,8 +401,9 @@ fun OpenFlow(vm: BackupOpenViewModel, picker: PickerGuard, selectable: Boolean, 
     when (st.phase) {
         OpenPhase.PICK -> PinnedBottom { AppButton(stringResource(R.string.tb_choose_file), { picker.begin(); open.launch(arrayOf("*/*")) }, Modifier.fillMaxWidth()) }
         OpenPhase.PASSWORD -> {
+            val passwordFocus = rememberFieldFocus(true)
             Body(stringResource(R.string.tb_password_body))
-            AppField(password, { password = it }, stringResource(R.string.bf_password_field), password = true)
+            AppField(password, { password = it }, stringResource(R.string.bf_password_field), password = true, focus = passwordFocus)
             ErrorText(openErrorText(st.error))
             PinnedBottom {
                 AppButton(
@@ -472,6 +478,38 @@ private fun WalletCard(v: BackupWalletView, selectable: Boolean, checked: Boolea
             here != null -> Text(stringResource(R.string.tb_on_phone, here), color = MaterialTheme.colorScheme.onSurface)
             v.sealState == SealState.HIDDEN_25TH -> Muted(stringResource(R.string.tb_on_phone_unknown))
             else -> Muted(stringResource(R.string.tb_not_on_phone))
+        }
+    }
+}
+
+/**
+ * The passive backup-freshness indicator: whether the mutable data (address book, notes, frozen coins) has changed since the
+ * last backup, framed low-stakes (never "at risk"). The "when" is a block height, clock-free; a date is added only when the
+ * device clock is trusted. There is no "N days ago" and no time-based nagging.
+ */
+@Composable
+private fun BackupFreshnessCard(f: BackupFreshnessState) {
+    val locale = currentLocale()
+    val status = when (f.status) {
+        BackupFreshnessStatus.NEVER -> stringResource(R.string.bf_fresh_never)
+        BackupFreshnessStatus.UP_TO_DATE -> stringResource(R.string.bf_fresh_uptodate)
+        BackupFreshnessStatus.CHANGED -> stringResource(R.string.bf_fresh_changed, f.changedCategories)
+        BackupFreshnessStatus.UNCONFIRMED -> stringResource(R.string.bf_fresh_unconfirmed)
+    }
+    InfoCard {
+        Body(status)
+        val height = f.whenHeight
+        if (height != null) {
+            val blk = String.format(locale, "%,d", height)
+            val stamp = f.whenStamp
+            if (stamp != null) {
+                val date = formatDate(
+                    java.time.Instant.ofEpochMilli(stamp).atZone(java.time.ZoneId.systemDefault()).toLocalDate(), locale,
+                )
+                Muted(stringResource(R.string.bf_fresh_when_both, date, blk))
+            } else {
+                Muted(stringResource(R.string.bf_fresh_when_block, blk))
+            }
         }
     }
 }

@@ -39,6 +39,7 @@ import io.github.rexstarbsv.simplysats.app.SpendOutcomesReport
 import io.github.rexstarbsv.simplysats.app.SpendRunner
 import io.github.rexstarbsv.simplysats.core.TxBuilder
 import io.github.rexstarbsv.simplysats.core.model.ColdLevel
+import io.github.rexstarbsv.simplysats.core.model.FeeRate
 import io.github.rexstarbsv.simplysats.core.model.FieldKind
 import io.github.rexstarbsv.simplysats.core.model.QuoteOutput
 import io.github.rexstarbsv.simplysats.core.model.SkipReason
@@ -46,6 +47,7 @@ import io.github.rexstarbsv.simplysats.core.model.SkippedCoin
 import io.github.rexstarbsv.simplysats.core.signer.AnimatedQr
 import io.github.rexstarbsv.simplysats.core.send.WalletSpender
 import io.github.rexstarbsv.simplysats.core.paymail.PayMailProblem
+import io.github.rexstarbsv.simplysats.core.vm.AddressBookViewModel
 import io.github.rexstarbsv.simplysats.core.vm.SendError
 import io.github.rexstarbsv.simplysats.core.vm.SendOutcome
 import io.github.rexstarbsv.simplysats.core.vm.SendPhase
@@ -97,6 +99,20 @@ private fun HeldTick(ticked: Boolean, onTick: (Boolean) -> Unit) {
     TickRow(ticked, onTick, stringResource(R.string.held_spend_tick))
 }
 
+/**
+ * The fee rate for this payment on its review: a plain three-way choice. Changing it re-plans the payment at the new rate,
+ * reusing the same outputs (and, for a PayMail payment, the host's offer, so the host is not asked again). [enabled] is off
+ * while a re-plan is running.
+ */
+@Composable
+private fun FeeRateRow(current: FeeRate, enabled: Boolean, onPick: (FeeRate) -> Unit) {
+    val rates = FeeRate.entries
+    Muted(stringResource(R.string.send_fee_rate))
+    Segmented(rates.map { feeRateName(it).substringBefore(" (").trim() }, rates.indexOf(current).coerceAtLeast(0)) {
+        if (enabled && rates[it] != current) onPick(rates[it])
+    }
+}
+
 /** The warning and the tick of a payment the PayMail host is not told of: per review, off every time, needed to go on. */
 @Composable
 private fun HostNotToldTick(ticked: Boolean, onTick: (Boolean) -> Unit) {
@@ -140,9 +156,15 @@ private fun payMailProblemText(p: PayMailProblem?): Int = when (p) {
 }
 
 @Composable
-fun SendScreen(vm: SendViewModel, walletId: String, onHistory: () -> Unit, onNewWallet: () -> Unit, onBack: () -> Unit) {
+fun SendScreen(vm: SendViewModel, walletId: String, onHistory: () -> Unit, onNewWallet: () -> Unit, addressBook: AddressBookViewModel? = null, onBack: () -> Unit) {
     val st = vm.observe()
     val offMain = rememberOffMain()
+    val haptic = rememberHaptic()
+    LaunchedEffect(st.phase, st.outcome) {
+        if (st.phase == SendPhase.DONE) {
+            haptic(if (st.outcome == SendOutcome.SENT || st.outcome == SendOutcome.SENT_HOST_UNCONFIRMED) Tap.Confirm else Tap.Reject)
+        }
+    }
     val clipboard = LocalClipboardManager.current
     val maxLabel = vm.maxSats?.let { amountWithUnit(it, st.unit) } ?: stringResource(R.string.figure_unavailable)
 
@@ -172,6 +194,20 @@ fun SendScreen(vm: SendViewModel, walletId: String, onHistory: () -> Unit, onNew
                     trailing = { QuietButton(stringResource(R.string.paste), { clipboard.getText()?.text?.let { vm.setInput(it) } }) },
                 )
                 Muted(stringResource(R.string.send_address_hint))
+                val payees = addressBook?.observe()?.payees.orEmpty()
+                if (payees.isNotEmpty()) {
+                    var picking by remember { mutableStateOf(false) }
+                    QuietButton(stringResource(R.string.send_from_address_book), { picking = true })
+                    if (picking) {
+                        ChoiceDialog(
+                            title = stringResource(R.string.send_from_address_book),
+                            options = payees.map { (it as io.github.rexstarbsv.simplysats.core.backup.BackupPayee?) to (it.label.ifEmpty { it.value }) },
+                            selected = null,
+                            onSelect = { p -> p?.let { vm.setInput(it.value) } },
+                            onDismiss = { picking = false },
+                        )
+                    }
+                }
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
                     AppField(
                         st.amountText, { vm.setAmount(it) }, stringResource(R.string.amount_in, unitName(st.unit)),
@@ -219,6 +255,8 @@ fun SendScreen(vm: SendViewModel, walletId: String, onHistory: () -> Unit, onNew
             text = {
                 Column(verticalArrangement = Arrangement.spacedBy(10.dp), modifier = Modifier.verticalScroll(rememberScrollState())) {
                     QuoteRows(quote, st.unit)
+                    FeeRateRow(st.feeRate, enabled = !st.working) { offMain { vm.setFeeRate(it) } }
+                    if (st.working) LinearProgressIndicator(Modifier.fillMaxWidth())
                     if (st.level == ColdLevel.THREE) {
                         // the signer shows the true payment, but it cannot tell whose an address is
                         WarningCard(stringResource(R.string.paymail_level3_note))
@@ -236,7 +274,7 @@ fun SendScreen(vm: SendViewModel, walletId: String, onHistory: () -> Unit, onNew
             confirmButton = {
                 QuietButton(
                     stringResource(if (st.level == ColdLevel.THREE) R.string.confirm_show_request else R.string.confirm_send), { vm.confirm() },
-                    enabled = (!quote.hostNotTold || st.hostNotToldTick) && (!quote.heldCoins || st.heldTick),
+                    enabled = !st.working && (!quote.hostNotTold || st.hostNotToldTick) && (!quote.heldCoins || st.heldTick),
                 )
             },
             dismissButton = { QuietButton(stringResource(R.string.cancel), { vm.cancel() }) },
@@ -366,6 +404,7 @@ private fun PaperSteps(vm: SendViewModel) {
         onTick = { vm.setOneSourceTick(it) },
         onHostTick = { vm.setHostNotToldTick(it) },
         onHeldTick = { vm.setHeldTick(it) },
+        onFeeRate = { offMain { vm.setFeeRate(it) } },
     )
 }
 
@@ -401,6 +440,7 @@ fun PaperBody(
     onTick: (Boolean) -> Unit = {},
     onHostTick: (Boolean) -> Unit = {},
     onHeldTick: (Boolean) -> Unit = {},
+    onFeeRate: (FeeRate) -> Unit = {},
     onWordCount: ((Int) -> Unit)? = null,
     onUses25: ((Boolean) -> Unit)? = null,
 ) {
@@ -410,6 +450,8 @@ fun PaperBody(
             Body(stringResource(R.string.paper_body))
             if (oldPhone) WarningCard(stringResource(R.string.old_phone_warning))
             st.quote?.let { q -> InfoCard { QuoteRows(q, st.unit) } }
+            FeeRateRow(st.feeRate, enabled = !st.working, onFeeRate)
+            if (st.working) LinearProgressIndicator(Modifier.fillMaxWidth())
             if (st.quote?.oneSourceOnly == true) OneSourceTick(st.oneSourceTick, onTick)
             if (st.quote?.hostNotTold == true) HostNotToldTick(st.hostNotToldTick, onHostTick)
             if (st.quote?.heldCoins == true) HeldTick(st.heldTick, onHeldTick)

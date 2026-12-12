@@ -83,6 +83,19 @@ class BackupFormatTest {
     }
 
     @Test
+    fun maxContentRoundTrips() {
+        // Regression for the parser node cap: a backup at the section limits (MAX_FROZEN frozen coins ~= 30000 JSON
+        // nodes, plus MAX_TX_NOTES notes) must decode whole. The old flat 20_000 cap rejected it as BAD_JSON, which
+        // blocked both export read-back and restore (the recovery words in the same file included). The cap is now
+        // derived from the section limits, so any file the encoder can produce always decodes.
+        val frozen = (0 until BackupFormat.MAX_FROZEN).map { BackupFrozenCoin("%064x".format(it), 0) }
+        val notes = (0 until BackupFormat.MAX_TX_NOTES).map { BackupTxNote("%064x".format(it), "n$it") }
+        val back = decode(json(BackupPayload("2026-12-01", listOf(wordsWallet()), txNotes = notes, frozenCoins = frozen)))
+        assertEquals(BackupFormat.MAX_FROZEN, back.frozenCoins.size)
+        assertEquals(BackupFormat.MAX_TX_NOTES, back.txNotes.size)
+    }
+
+    @Test
     fun wipeZeroesTheWords() {
         val p = decode(sample)
         val chars = p.wallets[0].words!!
@@ -106,7 +119,7 @@ class BackupFormatTest {
 
     @Test
     fun aHigherMajorVersionIsRefusedWithItsOwnError() {
-        assertEquals(FormatError.TOO_NEW, refused(sample.replace("\"version\": 1", "\"version\": 2")))
+        assertEquals(FormatError.TOO_NEW, refused(sample.replace("\"version\": 1", "\"version\": 3")))
         assertEquals(FormatError.TOO_NEW, refused(sample.replace("\"version\": 1", "\"version\": 17")))
         assertEquals(FormatError.BAD_RECORD, refused(sample.replace("\"version\": 1", "\"version\": 0")))
         assertEquals(FormatError.BAD_RECORD, refused(sample.replace("\"version\": 1", "\"version\": \"1\"")))

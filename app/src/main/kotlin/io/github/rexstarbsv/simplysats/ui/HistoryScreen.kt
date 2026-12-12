@@ -19,6 +19,10 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
@@ -31,15 +35,18 @@ import io.github.rexstarbsv.simplysats.R
 import io.github.rexstarbsv.simplysats.core.model.Amounts
 import io.github.rexstarbsv.simplysats.core.model.FiatLine
 import io.github.rexstarbsv.simplysats.core.model.HistoryRow
+import io.github.rexstarbsv.simplysats.core.backup.BackupFormat
+import io.github.rexstarbsv.simplysats.core.vm.AddressBookViewModel
 import io.github.rexstarbsv.simplysats.core.vm.HistoryViewModel
 import io.github.rexstarbsv.simplysats.ui.theme.LocalSatsColors
 
 @Composable
-fun HistoryScreen(vm: HistoryViewModel, onBack: () -> Unit, onCopy: (String) -> Unit) {
+fun HistoryScreen(vm: HistoryViewModel, onBack: () -> Unit, onCopy: (String) -> Unit, addressBook: AddressBookViewModel? = null) {
     val st = vm.observe()
     ObserveFiat()
     val locale = currentLocale()
     val groups = vm.groups()
+    val notes = addressBook?.observe()?.notes?.associate { it.txid to it.note } ?: emptyMap()
     ScreenScaffold(stringResource(R.string.history), onBack, scroll = false) {
         val balance = vm.balance
         if (balance == null) {
@@ -77,7 +84,7 @@ fun HistoryScreen(vm: HistoryViewModel, onBack: () -> Unit, onCopy: (String) -> 
                         )
                     }
                 }
-                items(g.rows, key = { it.txid }) { row -> HistoryRowView(row, st.unit, vm.fiatRow(row, locale)) { vm.select(row) } }
+                items(g.rows, key = { it.txid }) { row -> HistoryRowView(row, st.unit, vm.fiatRow(row, locale), notes[row.txid]) { vm.select(row) } }
             }
             if (!st.allLoaded) item { LaunchedEffect(st.rows.size) { vm.loadMore() }; Box(Modifier.padding(8.dp)) {} }
         }
@@ -92,6 +99,16 @@ fun HistoryScreen(vm: HistoryViewModel, onBack: () -> Unit, onCopy: (String) -> 
                     Fact(stringResource(R.string.tx_height), row.height?.let { Amounts.groupShown(it.toLong(), currentLocale()) } ?: stringResource(R.string.tx_no_height))
                     Fact(stringResource(R.string.tx_proof), proofLabel(row.state))
                     Fact(stringResource(R.string.tx_time), formatDateTime(row.timeMillis, currentLocale()))
+                    if (addressBook != null) {
+                        var draft by remember(row.txid) { mutableStateOf(notes[row.txid] ?: "") }
+                        var saved by remember(row.txid) { mutableStateOf(false) }
+                        AppField(
+                            draft, { draft = it.take(BackupFormat.MAX_NOTE); saved = false },
+                            stringResource(R.string.history_note_field), singleLine = false,
+                        )
+                        QuietButton(stringResource(R.string.save), { if (addressBook.setNote(row.txid, draft.trim())) saved = true })
+                        if (saved) Muted(stringResource(R.string.history_note_saved))
+                    }
                     if (st.copied) Muted(stringResource(R.string.copied))
                 }
             },
@@ -102,16 +119,17 @@ fun HistoryScreen(vm: HistoryViewModel, onBack: () -> Unit, onCopy: (String) -> 
 }
 
 @Composable
-private fun HistoryRowView(row: HistoryRow, unit: io.github.rexstarbsv.simplysats.core.model.AmountUnit, fiat: FiatLine?, onClick: () -> Unit) {
+private fun HistoryRowView(row: HistoryRow, unit: io.github.rexstarbsv.simplysats.core.model.AmountUnit, fiat: FiatLine?, note: String?, onClick: () -> Unit) {
     val weight = if (row.seen) FontWeight.Normal else FontWeight.Bold
     Row(
         Modifier.fillMaxWidth().clickable(onClick = onClick).padding(horizontal = 12.dp, vertical = 10.dp),
         horizontalArrangement = Arrangement.SpaceBetween,
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Column {
+        Column(Modifier.weight(1f, fill = false)) {
             Text(formatTime(row.timeMillis, currentLocale()), fontWeight = weight, color = MaterialTheme.colorScheme.onBackground)
             Text(proofLabel(row.state), style = MaterialTheme.typography.bodyMedium, color = stateColor(row.state))
+            if (note != null) Muted(note)
         }
         val positive = row.delta > 0
         Column(Modifier.weight(1f, fill = false), horizontalAlignment = Alignment.End) {

@@ -1,7 +1,7 @@
 # Device checks: one list for a real phone
 
 This list gathers every check that needs a real phone, in the order a person would walk through it.
-(S) marks a check that protects money or keys: do these first. (R) marks a check that the 0.1.0-rc1 release notes say
+(S) marks a check that protects money or keys: do these first. (R) marks a check that the release notes say
 is not yet done. Each line is: what to do, then what should happen.
 
 ## Before you start
@@ -11,6 +11,39 @@ is not yet done. Each line is: what to do, then what should happen.
 - Charge the phone. Some checks take minutes (Tor start, a backup, a scan).
 - Write down the Android version and the phone model (Settings, About phone).
 - Items marked [2 phones] or [computer] need a second phone or a computer.
+
+## New in rc2: walk these first
+
+These are what changed since rc1. Walk them on a real phone before the full list below; the full sections still apply.
+A debug build reaches the request screens without funds through the gallery:
+`adb shell am start -n io.github.rexstarbsv.simplysats/.GalleryActivity --es route home --es state <state> --es theme <light|dark> --es lang en`.
+
+- [ ] (R) Lock the app: switch between PIN and Password. The keyboard matches each time (a letter keyboard for the
+  password, the number keypad for the PIN), not the number keypad for both. (issue #1)
+- [ ] Request an amount. Type an amount and request it: a green "Requesting" frame shows the amount in large type with
+  your rate under it (when a rate is set), the QR stays black on white, and a Clear button is there. It stays until you
+  clear it. (issue #4) (gallery `--es state request`)
+- [ ] Show to payer. Tap the request QR: a full-screen view opens with only the amount and the QR, in a large green
+  frame with a soft outward ripple. Your balance, wallet name, seals and route are **not** on it. Tap anywhere to close,
+  and the request is still set underneath. Check it in light and dark, and with the largest font. (gallery
+  `--es state request-present`)
+- [ ] Large amounts. Set a balance of thousands of BSV and request an amount with all eight decimals (for example
+  9999.99999999): the Home balance, the request frame and the show-to-payer view show every digit with no clipping, in
+  English and in a grouping language (French or German). (gallery `--es state big` and `--es state big-present`)
+- [ ] Pay the request from another wallet [2 phones]. A second BSV wallet that reads a BIP21 `bitcoin:` QR scans the
+  show-to-payer code and fills in the same address and amount. (The wire shape is pinned by `PaymentUriInteropTest`.)
+- [ ] More menu, Wallet group. More shows a Wallet group at the top: **Switch wallet** opens the wallet picker, and
+  **Add or restore a wallet** is there (it was reachable only by tapping the wallet name before).
+- [ ] Receive screen. The receive QR is larger, a **Request** button sits under the address above press-and-hold and
+  clear of **Go online**, and nothing is clipped on a short screen or in a long language.
+- [ ] No-network notice. With the network off, a no-network notice clears on its own within about five seconds, and at
+  once when the network comes back. (Home, Network and a restore scan.)
+- [ ] Bottom bar. The bottom bar does not squash its buttons on any screen. (issue #2)
+- [ ] Wallet list. Every wallet shows its balance in BSV and satoshis; the rate line shows beside it only when a rate
+  is set.
+- [ ] Seal sheet. Tapping a seal opens the sheet at screen level, never clipped. (issue #3)
+- [ ] Unlock screen. The fingerprint control is a full button.
+- [ ] Relay bridge. More > the relay-bridge screen names **Sable**, with a short explainer and the repository link.
 
 ## 1. Install and first start
 
@@ -31,6 +64,7 @@ is not yet done. Each line is: what to do, then what should happen.
 - [ ] (R) (S) Restart the phone: the wallet still opens. Re-enrol a fingerprint in Settings: the PIN still opens it.
 - [ ] (S) [computer] Lock lost needs two starts. On a debug build with a wallet, change one character inside the `seal` or `salt` value of `vault/lock.json` (`adb shell run-as <package> ...`); whitespace and the fingerprint flag are not sealed and show nothing, then close the app and open it: the start screen says the lock could not be read and to close the app and open it again, with no erase button. Close and open it a second time: the screen offers "Erase it and restore from my words", and its dialog first says plainly that every wallet on the phone is removed, level 1 words included, and that only the paper words or a backup file restore them. Restore the file instead of the second start: the app opens and the next failure starts again at the first screen.
 - [ ] (S) Press Home, then return within 2 minutes (still unlocked) and after more than 2 minutes (locked).
+- [ ] (S) Lock the device with the power button, then unlock it (fingerprint or the device PIN): the app opens on its own Unlock screen, not where you left it. Try it from Home and from the full-screen payer view, and with a quick press-off-then-unlock. The app re-locks the moment the screen turns off, not only when Android stops it.
 - [ ] (S) A wallet made before this build (if one exists): unlock once; the move from level 1 to 2 works, and an app kill between its steps leaves a usable wallet.
 - [ ] Switch level 2 to 1 on Android 11 or newer, with a 6 digit PIN and with a password. Level 1 to 2 leaves only `wallet.json` in the wallet folder ([computer], debug build).
 - [ ] Paper steps (level 2 spend from paper): toggle flight mode, Wi-Fi, Bluetooth and NFC; the cover appears within about half a second and the words are not drawn. Test a phone without NFC, and Wi-Fi on while in flight mode.

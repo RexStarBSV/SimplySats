@@ -2,6 +2,16 @@
 
 What to do when a new beta of SimplySats arrives, and what the app does with what an older version left on your phone.
 
+## Quick steps
+
+1. **Keep your recovery words** (and the 25th word if you use one) and a **backup file you have opened once**. The update is not your backup.
+2. **Download** the new APK only from the [releases page](https://github.com/RexStarBSV/SimplySats/releases) and **check it** (its SHA-256 against `SHA256SUMS`, the seal, the certificate) as in [Installing](install.md#check-the-file-before-you-install).
+3. **Install it over the old app.** Open the APK and tap Update. **Do not uninstall and do not clear data first** - both erase every wallet on the phone.
+4. **Open the app** and enter your PIN or password. Your wallets, PIN or password, network choices, language and fiat rate are still there.
+5. If Android says the app was not installed, or that it conflicts with the existing app, the file is from a different signer or is older. Do not uninstall to force it: re-download from the releases page and check it again.
+
+The rest of this page explains each step and what the app does with data an older version left.
+
 ## Before you update
 
 1. **Keep your words.** The recovery words on paper (and the 25th word, if you use one) are the only thing that always restores
@@ -60,7 +70,9 @@ runs in the background to look. You find new versions yourself:
 - Read the release notes and announcements.
 
 To verify a new file before you install it, check the SHA-256 against the `SHA256SUMS` file on the release page, check
-the seal with the Inkan Checker, and check that the certificate fingerprint is the one pinned in the release.
+the seal with the [web verifier](https://rexstarbsv.github.io/Inkan/web/inkan-verify.html) in any browser (it needs no
+account, and no copy of SimplySats), or with the Inkan Checker inside a copy you already trust, and check that the
+certificate fingerprint is the one pinned in the release.
 
 Keep your recovery words safe, and install the new version over the old one. Only an APK signed with the same key will
 install over the old app; if Android refuses, stop and check the file again.

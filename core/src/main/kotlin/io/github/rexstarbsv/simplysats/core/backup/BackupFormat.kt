@@ -57,15 +57,38 @@ class BackupAttachment(val wallet: Int, val name: String, val type: String, val 
     override fun toString(): String = "BackupAttachment($name, ${data.size} bytes)"
 }
 
+/** A saved payee (address book), format v2. Not a secret; the age file still protects it. [note] is optional. */
+class BackupPayee(val kind: String, val value: String, val label: String, val note: String?) {
+    override fun toString(): String = "BackupPayee(hidden)"
+}
+
+/** A note on one transaction (format v2), by its [txid] (64 lower-case hex). Not a secret. */
+class BackupTxNote(val txid: String, val note: String) {
+    override fun toString(): String = "BackupTxNote(hidden)"
+}
+
+/** A frozen coin (format v2): a UTXO kept out of spends, by its outpoint ([txid] 64 lower-case hex, [vout] >= 0). Not a secret. */
+class BackupFrozenCoin(val txid: String, val vout: Int) {
+    override fun toString(): String = "BackupFrozenCoin(hidden)"
+}
+
 /**
- * [attachments] are the optional files of format v1. [damagedAttachments] counts entries a reader could not take (bad base64,
- * a wallet index out of range, a bad name); it is 0 for every file the app writes.
+ * [attachments] are the optional files of format v1. [addressBook], [txNotes] and [frozenCoins] are the optional user data of
+ * format v2. [damagedAttachments]/[damagedPayees]/[damagedNotes]/[damagedFrozen] count entries a reader could not take (bad
+ * field, over a limit); each is 0 for every file the app writes. The encoder writes version 2 only when there is v2 data, so
+ * a backup with none stays readable by an older app.
  */
 class BackupPayload(
     val created: String,
     val wallets: List<BackupWallet>,
     val attachments: List<BackupAttachment> = emptyList(),
     val damagedAttachments: Int = 0,
+    val addressBook: List<BackupPayee> = emptyList(),
+    val txNotes: List<BackupTxNote> = emptyList(),
+    val damagedPayees: Int = 0,
+    val damagedNotes: Int = 0,
+    val frozenCoins: List<BackupFrozenCoin> = emptyList(),
+    val damagedFrozen: Int = 0,
 ) {
     fun wipe() {
         wallets.forEach { it.wipe() }
@@ -80,13 +103,31 @@ class FormatException(val error: FormatError) : Exception(error.name)
 
 object BackupFormat {
     const val NAME = "simplysats-backup"
+    /** The base version: a file with no v2 data is still written as v1, so an older app can read it. */
     const val VERSION = 1
+    /** The highest version this reader understands. The writer emits it only when there is v2 data (address book or notes). */
+    const val MAX_VERSION = 2
     const val PATH = "m/44'/0'/0'"
     const val MAX_WALLETS = 100
     private const val MAX_NAME = 100
     const val MAX_ATTACHMENTS = 2 * MAX_WALLETS
     const val MAX_FILE_NAME = 150
     const val PDF_TYPE = "application/pdf"
+    const val MAX_PAYEES = 2000
+    const val MAX_TX_NOTES = 10000
+    const val MAX_FROZEN = 20000
+    // JSON node cap for the tolerant decoder. A flat 20_000 was below the maximum v2 document, so a valid large
+    // backup (many frozen coins / notes / payees) failed to decode as a whole and defeated the tolerant reader,
+    // blocking both export read-back and restore (including the recovery words in the same file). Derive it from the
+    // section limits: a frozen or note object is 3 nodes, a payee object up to 5, plus a 20_000 base that covers the
+    // wallets and the envelope. The encoder caps every section with take(MAX_*), so a file the app produces always
+    // stays under this; a document larger than this is not something the app writes, so rejecting it is acceptable.
+    internal const val MAX_NODES = 20_000 + MAX_FROZEN * 3 + MAX_TX_NOTES * 3 + MAX_PAYEES * 5
+    const val MAX_LABEL = 100
+    const val MAX_PAYEE_VALUE = 120
+    const val MAX_NOTE = 500
+    val PAYEE_KINDS = setOf("address", "paymail")
+    private val TXID = Regex("[0-9a-f]{64}")
 
     fun isoDate(millis: Long): String = Instant.ofEpochMilli(millis).atZone(ZoneOffset.UTC).toLocalDate().toString()
 
@@ -94,8 +135,15 @@ object BackupFormat {
     fun encode(p: BackupPayload): ByteArray {
         val out = Sink()
         try {
+            // Keep only entries a reader will accept, so invalid metadata can never block the wallet backup, sorted on a fully
+            // ordered key so distinct entries never tie and the same data always writes the same bytes.
+            val book = payeesForFile(p.addressBook)
+            val notes = notesForFile(p.txNotes)
+            val frozen = frozenForFile(p.frozenCoins)
+            // v2 only when there is v2 data, so a backup with none stays readable by an older app (which refuses a newer one).
+            val version = if (book.isNotEmpty() || notes.isNotEmpty() || frozen.isNotEmpty()) MAX_VERSION else VERSION
             out.str("{\n  \"format\": ").str(JsonWriter.write(NAME))
-            out.str(",\n  \"version\": ").str(VERSION.toString())
+            out.str(",\n  \"version\": ").str(version.toString())
             out.str(",\n  \"created\": ").str(JsonWriter.write(p.created))
             out.str(",\n  \"wallets\": [")
             p.wallets.forEachIndexed { i, w ->
@@ -162,6 +210,38 @@ object BackupFormat {
                 }
                 out.str("\n  ]")
             }
+            if (book.isNotEmpty()) {
+                out.str(",\n  \"address_book\": [")
+                book.forEachIndexed { i, e ->
+                    out.str(if (i == 0) "\n    {" else ",\n    {")
+                    out.str("\"kind\": ").str(JsonWriter.write(e.kind))
+                    out.str(", \"value\": ").str(JsonWriter.write(e.value))
+                    out.str(", \"label\": ").str(JsonWriter.write(e.label))
+                    if (e.note != null) out.str(", \"note\": ").str(JsonWriter.write(e.note))
+                    out.str("}")
+                }
+                out.str("\n  ]")
+            }
+            if (notes.isNotEmpty()) {
+                out.str(",\n  \"tx_notes\": [")
+                notes.forEachIndexed { i, e ->
+                    out.str(if (i == 0) "\n    {" else ",\n    {")
+                    out.str("\"txid\": ").str(JsonWriter.write(e.txid))
+                    out.str(", \"note\": ").str(JsonWriter.write(e.note))
+                    out.str("}")
+                }
+                out.str("\n  ]")
+            }
+            if (frozen.isNotEmpty()) {
+                out.str(",\n  \"frozen_coins\": [")
+                frozen.forEachIndexed { i, e ->
+                    out.str(if (i == 0) "\n    {" else ",\n    {")
+                    out.str("\"txid\": ").str(JsonWriter.write(e.txid))
+                    out.str(", \"vout\": ").str(e.vout.toString())
+                    out.str("}")
+                }
+                out.str("\n  ]")
+            }
             out.str("\n}\n")
             return out.take()
         } finally {
@@ -198,7 +278,7 @@ object BackupFormat {
         val top = root as? Node.Obj ?: throw FormatException(FormatError.NOT_BACKUP)
         if (top.text("format") != NAME) throw FormatException(FormatError.NOT_BACKUP)
         val version = top.int("version") ?: throw FormatException(FormatError.BAD_RECORD)
-        if (version > VERSION) throw FormatException(FormatError.TOO_NEW)
+        if (version > MAX_VERSION) throw FormatException(FormatError.TOO_NEW)
         if (version < 1) throw FormatException(FormatError.BAD_RECORD)
         val created = top.text("created") ?: throw FormatException(FormatError.BAD_RECORD)
         val list = (top.m["wallets"] as? Node.Arr)?.l ?: throw FormatException(FormatError.BAD_RECORD)
@@ -211,7 +291,98 @@ object BackupFormat {
             throw e
         }
         val (attachments, damaged) = attachments(top.m["attachments"], made.map { it.kind })
-        return BackupPayload(created, made, attachments, damaged)
+        val (book, dpayees) = payees(top.m["address_book"])
+        val (notes, dnotes) = txNotes(top.m["tx_notes"])
+        val (frozen, dfrozen) = frozenCoins(top.m["frozen_coins"])
+        return BackupPayload(created, made, attachments, damaged, book, notes, dpayees, dnotes, frozen, dfrozen)
+    }
+
+    private fun hasControl(s: String) = s.any { it.isISOControl() }
+
+    /** The encoder writes only entries the decoder will take back, so a bad book entry never blocks the wallet backup or drops silently on restore. */
+    private fun validPayee(e: BackupPayee) = e.kind in PAYEE_KINDS && e.value.isNotEmpty() && e.value.length <= MAX_PAYEE_VALUE &&
+        e.label.length <= MAX_LABEL && (e.note?.length ?: 0) <= MAX_NOTE &&
+        !hasControl(e.value) && !hasControl(e.label) && (e.note == null || !hasControl(e.note))
+
+    private fun validNote(e: BackupTxNote) = TXID.matches(e.txid) && e.note.isNotEmpty() && e.note.length <= MAX_NOTE && !hasControl(e.note)
+
+    private fun validFrozen(e: BackupFrozenCoin) = TXID.matches(e.txid) && e.vout >= 0
+
+    // The exact entries a backup file holds, in the file's canonical order: invalid entries dropped, deduped, and capped at
+    // the section limit. encode() writes these and BackupFreshness hashes these, so the freshness marker can never claim a
+    // file holds data the file in fact truncated or dropped.
+    fun payeesForFile(book: List<BackupPayee>): List<BackupPayee> =
+        book.filter { validPayee(it) }.sortedWith(compareBy({ it.value }, { it.label }, { it.kind }, { it.note == null }, { it.note ?: "" })).take(MAX_PAYEES)
+
+    fun notesForFile(notes: List<BackupTxNote>): List<BackupTxNote> =
+        notes.filter { validNote(it) }.sortedWith(compareBy({ it.txid }, { it.note })).take(MAX_TX_NOTES)
+
+    fun frozenForFile(frozen: List<BackupFrozenCoin>): List<BackupFrozenCoin> =
+        frozen.filter { validFrozen(it) }.distinctBy { it.txid to it.vout }.sortedWith(compareBy({ it.txid }, { it.vout })).take(MAX_FROZEN)
+
+    /** Address book (v2). Like [attachments]: an entry this reader cannot take is counted, never an error, so the wallets stay readable. */
+    private fun payees(node: Node?): Pair<List<BackupPayee>, Int> {
+        if (node == null) return emptyList<BackupPayee>() to 0
+        val list = (node as? Node.Arr)?.l ?: return emptyList<BackupPayee>() to 1
+        val got = ArrayList<BackupPayee>()
+        var damaged = 0
+        for ((i, n) in list.withIndex()) {
+            if (i >= MAX_PAYEES) { damaged++; continue }
+            val o = n as? Node.Obj
+            if (o == null) { damaged++; continue }
+            val kind = o.text("kind")
+            // a kind this reader does not know is a newer writer's entry: skipped, not damaged
+            if (kind != null && kind !in PAYEE_KINDS) continue
+            val value = o.text("value")
+            val label = o.text("label")
+            val note = o.m["note"]?.let { (it as? Node.Str)?.string() }
+            if (kind == null || value == null || label == null ||
+                value.isEmpty() || value.length > MAX_PAYEE_VALUE || label.length > MAX_LABEL ||
+                (note != null && note.length > MAX_NOTE) ||
+                hasControl(value) || hasControl(label) || (note != null && hasControl(note))
+            ) { damaged++; continue }
+            got += BackupPayee(kind, value, label, note)
+        }
+        return got to damaged
+    }
+
+    /** Transaction notes (v2), same tolerant rules as [payees]. */
+    private fun txNotes(node: Node?): Pair<List<BackupTxNote>, Int> {
+        if (node == null) return emptyList<BackupTxNote>() to 0
+        val list = (node as? Node.Arr)?.l ?: return emptyList<BackupTxNote>() to 1
+        val got = ArrayList<BackupTxNote>()
+        var damaged = 0
+        for ((i, n) in list.withIndex()) {
+            if (i >= MAX_TX_NOTES) { damaged++; continue }
+            val o = n as? Node.Obj
+            if (o == null) { damaged++; continue }
+            val txid = o.text("txid")
+            val note = o.text("note")
+            if (txid == null || note == null || !TXID.matches(txid) || note.isEmpty() || note.length > MAX_NOTE || hasControl(note)) {
+                damaged++
+                continue
+            }
+            got += BackupTxNote(txid, note)
+        }
+        return got to damaged
+    }
+
+    /** Frozen coins (v2), same tolerant rules as [payees]: a bad outpoint is counted, never an error. */
+    private fun frozenCoins(node: Node?): Pair<List<BackupFrozenCoin>, Int> {
+        if (node == null) return emptyList<BackupFrozenCoin>() to 0
+        val list = (node as? Node.Arr)?.l ?: return emptyList<BackupFrozenCoin>() to 1
+        val got = ArrayList<BackupFrozenCoin>()
+        var damaged = 0
+        for ((i, n) in list.withIndex()) {
+            if (i >= MAX_FROZEN) { damaged++; continue }
+            val o = n as? Node.Obj
+            if (o == null) { damaged++; continue }
+            val txid = o.text("txid")
+            val vout = o.int("vout")
+            if (txid == null || vout == null || !TXID.matches(txid) || vout < 0) { damaged++; continue }
+            got += BackupFrozenCoin(txid, vout)
+        }
+        return got to damaged
     }
 
     /** What an older reader skips. Entries that cannot be taken are counted, never an error: the wallets stay readable. */
@@ -375,7 +546,7 @@ object BackupFormat {
         }
 
         private fun value(depth: Int): Node {
-            if (depth > 8 || ++values > 20_000) fail()
+            if (depth > 8 || ++values > MAX_NODES) fail()
             ws()
             if (pos >= s.size) fail()
             return when (s[pos]) {

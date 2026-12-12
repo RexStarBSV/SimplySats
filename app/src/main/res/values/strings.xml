@@ -32,6 +32,7 @@
     <string name="channel_beta">beta</string>
     <string name="channel_stable">stable</string>
     <string name="check_newer">Check for a newer version</string>
+    <string name="check_newer_keep">Install the new file over this app and tap Update. Do not uninstall SimplySats first, and do not clear its data: both erase every wallet on this phone. Only your recovery words bring a wallet back.</string>
     <string name="check_newer_body">This opens the release page in your phone\'s browser. The browser is not covered by the app\'s Tor setting and the site will see your connection. Nothing is sent by SimplySats.</string>
     <string name="check_newer_open">Open</string>
     <string name="check_newer_copy">Copy link</string>
@@ -72,6 +73,8 @@
     <string name="history">History</string>
     <string name="wallets">Wallets</string>
     <string name="add_wallet">Add or restore a wallet</string>
+    <string name="more_switch_wallet">Switch wallet</string>
+    <string name="more_group_wallet">Wallet</string>
     <string name="balance_proven">Proven balance</string>
     <string name="balance_hidden">Hidden</string>
     <string name="balance_reported">%1$s reported, not yet proven</string>
@@ -84,6 +87,8 @@
     <string name="scan_not_recognised_basic">This is not a BSV address, a payment link or a paper key. Nothing was done.</string>
     <string name="scan_no_waiting_send">This is a frame of a signer answer, but no payment is waiting for one. Start the payment first, then scan the answer.</string>
     <string name="request_amount">Request an amount</string>
+    <string name="request_frame_label">Requesting</string>
+    <string name="present_double_tap_to_close">Double-tap to close</string>
     <string name="new_address">New address</string>
     <string name="guard_title">No more new addresses</string>
     <string name="guard_body">A restore from your words looks 20 addresses past the last address a proven payment used, and a payment to one further out could be missed. These 20 addresses are given out and not yet paid. Reuse one of them; there is no way around this limit.</string>
@@ -98,6 +103,7 @@
     <string name="notice_no_headers">Cannot verify now. This is the last proven figure, %1$s old. Nothing new is marked proven.</string>
     <string name="notice_no_headers_never">Cannot verify now, and nothing has been proven yet.</string>
     <string name="notice_clock">Check this phone\'s clock. Its date is far from the chain\'s, so payments cannot be verified.</string>
+    <string name="notice_clock_far_behind">Set this phone\'s date and time accurately, then retry. They are so far behind that new blocks cannot be checked, so nothing new can be verified.</string>
     <string name="notice_checkpoint">Header checkpoint missing. This build cannot verify payments on this network yet.</string>
     <string name="notice_incomplete">The last check could not read everything. These figures are the last complete result, %1$s old.</string>
     <string name="notice_incomplete_never">The last check could not read everything, so no balance is shown yet.</string>
@@ -140,6 +146,15 @@
     <string name="setting_unit">Unit</string>
     <string name="setting_protection">Protection</string>
     <string name="setting_theme">Theme</string>
+    <string name="setting_haptics">Vibration</string>
+    <string name="setting_fee">Fee</string>
+    <string name="fee_standard">Standard (0.5 sat/byte)</string>
+    <string name="fee_priority">Priority (1 sat/byte)</string>
+    <string name="fee_maximum">Maximum (2 sat/byte)</string>
+    <string name="fee_note">The network fee rate every payment is planned at. Standard is the usual rate and almost always carries a payment; a higher rate costs a little more and helps only if a payment is not going through. You can also change the rate for one payment on its review.</string>
+    <string name="send_fee_rate">Fee rate</string>
+    <string name="setting_on">On</string>
+    <string name="setting_off">Off</string>
     <string name="setting_language">Language</string>
     <string name="protection_password">PIN or password</string>
     <string name="protection_fingerprint">PIN or password, and fingerprint</string>
@@ -152,6 +167,32 @@
     <!-- More -->
     <string name="more_backup">Backup wallet</string>
     <string name="more_addresses">Addresses</string>
+    <string name="more_address_book">Address book</string>
+    <string name="more_coins">Coins</string>
+    <string name="coins_empty">This wallet has no coins yet.</string>
+    <string name="coins_unavailable">The coins cannot be read right now.</string>
+    <string name="coins_note">Freezing a coin keeps it out of this wallet\'s spends. It still belongs to you and still counts in your balance; it is simply never chosen to pay. Unfreeze it to spend it again. Your frozen choices are kept per wallet and travel in your backup.</string>
+    <string name="coins_ordinal">May carry a token</string>
+    <string name="coins_view_only">View only</string>
+    <string name="coins_ordinal_note">A coin that may carry a token or ordinal is shown here but always kept out of spends. Use a token-aware wallet to move it.</string>
+    <string name="coins_frozen_total">%1$s frozen, kept out of spends</string>
+    <string name="coins_frozen_unread">This wallet\'s frozen list cannot be read right now, so nothing can be frozen or unfrozen. Try again in a moment.</string>
+    <string name="coins_state_held">Held, not re-checked</string>
+    <string name="address_book_add">Add payee</string>
+    <string name="address_book_edit">Edit payee</string>
+    <string name="address_book_delete">Delete</string>
+    <string name="address_book_empty">No saved payees yet. Add one to pay it again without retyping the address.</string>
+    <string name="address_book_note">Saved here and in your backup file. Not a secret, but never shown to anyone you pay.</string>
+    <string name="address_book_name">Name</string>
+    <string name="address_book_kind_address">Address</string>
+    <string name="address_book_kind_paymail">PayMail</string>
+    <string name="address_book_address">BSV address</string>
+    <string name="address_book_paymail">PayMail</string>
+    <string name="address_book_note_field">Note (optional)</string>
+    <string name="address_book_not_saved">Could not save. It may already be in the book, or the book is full.</string>
+    <string name="send_from_address_book">Address book</string>
+    <string name="history_note_field">Note</string>
+    <string name="history_note_saved">Saved</string>
     <string name="more_xpub" translatable="false">XPUB</string>
     <string name="more_sweep">Sweep</string>
     <string name="more_guide">Cold wallet guide</string>
@@ -196,7 +237,7 @@
     <string name="backup_words_none">This wallet has no words on this phone. The phone does not hold them.</string>
     <string name="backup_passphrase_note">A 25th word is set for this wallet. It is not stored anywhere on this phone, so it is not shown here. Keep it safe.</string>
     <string name="backup_no_copy">The screen blocks screenshots and recording, and these words cannot be copied from here. A tool on the phone that reads the screen for accessibility may still see them. Write them down and close this screen.</string>
-    <string name="data_wipe_notice">Clearing this app\'s data (Android Settings, Apps, SimplySats, Storage, Clear data or Clear storage), or uninstalling the app, erases every wallet and your PIN or password. Only your recovery words or a backup file bring a wallet back. For a level 2 wallet the file holds no words, so only the paper can spend; a 25th word is never in the file.</string>
+    <string name="data_wipe_notice">Clearing this app\'s data (Android Settings, Apps, SimplySats, Storage, Clear data or Clear storage), or uninstalling the app, erases every wallet and your PIN or password. Only your recovery words or a backup file bring a wallet back. For a level 2 wallet the file holds no words, so only the paper can spend; a 25th word is never in the file. If you are updating to a newer version, install the new file over this app and tap Update: never uninstall it first.</string>
     <string name="error_password_wrong">That PIN or password is not right.</string>
     <string name="error_throttled">Too many tries. Wait %1$d seconds and try again.</string>
 
@@ -857,6 +898,7 @@
     <string name="bridge_test">Test</string>
     <string name="bridge_remove">Remove</string>
     <string name="bridge_note">An onion bridge is always reached through Tor. A bridge on a public host is reached through Tor unless Connect without Tor is on. A public host needs https; an onion address may use http. The bridge is never paid: if it charges for broadcasts it is skipped.</string>
+    <string name="bridge_sable">Sable is a relay bridge you can run yourself, made to work over Tor. It is a fork of Relay Federation, and its source is public under the BSL 1.1 licence.</string>
     <string name="bridge_problem_empty">Type the address of your bridge.</string>
     <string name="bridge_problem_no_scheme">The address must start with https:// (or http:// for an onion address).</string>
     <string name="bridge_problem_wrong_scheme">Only https is used, or http for an onion address.</string>
@@ -1042,6 +1084,7 @@
     <string name="bf_words_sheet_note">Off by default. A PDF with your words and the private key goes inside the file. It is protected by the backup password, like the words already in the file. It is never added for a watch-only wallet.</string>
     <string name="bf_words_sheet_passphrase">For a wallet with a 25th word the sheet has the words and no private key, because the 25th word is not kept.</string>
     <string name="bf_done_sheets">The PDF sheets in the file were read back and checked too.</string>
+    <string name="bf_frozen_unread">Some coins you kept frozen could not be read and are not in this backup. Make a new backup once the wallet can read them.</string>
     <string name="bf_tool_check">Also save the decryption tool</string>
     <string name="bf_tool_note">After the file is checked, the app writes a folder named simplysats-decrypt with the age tool for Windows, Linux and macOS, its licence, a short how-to and the SHA-256 hashes of the tools. Keep it with the backup file, so you can open the file years from now without looking for software.</string>
     <string name="bf_tool_title">Save the decryption tool</string>
@@ -1251,4 +1294,10 @@
     <string name="checker_err_print_id">A Print ID is 8 letters and digits, such as ABCD-2345, with no 0, 1, I or O.</string>
     <string name="checker_err_page">The page and the pages in all are whole numbers, and the page is at most the pages in all.</string>
     <string name="checker_err_wallet">Type the wallet seal code (ik1 and 16 hex digits) or none.</string>
+    <string name="bf_fresh_never">Not backed up yet. A backup file keeps your labels and frozen coins safe.</string>
+    <string name="bf_fresh_uptodate">Your labels and frozen coins are backed up.</string>
+    <string name="bf_fresh_changed">%1$d of your 3 lists changed since your last backup. A new backup keeps them current.</string>
+    <string name="bf_fresh_unconfirmed">Your lists may have changed since your last backup.</string>
+    <string name="bf_fresh_when_block">Last backup around block %1$s.</string>
+    <string name="bf_fresh_when_both">Last backup on %1$s, around block %2$s.</string>
 </resources>
