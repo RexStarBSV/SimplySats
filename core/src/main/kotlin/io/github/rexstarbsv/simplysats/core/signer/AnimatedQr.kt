@@ -111,7 +111,9 @@ class FrameCollector {
     }
 
     fun add(text: String): Collected {
-        // A small payload may travel as plain JSON in one QR, without the frame header (BRC-225 section on small payloads).
+        // A small payload may travel as plain JSON in one QR, without the frame header. BRC-225 has no such
+        // allowance: this is an extension beyond the standard, on our side of the gap only, and a sender that
+        // relies on it is talking to this wallet rather than to the transport.
         // It is complete as it is; the reader of each payload checks it strictly.
         if (hash == null && text.trimStart().startsWith("{")) return Collected.Complete(text.trim().toByteArray(Charsets.UTF_8))
         val (frame, problem) = AnimatedQr.parse(text)
