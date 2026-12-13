@@ -112,6 +112,27 @@ object Bip38 {
         return Wif.Key(key, compressed)
     }
 
+    /**
+     * AES-256 in ECB, because BIP38 says so. Do not "fix" this to GCM or CBC.
+     *
+     * A static analyser will flag ECB here as a weak algorithm, and in general it is right: ECB
+     * leaks when two identical plaintext blocks give two identical ciphertext blocks. None of that
+     * reasoning reaches this function.
+     *
+     * This code only ever DECRYPTS, and only keys that other software encrypted. BIP38 is a fixed
+     * external format: AES-256-ECB over exactly two 16-byte blocks, under a key from scrypt. There
+     * is no algorithm choice to make. Changing the mode here does not harden anything; it makes the
+     * app unable to read any BIP38 key in existence, silently, because a wrong mode still returns
+     * bytes and those bytes fail the address-hash check as if the passphrase were wrong.
+     *
+     * The pattern ECB normally leaks is masked anyway: BIP38 XORs each half of the private key with
+     * a DIFFERENT half of the scrypt output before encrypting, so two identical key halves still
+     * give different blocks, and the key is unique per passphrase and address.
+     *
+     * BIP38's real limits are elsewhere and are not ours to change: the scrypt parameters are fixed
+     * and modest by current standards, and integrity rests on a four-byte address hash rather than
+     * on a MAC. Those are properties of a key someone else made, which this function only reads.
+     */
     private fun aesDecrypt(key: ByteArray, data: ByteArray): ByteArray {
         val c = Cipher.getInstance("AES/ECB/NoPadding")
         c.init(Cipher.DECRYPT_MODE, SecretKeySpec(key, "AES"))
