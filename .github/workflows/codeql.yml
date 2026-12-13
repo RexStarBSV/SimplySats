@@ -1,0 +1,94 @@
+# Code scanning for SimplySats.
+#
+# This replaces GitHub's default setup, which cannot scan this repository's main language. Default
+# setup ran `java-kotlin` with autobuild; autobuild runs `./gradlew assemble`, which reaches
+# `:app:checkTorToolchain`, and that guard refuses on any machine without the pinned Rust toolchain,
+# cargo-ndk, the three Android Rust targets and the vendored crates. The guard is right; a CI runner
+# simply has none of them. After that failure `java-kotlin` was dropped from the configuration, so
+# since 2026-12-08 the Kotlin has not been scanned at all.
+#
+# `build-mode: none` is NOT the fix: in that mode CodeQL skips Kotlin sources entirely, so it would
+# report success while analysing none of this wallet.
+#
+# What this does instead: builds the two plain-JVM Kotlin modules, which need no Android SDK and no
+# Rust toolchain, and lets CodeQL observe that build.
+#
+#   :core    29,909 lines  keys, signing, the signer wire format, seals, the BRC-225 transport
+#   :inkan    2,261 lines  the vendored seal engine
+#   :app     10,353 lines  NOT SCANNED: Android screens, gated by checkTorToolchain
+#
+# So roughly three quarters of the Kotlin is covered, including all of the security-critical part.
+# `:app` is a known gap, recorded in NOTES.md beside this file. Covering it needs either the Rust
+# toolchain on the runner or a CI path past the guard, and is a separate decision.
+#
+# python and rust are carried over from default setup, which must be turned off for this workflow to
+# run at all: default setup takes precedence and disables committed CodeQL workflows.
+
+name: CodeQL
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+  schedule:
+    - cron: '27 3 * * 1'
+  # So the first run can be started by hand the moment default setup is turned off, rather than
+  # waiting for the next push or for the weekly cron. Without this there is a window with no
+  # scanning at all: default setup is off and nothing has triggered the workflow yet.
+  workflow_dispatch:
+
+jobs:
+  analyze:
+    name: Analyze (${{ matrix.language }})
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    permissions:
+      security-events: write
+      packages: read
+      actions: read
+      contents: read
+
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - language: java-kotlin
+            build-mode: manual
+          - language: python
+            build-mode: none
+          - language: rust
+            build-mode: none
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      # :core and :inkan declare org.jetbrains.kotlin.jvm and jvmToolchain(17), so a JDK is the only
+      # thing this build needs. No Android SDK, no NDK, no Rust.
+      - name: Set up JDK 17
+        if: matrix.language == 'java-kotlin'
+        uses: actions/setup-java@v4
+        with:
+          java-version: '17'
+          distribution: 'temurin'
+
+      - name: Initialize CodeQL
+        uses: github/codeql-action/init@v4
+        with:
+          languages: ${{ matrix.language }}
+          build-mode: ${{ matrix.build-mode }}
+
+      # --no-daemon is required, not a preference: a build handed to an existing Gradle daemon runs
+      # in a process CodeQL is not tracing, and the database comes out empty.
+      #
+      # Deliberately NOT `assemble` and not `:app`: anything that reaches :app runs
+      # checkTorToolchain, which refuses here and is the reason scanning stopped.
+      - name: Build the plain-JVM Kotlin modules
+        if: matrix.language == 'java-kotlin'
+        run: ./gradlew --no-daemon --stacktrace :core:compileKotlin :inkan:compileKotlin
+
+      - name: Perform CodeQL Analysis
+        uses: github/codeql-action/analyze@v4
+        with:
+          category: "/language:${{ matrix.language }}"

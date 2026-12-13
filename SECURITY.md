@@ -29,6 +29,24 @@ app asks, which are run by others. What the app does and does not defend against
 The latest release, and the latest release candidate while it is the newest build. Fixes are made on the main line and
 published as a new release. An old build is not patched.
 
+## Automated code scanning, and what it does not cover
+
+CodeQL runs on this repository on every push and pull request to `main`, and weekly
+(`.github/workflows/codeql.yml`). It covers **Python**, **Rust**, and the Kotlin in **`:core`** and
+**`:inkan`** — roughly 32,000 lines, holding the keys, the signing, the wire formats, the seals and
+the backup.
+
+**`:app` is not scanned.** Those 10,000 lines are the Android screens. CodeQL can only analyse
+Kotlin by observing a real build, and any build that reaches `:app` runs `checkTorToolchain`, which
+refuses on a machine without the pinned Rust toolchain, cargo-ndk, the three Android Rust targets and
+the vendored crates. A CI runner has none of them, and the guard is right to refuse. Giving the
+runner that toolchain, or letting CI past the guard, are both changes worth deciding on their own
+rather than slipping in; until one is made, this is a known gap and is written here so it is not
+mistaken for coverage.
+
+Scanning is a net, not a proof. It is not a substitute for reading the code, and a clean scan is not
+a claim that the app is free of defects.
+
 ## Problems that are not security issues
 
 A wrong word in a translation, a screen that is hard to read or a feature you would like: open an ordinary issue.
