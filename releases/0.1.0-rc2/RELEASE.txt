@@ -1,0 +1,34 @@
+tag: 0.1.0-rc2
+commit: ac97ce205af4cf39753d2830a18e86fc6e39ea2a
+signing certificate SHA-256: f3e858a6d1db9fd7d30728ca6f9a9465945ff1b58f34c7c19c6267a55f2e4cf7
+simplysats-universal.apk (phones) SHA-256: 65cd10c7507b843d2b717e65e18d2af77971379f2f0bf1a3c49020de25dbe8fc
+simplysats-emulator-x86_64.apk (emulators only) SHA-256: c07b904dd7f174820f4773005dfeaf26c572f44bfd2984d0e1a238ef390ec212
+simplysats-universal.apk seal code: ik1ab67134ac0ed7273e30e24764f1d233582724bb05a8a4f51268a30d03bfc6490
+simplysats-emulator-x86_64.apk seal code: ik13319ce1f24b6792154e24b0e8f66f2816d0b5768ce1d95812fd557a4fd68942b
+built with (written by the build):
+  rustc 1.97.1 (8bab26f4f 2026-07-14) (commit-hash: 8bab26f4f68e0e26f0bb7960be334d5b520ea452 host: x86_64-unknown-linux-gnu)
+  cargo-ndk 4.1.2
+  ndk 27.3.13750724
+  crates: vendored (Cargo.lock sha256 0171f242510608e60001be660ea771191fb2bf2d6ce19fcb4bd35bbee62f8064)
+  gradle 8.7
+  java 17.0.19+10 OpenJDK 64-Bit Server VM (runs Gradle)
+  android build-tools 34.0.0
+tools:
+  rustc: not found
+  cargo-ndk: not found
+  android ndk: 27.3.13750724
+  gradle: 8.7
+  java: openjdk version "17.0.19" 2026-04-21
+  apksigner (used to verify): 0.9
+  aapt2 (used to verify): Android Asset Packaging Tool (aapt) 2.19-11948202
+assets:
+  simplysats-universal.apk
+  simplysats-universal.apk.inkan.json
+  simplysats-universal.apk.inkan.png
+  simplysats-emulator-x86_64.apk
+  simplysats-emulator-x86_64.apk.inkan.json
+  simplysats-emulator-x86_64.apk.inkan.png
+  signing-certificate.sha256.txt
+  SHA256SUMS
+  RELEASE.txt
+  desugar_jdk_libs-2.0.4-source.tar.gz
