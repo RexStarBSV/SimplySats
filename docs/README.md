@@ -57,6 +57,7 @@ Read these in order the first time.
   still carry payments, and the BRC-225 animated QR
 - [Storage formats](reference/storage-formats.md): the lock, the vault, the scan state
 - [Gold vectors and the format ledger](reference/gold-vectors.md)
+- [Reachability register](reachability-register.json): the production files nothing reachable from the app mentions, and why each is deliberately not reached. Written when `tools/reachability.py` reports one; the gate asks "who calls this?" on every `check`.
 - [Device checks](reference/device-checks.md): the checks to run on real phones
 - [Release signing](reference/release-signing.md): the signing inputs and the rehearsal
 - [Maintaining](reference/maintaining.md): release order, reproducibility, server checks, regtest tests, known limits

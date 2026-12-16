@@ -138,6 +138,7 @@ private fun moreRowLabel(row: MoreRow): Int = when (row) {
 fun BackupScreen(vm: BackupViewModel, onBack: () -> Unit, onPrint: () -> Unit, savePdf: @Composable () -> Unit = {}) {
     val st = vm.observe()
     DisposableEffect(vm) { onDispose { vm.hide() } }
+    if (st.words != null) KeepScreenOn()
     var password by remember { mutableStateOf("") }
     val offMain = rememberOffMain()
     val w = vm.wallet
@@ -186,6 +187,11 @@ fun BackupScreen(vm: BackupViewModel, onBack: () -> Unit, onPrint: () -> Unit, s
     }
 }
 
+/**
+ * Shows the words. Compose text needs Strings, so the words are Strings for as long as this is on screen and until
+ * the garbage collector frees them; they cannot be zeroed. What is wiped is the char array copy the print path
+ * holds ([io.github.rexstarbsv.simplysats.core.data.OpenedSecrets]) and the stored-seed plaintext, not these.
+ */
 @Composable
 fun NumberedWords(words: List<String>) {
     Surface(Modifier.fillMaxWidth(), color = MaterialTheme.colorScheme.surface, shape = RoundedCornerShape(12.dp)) {

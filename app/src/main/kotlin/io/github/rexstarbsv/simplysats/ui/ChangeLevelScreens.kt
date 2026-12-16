@@ -87,6 +87,7 @@ fun ChangeLevelScreen(vm: ChangeLevelViewModel, onFresh: () -> Unit, onDone: () 
     val st = vm.observe()
     val offMain = rememberOffMain()
     val wallet = vm.wallet
+    if (st.step == LevelStep.WORDS || st.working) KeepScreenOn()
     ScreenScaffold(stringResource(R.string.cl_title), { if (!vm.back()) onBack() }, scroll = st.step != LevelStep.PAIR) {
         when (st.step) {
             LevelStep.CHOOSE -> {

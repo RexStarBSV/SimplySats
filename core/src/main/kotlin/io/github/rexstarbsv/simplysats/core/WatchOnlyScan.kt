@@ -354,7 +354,7 @@ class WatchOnlyScan(
         txs.clear()
         sizes.clear()
         for ((txid, tx) in read) {
-            val spends = tx.inputs.any { input ->
+            val spends = tx.inputsWorthReading().any { input ->
                 val parent = paying[Hex.encode(input.prevHash.reversedArray())]
                 parent != null && parent.outputs.getOrNull(input.prevIndex.toInt())?.let { Hex.encode(it.script) in owners } == true
             }
@@ -371,12 +371,14 @@ class WatchOnlyScan(
         fun saw(script: ByteArray) { owners[Hex.encode(script)]?.let { (c, i) -> shown[c] = maxOf(shown.getValue(c), i) } }
         for (tx in txs.values) {
             for (out in tx.outputs) saw(out.script)
-            for (input in tx.inputs) txs[Hex.encode(input.prevHash.reversedArray())]?.outputs?.getOrNull(input.prevIndex.toInt())?.let { saw(it.script) }
+            for (input in tx.inputsWorthReading()) txs[Hex.encode(input.prevHash.reversedArray())]?.outputs?.getOrNull(input.prevIndex.toInt())?.let { saw(it.script) }
         }
 
         val spent = HashSet<String>()
         for (tx in txs.values) {
-            for (input in tx.inputs) spent.add(Hex.encode(input.prevHash.reversedArray()) + ":" + input.prevIndex)
+            // Only the kept inputs: a placeholder added "0101…:0" to the spent set, which was junk
+            // nothing could ever match (review finding 6, 2026-12-15).
+            for (input in tx.inputsWorthReading()) spent.add(Hex.encode(input.prevHash.reversedArray()) + ":" + input.prevIndex)
         }
         val states = HashMap<String, State>()                          // each transaction's, once a pass
         fun stateFor(txid: String, tx: Tx): State? =
@@ -481,11 +483,11 @@ class WatchOnlyScan(
             val tx = txs[txid] ?: continue
             val height = heightOf(txid)
             val spends = if (wantedSpends.isEmpty()) emptyList() else
-                tx.inputs.map { Hex.encode(it.prevHash.reversedArray()) + ":" + it.prevIndex }.filter { it in wantedSpends }
+                tx.inputsWorthReading().map { Hex.encode(it.prevHash.reversedArray()) + ":" + it.prevIndex }.filter { it in wantedSpends }
             val state = states[txid] ?: if (spends.isNotEmpty() || txid in rowProofs) stateFor(txid, tx) else null
             var delta = 0L
             for (out in tx.outputs) if (Hex.encode(out.script) in owners) delta += out.value
-            for (input in tx.inputs) {
+            for (input in tx.inputsWorthReading()) {
                 val parent = txs[Hex.encode(input.prevHash.reversedArray())]?.outputs?.getOrNull(input.prevIndex.toInt()) ?: continue
                 if (Hex.encode(parent.script) in owners) delta -= parent.value
             }
@@ -568,10 +570,27 @@ class WatchOnlyScan(
             if (limits.spent()) return null
             header = try { fetchOlder(below, from, txid, height, limits) } catch (e: IOException) { null } ?: return State.UNPROVEN   // blocked or refused
         }
-        if (!Tsc.verify(txid, proof!!, header)) {
-            proofs.remove(txid); proofAsked.remove(txid); source.rejectProof(txid); tries[0]++
-            return State.UNPROVEN
+        // The header is in hand now, so a proof that does not verify is one SOURCE's bad proof, not
+        // a verdict on the transaction. This used to spend one try and return UNPROVEN, so a single
+        // dishonest or faulty indexer could keep a legitimate below-checkpoint transaction
+        // unproven for the whole pass (review finding 5, 2026-12-15). It now does what the loop
+        // above does with a header already held: mark that source and ask another, up to
+        // MAX_PROOF_TRIES in total. It still cannot accept a bad proof — every answer goes through
+        // Tsc.verify against the same header.
+        while (!Tsc.verify(txid, proof!!, header)) {
+            proofs.remove(txid); proofAsked.remove(txid); source.rejectProof(txid)
+            if (++tries[0] >= MAX_PROOF_TRIES) return State.UNPROVEN
+            if (limits.spent()) return null
+            proof = try {
+                source.proof(txid, height)
+            } catch (e: Transport.EgressBlocked) {
+                throw e
+            } catch (e: IOException) {
+                null
+            } ?: return State.UNPROVEN
         }
+        proofs[txid] = proof!!
+        proofAsked[txid] = height
         return proven(txid, tx, height, header)
     }
 

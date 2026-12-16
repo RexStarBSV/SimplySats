@@ -1,7 +1,7 @@
 # <img src="docs/icon.png" width="36" alt=""> SimplySats
 
-> **Beta.** SimplySats 0.1.0-rc2 is a release candidate for testing. Use small amounts only, keep your recovery words on
-> paper, and try a restore before you trust it with more. [Release notes](docs/release-notes/0.1.0-rc2.md).
+> **Beta.** SimplySats 0.1.0-rc3 is a release candidate for testing. Use small amounts only, keep your recovery words on
+> paper, and try a restore before you trust it with more. [Release notes](docs/release-notes/0.1.0-rc3.md).
 >
 > **Already running an earlier version? Install the new APK OVER the old app and tap Update. Do NOT uninstall it first,
 > and do NOT clear its data: either one erases every wallet on the phone, and only your recovery words bring them back.**
@@ -284,7 +284,7 @@ and sends nothing) the fingerprint library's biometric permissions and `io.githu
 
 A step-by-step guide for non-technical readers: [Installing SimplySats](docs/guide/install.md). When a new beta arrives: [Updating and migrating](docs/guide/updating.md).
 
-Release notes for the current candidate: [0.1.0-rc2](docs/release-notes/0.1.0-rc2.md).
+Release notes for the current candidate: [0.1.0-rc3](docs/release-notes/0.1.0-rc3.md).
 
 ### Latest release
 

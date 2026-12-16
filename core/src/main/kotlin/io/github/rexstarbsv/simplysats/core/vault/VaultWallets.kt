@@ -63,9 +63,26 @@ class VaultWallets(
         var gatePassed: Boolean,
         /** Level 3 enrolled with an offline signer: saved beside the watch-only record. */
         val signer: SignerEnrolment? = null,
-    )
+    ) {
+        /** Set while [commit] runs its vault calls outside the lock: a discard leaves the record to its owner. */
+        var committing = false
 
+        /** A discard arrived during the commit: if the commit does not save the wallet, the record goes. */
+        var discardAsked = false
+    }
+
+    /**
+     * Wallets begun and not yet saved.
+     *
+     * Touched from more than one thread: Set at the PIN step runs commit on a background dispatcher
+     * while backgrounding the app runs discardUnpassed on the main thread. [pendingLock] guards the
+     * two against each other, because the blanking used to be able to land inside commit's own read of
+     * the record and write the words with an empty 25th word: a different, empty wallet saved with the
+     * 25th-word bit off (sweep finding D1). The lock is never held across the vault calls (Argon2id, the
+     * Keystore): a record being committed is marked, and a discard leaves it to the commit.
+     */
     private val pending = LinkedHashMap<String, Pending>()
+    private val pendingLock = Any()
     private var stored: List<WalletMeta> = emptyList()
     private var current: String? = null
     private var previous: String? = null
@@ -184,7 +201,7 @@ class VaultWallets(
         else -> UnlockResult.Wrong
     }
 
-    override fun wallets(): List<WalletInfo> = stored.map { info(it) } + pending.values.map { info(it) }
+    override fun wallets(): List<WalletInfo> = synchronized(pendingLock) { stored.map { info(it) } + pending.values.map { info(it) } }
     override fun currentId(): String? = current
 
     override fun select(id: String) {
@@ -201,7 +218,7 @@ class VaultWallets(
     }
 
     override fun renameChecked(id: String, title: String, secret: String): UnlockResult {
-        if (pending.containsKey(id)) { rename(id, title); return UnlockResult.Ok }
+        if (synchronized(pendingLock) { pending.containsKey(id) }) { rename(id, title); return UnlockResult.Ok }
         val r = unlockOf(vault.verify(secret))
         if (r == UnlockResult.Ok) rename(id, title)
         return r
@@ -213,13 +230,13 @@ class VaultWallets(
 
     override fun mayHoldKeys(): Boolean = LevelGate.mayHoldKeys(sdk)
 
-    private fun defaultName(): String = "Wallet " + (stored.size + pending.size + 1)
+    private fun defaultName(): String = synchronized(pendingLock) { "Wallet " + (stored.size + pending.size + 1) }
 
-    private fun begin(p: Pending): WalletInfo {
+    private fun begin(p: Pending): WalletInfo = synchronized(pendingLock) {
         pending[p.id] = p
         previous = current
         current = p.id
-        return info(p)
+        info(p)
     }
 
     override fun beginNew(request: NewWalletRequest): WalletInfo {
@@ -243,6 +260,11 @@ class VaultWallets(
     override fun previewRestore(words: List<String>, passphrase: String?): Seal? {
         val w = validWords(words) ?: return null
         return sealOf(Keygen.account(w, passphrase.orEmpty()).pubKey)
+    }
+
+    override fun alreadyHolds(words: List<String>, passphrase: String?): Boolean {
+        val w = validWords(words) ?: return false
+        return vault.holdsAccount(Keygen.account(w, passphrase.orEmpty()).pubKey)
     }
 
     override fun commitRestore(words: List<String>, passphrase: String?, level: ColdLevel): WalletInfo {
@@ -284,9 +306,32 @@ class VaultWallets(
     }
 
     override fun commit(id: String, secret: String?): CommitResult {
-        val p = pending[id] ?: return CommitResult.Failed
-        if (!p.gatePassed) return CommitResult.Failed
-        if (!vault.lockIsSet) return CommitResult.NoLock
+        val p: Pending
+        synchronized(pendingLock) {
+            p = pending[id] ?: return CommitResult.Failed
+            if (p.committing || !p.gatePassed) return CommitResult.Failed
+            if (!vault.lockIsSet) return CommitResult.NoLock
+            p.committing = true
+        }
+        var saved = false
+        try {
+            val result = commitOutsideLock(p, secret)
+            saved = result is CommitResult.Saved
+            return result
+        } finally {
+            synchronized(pendingLock) {
+                p.committing = false
+                if (!saved && p.discardAsked) {
+                    p.passphrase = ""
+                    pending.remove(id)
+                    resetCurrentAfterDiscard()
+                }
+            }
+        }
+    }
+
+    /** The vault work of [commit], with no lock held: the record is marked committing, so a discard cannot touch it. */
+    private fun commitOutsideLock(p: Pending, secret: String?): CommitResult {
         if (p.signer != null || p.watchXpub != null || p.level != ColdLevel.ONE) {
             when (val v = vault.verify(secret.orEmpty())) {
                 is VaultOutcome.Done -> {}
@@ -305,13 +350,13 @@ class VaultWallets(
             else -> vault.addLevelTwo(p.id, p.xpub, p.wordCount, p.usesWord, p.name)
         }
         return when (out) {
-            is VaultOutcome.Done -> {
+            is VaultOutcome.Done -> synchronized(pendingLock) {
                 p.passphrase = ""
-                pending.remove(id)
+                pending.remove(p.id)
                 refresh()
-                current = id
+                current = p.id
                 previous = null
-                vault.setCurrentId(id)
+                vault.setCurrentId(p.id)
                 CommitResult.Saved(info(out.value))
             }
             VaultOutcome.WrongSecret -> CommitResult.WrongSecret
@@ -328,7 +373,9 @@ class VaultWallets(
     }
 
     override fun rename(id: String, title: String) {
-        pending[id]?.let { if (title.isNotBlank()) it.name = title.trim(); return }
+        synchronized(pendingLock) {
+            pending[id]?.let { if (title.isNotBlank()) it.name = title.trim(); return }
+        }
         if (vault.rename(id, title) is VaultOutcome.Done) refresh()
     }
 
@@ -407,32 +454,58 @@ class VaultWallets(
         }
     }
 
-    override fun discardUnpassed() {
+    override fun discardUnpassed() = synchronized(pendingLock) {
         if (pending.isEmpty()) return
-        pending.values.forEach { it.passphrase = "" }
-        pending.clear()
+        val iter = pending.values.iterator()
+        while (iter.hasNext()) {
+            val p = iter.next()
+            if (p.committing) { p.discardAsked = true; continue }
+            p.passphrase = ""
+            iter.remove()
+        }
+        resetCurrentAfterDiscard()
+    }
+
+    /** Under [pendingLock]: after records are dropped, selection goes back to a saved wallet unless a commit is still running. */
+    private fun resetCurrentAfterDiscard() {
+        if (pending.isNotEmpty()) return
         if (current !in stored.map { it.id }) current = previous?.takeIf { id -> stored.any { it.id == id } } ?: stored.firstOrNull()?.id
         previous = null
+    }
+
+    override fun wordsMatchOwnPassphrase(walletId: String, words: List<String>): Boolean {
+        val w = validWords(words) ?: return false
+        val pass: String
+        val pub: ByteArray
+        synchronized(pendingLock) {
+            val p = pending[walletId] ?: return false
+            pass = p.passphrase
+            pub = p.accountPub
+        }
+        return MessageDigest.isEqual(Keygen.account(w, pass).pubKey, pub)
     }
 
     // The backup gate: the typed words, with the 25th word, must give this wallet's account key.
     override fun verify(walletId: String, words: List<String>, passphrase: String?): Boolean {
         val w = validWords(words) ?: return false
         val pass = passphrase.orEmpty()
-        val p = pending[walletId]
+        val p = synchronized(pendingLock) { pending[walletId] }
         if (p != null) {
             if (!MessageDigest.isEqual(Keygen.account(w, pass).pubKey, p.accountPub)) return false
-            p.gatePassed = true
-            if (p.level == ColdLevel.TWO) {
-                p.words = null
-                p.passphrase = ""
+            synchronized(pendingLock) {
+                if (pending[walletId] !== p) return false
+                p.gatePassed = true
+                if (p.level == ColdLevel.TWO) {
+                    p.words = null
+                    p.passphrase = ""
+                }
             }
             return true
         }
         return vault.wordsMatch(walletId, w, pass)
     }
 
-    override fun words(walletId: String): List<String>? = pending[walletId]?.words
+    override fun words(walletId: String): List<String>? = synchronized(pendingLock) { pending[walletId]?.words }
 
     override fun reveal(walletId: String, secret: String): RevealResult = when (val r = vault.reveal(walletId, secret)) {
         is VaultOutcome.Done -> RevealResult.Words(r.value)
@@ -445,7 +518,7 @@ class VaultWallets(
     override fun pathLine(walletId: String): String = Keygen.PATH_LINE
 
     /** The account xpub of a saved or waiting wallet, for the XPUB screen. */
-    fun xpubOf(id: String): String? = stored.firstOrNull { it.id == id }?.xpub ?: pending[id]?.xpub
+    fun xpubOf(id: String): String? = stored.firstOrNull { it.id == id }?.xpub ?: synchronized(pendingLock) { pending[id]?.xpub }
 
     /** [inner] with the real xpub in place of the fixture one. */
     fun addressBook(inner: AddressBook): AddressBook = object : AddressBook by inner {

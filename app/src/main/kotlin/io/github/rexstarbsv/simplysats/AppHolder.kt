@@ -210,6 +210,9 @@ class AppHolder(app: Application) : AndroidViewModel(app) {
         parentOf = { id, txid -> hub.ledger(id)?.heldProof(txid)?.tx?.serialize() },
         unreadable = hub::unreadable,
         frozenOf = frozenCoins::load,
+        // The session, so a lock during Argon2id stops the spend and takes the selection secret
+        // back out of memory (review finding 3, 2026-12-15).
+        sessionLocked = { lock.isSet && !lock.isUnlocked },
     )
 
     private var sweepNetwork: LedgerSweepNetwork? = null

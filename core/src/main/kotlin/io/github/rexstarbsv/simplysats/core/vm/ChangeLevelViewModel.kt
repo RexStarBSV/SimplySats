@@ -232,10 +232,10 @@ class ChangeLevelViewModel(private val s: Services) : Store<LevelState>(LevelSta
     fun setSecret(text: String) = update { it.copy(secret = text, error = null) }
 
     /** The typed PIN or password: the change is made here. Blocking (Argon2id); the screen runs it off the main thread. */
-    fun confirm() {
+    fun confirm(): Unit = work {
         val st = state
-        if (st.step != LevelStep.SECRET || copyRefused()) return
-        if (st.secret.isEmpty()) return update { it.copy(error = LevelError.SECRET_EMPTY) }
+        if (st.step != LevelStep.SECRET || copyRefused()) return@work
+        if (st.secret.isEmpty()) return@work update { it.copy(error = LevelError.SECRET_EMPTY) }
         apply(st.secret)
     }
 
@@ -258,7 +258,10 @@ class ChangeLevelViewModel(private val s: Services) : Store<LevelState>(LevelSta
         val change = changeOf(st) ?: return update { it.copy(error = LevelError.FAILED) }
         update { it.copy(working = true) }
         val back = { step: LevelStep, e: LevelError -> update { it.copy(step = step, working = false, secret = "", error = e) } }
-        when (val r = s.wallets.changeLevel(wallet.id, change, secret)) {
+        val r = s.wallets.changeLevel(wallet.id, change, secret)
+        // The change itself is stored whole or not at all. The screen that asked for it was wiped while it ran: nothing more here.
+        if (stale) return
+        when (r) {
             is LevelChangeResult.Done -> {
                 clearSecrets()
                 update { it.copy(step = LevelStep.DONE, working = false, done = r.wallet, secret = "", newSecret = "", newSecretConfirm = "", typed = emptyList(), typedPassphrase = "", error = null) }
@@ -287,18 +290,22 @@ class ChangeLevelViewModel(private val s: Services) : Store<LevelState>(LevelSta
     fun setNewSecretConfirm(text: String) = update { it.copy(newSecretConfirm = text, error = null) }
 
     /** The Strengthen step: a password of 8 or more characters or a PIN of 10 or more digits, then the change goes on. */
-    fun submitStronger() {
+    fun submitStronger(): Unit = work {
         val st = state
-        if (st.step != LevelStep.STRENGTHEN) return
-        if (LockRules.check(st.lockKind, st.newSecret, forKeys = true) != null) return update { it.copy(error = LevelError.LOCK_WEAK) }
-        if (st.newSecret != st.newSecretConfirm) return update { it.copy(error = LevelError.LOCK_MISMATCH) }
-        when (val r = s.lock.change(st.secret, st.lockKind, st.newSecret)) {
+        if (st.step != LevelStep.STRENGTHEN) return@work
+        if (LockRules.check(st.lockKind, st.newSecret, forKeys = true) != null) return@work update { it.copy(error = LevelError.LOCK_WEAK) }
+        if (st.newSecret != st.newSecretConfirm) return@work update { it.copy(error = LevelError.LOCK_MISMATCH) }
+        // working keeps the screen on while the lock changes under Argon2id
+        update { it.copy(working = true) }
+        val r = s.lock.change(st.secret, st.lockKind, st.newSecret)
+        if (stale) return@work
+        when (r) {
             is VaultOutcome.Done -> apply(st.newSecret)
-            is VaultOutcome.Invalid -> update { it.copy(error = LevelError.LOCK_WEAK) }
-            VaultOutcome.WrongSecret -> update { it.copy(step = LevelStep.SECRET, secret = "", newSecret = "", newSecretConfirm = "", error = LevelError.WRONG_SECRET) }
+            is VaultOutcome.Invalid -> update { it.copy(working = false, error = LevelError.LOCK_WEAK) }
+            VaultOutcome.WrongSecret -> update { it.copy(working = false, step = LevelStep.SECRET, secret = "", newSecret = "", newSecretConfirm = "", error = LevelError.WRONG_SECRET) }
             is VaultOutcome.Throttled ->
-                update { it.copy(step = LevelStep.SECRET, secret = "", newSecret = "", newSecretConfirm = "", waitSeconds = r.waitSeconds, error = LevelError.THROTTLED) }
-            is VaultOutcome.Refused -> update { it.copy(error = LevelError.FAILED) }
+                update { it.copy(working = false, step = LevelStep.SECRET, secret = "", newSecret = "", newSecretConfirm = "", waitSeconds = r.waitSeconds, error = LevelError.THROTTLED) }
+            is VaultOutcome.Refused -> update { it.copy(working = false, error = LevelError.FAILED) }
         }
     }
 
@@ -330,7 +337,8 @@ class ChangeLevelViewModel(private val s: Services) : Store<LevelState>(LevelSta
     }
 
     override fun wipe() {
+        markWiped()
         clearSecrets()
-        state = LevelState()
+        reset(LevelState())
     }
 }

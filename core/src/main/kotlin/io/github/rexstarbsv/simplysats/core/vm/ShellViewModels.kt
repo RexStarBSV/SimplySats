@@ -533,7 +533,7 @@ data class EraseState(
 }
 
 /** Erase needs the typed phrase and the typed PIN or password, always. The fingerprint is never enough. */
-class EraseViewModel(private val s: Services, val expectedPhrase: String) : Store<EraseState>(EraseState()) {
+class EraseViewModel(private val s: Services, val expectedPhrase: String) : Store<EraseState>(EraseState()), Wipeable {
     val needsPassword: Boolean get() = true
 
     fun setPhrase(t: String) = update { it.copy(phrase = t, error = null) }
@@ -541,7 +541,7 @@ class EraseViewModel(private val s: Services, val expectedPhrase: String) : Stor
 
     fun confirm() {
         val st = state
-        if (st.phrase.trim() != expectedPhrase) return update { it.copy(error = EraseError.PHRASE) }
+        if (st.phrase.trim() != expectedPhrase) return update { it.copy(error = EraseError.PHRASE, password = "") }
         val id = s.wallets.currentId() ?: return
         when (val r = s.wallets.erase(id, st.password)) {
             UnlockResult.Ok -> {
@@ -567,4 +567,7 @@ class EraseViewModel(private val s: Services, val expectedPhrase: String) : Stor
         s.wallets.forgetUndeletedKeys()
         update { it.copy(erased = true, keysLeft = emptyList()) }
     }
+
+    /** The screen went off or the app left: what was typed goes. An erase already done, and the keys it left, are kept. */
+    override fun wipe() = update { it.copy(phrase = "", password = "", error = null) }
 }

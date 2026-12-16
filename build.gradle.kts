@@ -93,6 +93,28 @@ val checkNoDeveloperTraces by tasks.registering {
     }
 }
 
+val checkSigningHistorySelfTest by tasks.registering {
+    group = "verification"
+    description = "The signing-history guard ignores an ordinary debug build, refuses a release pass, and fails closed on a format it cannot read."
+    doLast {
+        // Gradle writes non-printable length bytes around the name; the fixture uses them too, or the
+        // name would parse with the separator attached.
+        // The fixture carries the SAME framing the real file does, 0x03 0x86 before the name and
+        // 0xc2 0x01 after. A tidier fixture passed while the real history still refused.
+        fun hist(vararg names: String) = names.joinToString("") {
+            "signingConfigData.keyPasswordHash\u0003\u0086deadbeef\u00c2\u0001signingConfigData.name\u0003\u0086" + it + "\u00c2\u0001"
+        }
+        check(!releaseSigningInHistory("nothing of interest here")) { "no hash is not a signing pass" }
+        check(!releaseSigningInHistory(hist("debug"))) { "an ordinary debug build must not trip the guard" }
+        check(!releaseSigningInHistory(hist("debug", "debug"))) { "two debug builds must not trip it either" }
+        check(releaseSigningInHistory(hist("release"))) { "a release pass must trip it" }
+        check(releaseSigningInHistory(hist("debug", "release"))) { "a release pass beside a debug one must trip it" }
+        check(releaseSigningInHistory(hist("releaseEmulator"))) { "the emulator release config must trip it" }
+        check(releaseSigningInHistory("PasswordHash with no config name at all")) { "an unreadable format must fail closed" }
+        logger.lifecycle("signing-history guard: debug ignored, release refused, unknown format refused")
+    }
+}
+
 val checkNoDeveloperTracesSelfTest by tasks.registering {
     group = "verification"
     description = "The developer-path check finds each pattern in any letter case, a private-list match in any case, ignores clean text and binary files, and refuses an empty file list."
@@ -290,7 +312,14 @@ fun sha256(f: File): String {
     return md.digest().joinToString("") { "%02x".format(it) }
 }
 
-fun resolvedPins(): Set<Pin> {
+// A configuration that cannot be resolved is a FAILURE, not a line in the log. Gradle refuses a resolve
+// whose artifact does not match the metadata, so catching that error and logging it at info level
+// hides exactly what this gate is for: with the catch in place, corrupting one pin made the artifact
+// vanish from the comparison and checkChecksums still passed. Found 2026-12-14 while porting this task
+// to another app, by corrupting a bcprov pin and watching the gate stay green.
+class Unresolvable(val where: String, val why: String)
+
+fun resolvedPins(problems: MutableList<Unresolvable>): Set<Pin> {
     val out = linkedSetOf<Pin>()
     for (p in listOf(project(":core"), project(":app"))) {
         for (c in p.configurations.toList()) {
@@ -304,7 +333,7 @@ fun resolvedPins(): Set<Pin> {
                     }
                 }
             } catch (e: Exception) {
-                logger.info("skipped ${p.path}:${c.name}: ${e.message}")
+                problems += Unresolvable("${p.path}:${c.name}", e.message?.take(400) ?: e.toString())
             }
         }
     }
@@ -335,7 +364,13 @@ val checkChecksums by tasks.registering {
     description = "Every resolved artifact matches the SHA-256 pinned in gradle/verification-metadata.xml."
     doLast {
         val pinned = readPins().associateBy { listOf(it.group, it.name, it.version, it.file) }
-        val bad = resolvedPins().mapNotNull { p ->
+        val unresolved = mutableListOf<Unresolvable>()
+        val resolved = resolvedPins(unresolved)
+        if (unresolved.isNotEmpty()) {
+            throw GradleException("These configurations could not be resolved, so nothing about them is proved:\n" +
+                unresolved.joinToString("\n") { "${it.where}: ${it.why}" })
+        }
+        val bad = resolved.mapNotNull { p ->
             val want = pinned[listOf(p.group, p.name, p.version, p.file)]
             when {
                 want == null -> "${p.group}:${p.name}:${p.version} ${p.file}: not pinned"
@@ -420,10 +455,44 @@ val signingInputsPresent: Boolean = rootProject.file("signing.properties").exist
     listOf("SIMPLYSATS_KEYSTORE", "SIMPLYSATS_KEY_ALIAS", "SIMPLYSATS_KEYSTORE_PASSWORD", "SIMPLYSATS_KEY_PASSWORD").any { !System.getenv(it).isNullOrEmpty() }
 extra["signingInputsPresent"] = signingInputsPresent
 
-/** True when Gradle's execution history in .gradle still holds the password hashes of an earlier signing pass. Read only when a guarded task is about to run. */
+/**
+ * Whether Gradle's execution history still holds the password hashes of a RELEASE signing pass.
+ *
+ * It cannot be "any PasswordHash": an ordinary `assembleDebug` records the debug keystore's hashes the
+ * same way, and the guard then refused every later task with a message about signing keys that are not
+ * present, sending the reader toward deleting .gradle and handling signing state for no reason. That
+ * happened four times in one afternoon.
+ *
+ * Gradle records the config's own name beside each hash, as
+ * `signingConfigData.name<len>debug`, so the name is the discriminator. A history holding hashes for
+ * `debug` alone is an ordinary debug build and no reason to refuse anything.
+ *
+ * It fails CLOSED: hashes present but no name we can read means an unrecognised format, and the guard
+ * refuses rather than guess.
+ */
+fun releaseSigningInHistory(history: String): Boolean {
+    if (!history.contains("PasswordHash")) return false
+    val marker = "signingConfigData.name"
+    val names = ArrayList<String>()
+    var i = history.indexOf(marker)
+    while (i >= 0) {
+        // The real bytes are `03 86 d e b u g c2 01 ...`: the length prefix is not always below 32
+        // (0x86 here), so the name is the first run of printable ASCII, not whatever follows the low
+        // bytes. Getting this wrong made every name parse empty, and an empty read fails closed, which
+        // is why the first attempt still refused an ordinary debug build.
+        val after = history.substring(i + marker.length, minOf(history.length, i + marker.length + 48))
+        val name = Regex("[\\x20-\\x7e]{3,}").find(after)?.value?.trim()
+        if (!name.isNullOrEmpty()) names.add(name)
+        i = history.indexOf(marker, i + marker.length)
+    }
+    if (names.isEmpty()) return true
+    return names.any { it != "debug" }
+}
+
 val signingHistoryHeld: Lazy<Boolean> = lazy {
     File(repoRoot, ".gradle").listFiles { f -> f.isDirectory }.orEmpty().any { v ->
-        File(v, "executionHistory/executionHistory.bin").takeIf { it.isFile }?.readBytes()?.toString(Charsets.ISO_8859_1)?.contains("PasswordHash") == true
+        val bin = File(v, "executionHistory/executionHistory.bin")
+        bin.isFile && releaseSigningInHistory(bin.readBytes().toString(Charsets.ISO_8859_1))
     }
 }
 extra["signingHistoryHeld"] = signingHistoryHeld
@@ -451,6 +520,15 @@ val checkReleaseTools by tasks.registering(Exec::class) {
     commandLine("python3", "-B", "-m", "unittest", "discover", "-s", ".")
 }
 
+val checkReachability by tasks.registering(Exec::class) {
+    group = "verification"
+    description = "Who calls this? Every production file is reachable from the app's entry point, or is in docs/reachability-register.json with a reason."
+    workingDir = repoRoot
+    dropFromEnvironment(environment)
+    doFirst { refuseWhileSigningInputsPresent(path) }
+    commandLine("python3", "-I", "tools/reachability.py")
+}
+
 val checkThirdPartyNotices by tasks.registering(Exec::class) {
     group = "verification"
     description = "Every Rust crate in the Tor library has an allowed licence, and THIRD-PARTY-NOTICES is what tools/third_party_notices.py writes."
@@ -462,6 +540,6 @@ val checkThirdPartyNotices by tasks.registering(Exec::class) {
 }
 
 tasks.named("check") {
-    dependsOn(checkReleaseTools, checkThirdPartyNotices, checkInkanVendored, checkHeaders, checkNoDeveloperTraces, checkNoDeveloperTracesSelfTest, checkLicences, checkChecksums)
+    dependsOn(checkReleaseTools, checkThirdPartyNotices, checkReachability, checkInkanVendored, checkHeaders, checkNoDeveloperTraces, checkNoDeveloperTracesSelfTest, checkSigningHistorySelfTest, checkLicences, checkChecksums)
     dependsOn(subprojects.map { "${it.path}:check" })
 }

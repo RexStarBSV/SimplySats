@@ -203,4 +203,11 @@ class PrintViewModelTest {
         assertTrue(e.policy.allows(Route.Print))
         assertFalse(TestEnv().policy.allows(Route.Print))
     }
+
+    @Test
+    fun the_reminder_can_be_shown_after_the_screen_was_lost() {
+        val vm = PrintViewModel(env().services)
+        vm.showReminder()
+        assertEquals(PrintPhase.DONE, vm.state.phase)
+    }
 }

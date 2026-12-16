@@ -171,6 +171,10 @@ class Level2SetupTest {
         e.setup.setWordCount(12)
         e.type(PHRASE_12)
         e.setup.setLevel(ColdLevel.TWO)
+        // The drop is now asked about first, because the same control fired it on a no-op re-tap and
+        // blanked everything silently (sweep finding B3). Agreeing still drops them.
+        assertTrue(e.setup.state.typed.any { it.isNotEmpty() }, "nothing goes before the user agrees")
+        e.setup.confirmDiscard()
         assertTrue(e.setup.state.typed.all { it.isEmpty() }, "words typed before level 2 was chosen are dropped")
         // level 1 has no radio rule
         val e1 = env()

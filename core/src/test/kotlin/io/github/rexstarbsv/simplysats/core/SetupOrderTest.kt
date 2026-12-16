@@ -186,9 +186,9 @@ class SetupOrderTest {
         assertTrue(secrets.available(id))
         assertIs<SecretOutcome.Wrong>(secrets.open(id, "000000", ""))
         val opened = assertIs<SecretOutcome.Opened>(secrets.open(id, pin, ""))
-        assertEquals(PHRASE_24.split(" "), opened.secrets.words)
-        assertEquals(Keygen.account(PHRASE_24).xprv(), opened.secrets.xprv)
-        assertFalse(opened.toString().contains(opened.secrets.xprv!!) || opened.secrets.toString().contains(PHRASE_24.take(10)))
+        assertEquals(PHRASE_24.split(" "), opened.secrets.wordList())
+        assertEquals(Keygen.account(PHRASE_24).xprv(), String(opened.secrets.xprv!!))
+        assertFalse(opened.toString().contains(String(opened.secrets.xprv!!)) || opened.secrets.toString().contains(PHRASE_24.take(10)))
     }
 
     @Test
@@ -250,6 +250,32 @@ class SetupOrderTest {
         assertFailsWith<IllegalStateException> { vm.secretDocument(Paper.A4) }
         assertNotEquals(PrintPhase.PRINTING, vm.state.phase)
         assertEquals(id, e.services.wallets.currentId())
+    }
+
+    @Test
+    fun thePrintedSecretsAreZeroedWhenTheJobEndsOrTheScreenGoes() {
+        val e = env()
+        e.create(passphrase = "river")
+        val kept = mutableListOf<io.github.rexstarbsv.simplysats.core.data.OpenedSecrets>()
+        val real = VaultSecrets(e.rig.vault)
+        val recording = object : io.github.rexstarbsv.simplysats.core.data.SecretSource by real {
+            override fun open(walletId: String, secret: String, passphrase: String) = real.open(walletId, secret, passphrase)
+                .also { (it as? SecretOutcome.Opened)?.let { o -> kept += o.secrets } }
+        }
+        val svc = Services(
+            e.wallets, e.wallets, e.wallets, e.wallets.addressBook(e.fixtures), e.fixtures, e.fixtures,
+            e.rig.lock, Bip39WordList(), e.rig.seals, recording,
+        ) { e.rig.now }
+        for (end in listOf<(PrintViewModel) -> Unit>({ it.finished() }, { it.reset() }, { it.wipe() })) {
+            val vm = PrintViewModel(svc)
+            e.toPassword(vm)
+            vm.unlock(pin, "river")
+            assertEquals(PrintPhase.PDF_NOTICE, vm.state.phase)
+            val o = kept.last()
+            assertEquals(PHRASE_24.split(" "), o.wordList())
+            end(vm)
+            assertTrue(o.phrase.all { it == '\u0000' }, "the phrase array is zeroed")
+        }
     }
 
     @Test

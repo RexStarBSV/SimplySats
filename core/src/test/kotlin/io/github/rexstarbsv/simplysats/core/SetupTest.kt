@@ -6,6 +6,7 @@ import io.github.rexstarbsv.simplysats.core.lock.LockError
 import io.github.rexstarbsv.simplysats.core.lock.LockKind
 import io.github.rexstarbsv.simplysats.core.lock.LockRules
 import io.github.rexstarbsv.simplysats.core.model.ColdLevel
+import io.github.rexstarbsv.simplysats.core.vm.Discard
 import io.github.rexstarbsv.simplysats.core.vm.SetupError
 import io.github.rexstarbsv.simplysats.core.vm.SetupStep
 import io.github.rexstarbsv.simplysats.core.vm.SetupViewModel
@@ -80,7 +81,9 @@ class SetupTest {
         s.submitGate()
         assertEquals(SetupError.PASSPHRASE_EMPTY, s.state.error)
         s.setTypedPassphrase("rivet"); s.submitGate()
-        assertEquals(SetupError.MISMATCH, s.state.error)
+        // Still refused, and now it says which of the two is wrong: the words match this wallet under
+        // its own 25th word, so the 25th word is what differs (sweep finding C6).
+        assertEquals(SetupError.GATE_PASSPHRASE_WRONG, s.state.error)
         s.setTypedPassphrase("river"); s.submitGate()
         assertEquals(SetupStep.PASSWORD, s.state.step)
         assertTrue(s.state.shownWords.isEmpty())
@@ -99,7 +102,10 @@ class SetupTest {
         assertEquals(SetupError.PASSWORD_SHORT, s.state.error)
         s.setPassword(PASSWORD); s.setPasswordConfirm("other one here"); s.submitPassword()
         assertEquals(SetupError.PASSWORD_MISMATCH, s.state.error)
-        assertFalse(s.back())
+        // Back at the lock step asks now rather than silently leaving setup (B5); saying no stays put.
+        assertTrue(s.back())
+        s.cancelDiscard()
+        assertEquals(SetupStep.PASSWORD, s.state.step)
         s.setPasswordConfirm(PASSWORD); s.submitPassword()
         assertTrue(s.finished)
         assertTrue(env.lock.isSet)
@@ -115,13 +121,18 @@ class SetupTest {
         words.indices.forEach { s.setWord(it, words[it]) }
         s.submitGate()
         assertEquals(LockKind.PIN, s.state.lockKind)
+        // This wallet keeps keys on the phone, so the floor that applies is 10 and the answer says so
+        // at the first press. It used to answer "at least 6", contradicting the body text on the same
+        // screen, and 6 digits then drew the real refusal: two presses to learn one number (C10).
         s.setPassword("12345"); s.setPasswordConfirm("12345"); s.submitPassword()
-        assertEquals(SetupError.PIN_SHORT, s.state.error)
+        assertEquals(SetupError.PIN_SHORT_KEYS, s.state.error)
         s.setPassword("12345a"); s.setPasswordConfirm("12345a"); s.submitPassword()
         assertEquals(SetupError.PIN_NOT_DIGITS, s.state.error)
-        // a wallet with keys on the phone needs 10 digits, not 6
         s.setPassword("123456"); s.setPasswordConfirm("123456"); s.submitPassword()
         assertEquals(SetupError.PIN_SHORT_KEYS, s.state.error)
+        // the 6-digit floor is still the rule for a lock that guards no keys
+        assertEquals(LockError.PIN_TOO_SHORT, LockRules.check(LockKind.PIN, "12345", forKeys = false))
+        assertNull(LockRules.check(LockKind.PIN, "135790", forKeys = false))
         s.setPassword("123456789"); s.setPasswordConfirm("123456789"); s.submitPassword()
         assertEquals(SetupError.PIN_SHORT_KEYS, s.state.error)
         s.setPassword("1357902468"); s.setPasswordConfirm("1357902469"); s.submitPassword()
@@ -154,7 +165,13 @@ class SetupTest {
         s.submitGate()
         s.setPassword("135790"); s.submitPassword()
         assertEquals(SetupStep.STRENGTHEN, s.state.step)
-        assertFalse(s.back())
+        // Back here used to return false, which the host reads as "leave setup" and on a first run
+        // closes the app, losing a wallet that is not saved until submitStronger. It now asks instead
+        // (sweep finding B5); saying no leaves the step exactly as it was.
+        assertTrue(s.back())
+        assertEquals(Discard.LeaveSetup, s.state.pendingDiscard)
+        s.cancelDiscard()
+        assertEquals(SetupStep.STRENGTHEN, s.state.step)
         s.setPassword("1234567"); s.setPasswordConfirm("1234567"); s.setLockKind(LockKind.PIN)
         s.setPassword("1234567"); s.setPasswordConfirm("1234567"); s.submitStronger()
         assertEquals(SetupError.PIN_SHORT_KEYS, s.state.error)

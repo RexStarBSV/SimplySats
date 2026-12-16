@@ -34,8 +34,12 @@ object LockRules {
         return when (kind) {
             LockKind.PIN -> when {
                 !secret.all { it in '0'..'9' } -> LockError.PIN_NOT_DIGITS
-                secret.length < MIN_PIN_DIGITS -> LockError.PIN_TOO_SHORT
+                // The keys floor is tested FIRST when it applies. The other way round, a 5-digit PIN on
+                // a level 1 wallet was answered "use at least 6 digits", contradicting the body text on
+                // the same screen saying 10, and 6 digits then drew the real refusal: two presses to
+                // learn one number (C10).
                 forKeys && secret.length < MIN_PIN_DIGITS_FOR_KEYS -> LockError.PIN_TOO_SHORT_FOR_KEYS
+                secret.length < MIN_PIN_DIGITS -> LockError.PIN_TOO_SHORT
                 BackupPassword.isSequence(secret) -> LockError.PIN_SEQUENCE
                 BackupPassword.isCommon(secret) -> LockError.PIN_COMMON
                 else -> null

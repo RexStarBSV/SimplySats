@@ -17,6 +17,10 @@ import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.MaterialTheme
 import io.github.rexstarbsv.simplysats.ui.theme.LocalSatsColors
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import io.github.rexstarbsv.simplysats.core.vm.OwnWallets
+import io.github.rexstarbsv.simplysats.core.model.Amounts
+import io.github.rexstarbsv.simplysats.core.model.AmountUnit
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -57,6 +61,7 @@ import kotlinx.coroutines.delay
 
 @Composable
 private fun sendErrorText(st: SendState): String? = when (st.error) {
+    SendError.OWN_WALLET_NO_ADDRESS -> stringResource(R.string.error_own_wallet_no_address)
     SendError.ADDRESS_INVALID -> stringResource(R.string.error_address)
     SendError.PAYMAIL_REFUSED -> stringResource(payMailProblemText(st.payMailProblem))
     SendError.PAYMAIL_TOR_REFUSED -> stringResource(R.string.paymail_tor_refused)
@@ -155,6 +160,25 @@ private fun payMailProblemText(p: PayMailProblem?): Int = when (p) {
     PayMailProblem.BAD_ANSWER, null -> R.string.paymail_bad_answer
 }
 
+/**
+ * One line per wallet in the picker: its name, what it means to send there, and the figure last seen.
+ *
+ * The figure is what the app last saw, NOT what is there now: going online refreshes only the wallet in
+ * use, so another wallet's balance is as old as the last time it was open. Saying when it was seen is
+ * the difference between context and a wrong number.
+ */
+@Composable
+private fun ownWalletLabel(d: OwnWallets.Destination): String {
+    val what = when {
+        d.watchOnly -> stringResource(R.string.own_wallet_watch_only)
+        d.level == ColdLevel.TWO -> stringResource(R.string.own_wallet_level_two)
+        else -> ""
+    }
+    val seen = if (d.neverScanned) stringResource(R.string.own_wallet_never_seen)
+    else stringResource(R.string.own_wallet_last_seen, Amounts.format(d.provenSats, AmountUnit.BSV))
+    return listOf(d.name, what, seen).filter { it.isNotEmpty() }.joinToString("\n")
+}
+
 @Composable
 fun SendScreen(vm: SendViewModel, walletId: String, onHistory: () -> Unit, onNewWallet: () -> Unit, addressBook: AddressBookViewModel? = null, onBack: () -> Unit) {
     val st = vm.observe()
@@ -194,6 +218,45 @@ fun SendScreen(vm: SendViewModel, walletId: String, onHistory: () -> Unit, onNew
                     trailing = { QuietButton(stringResource(R.string.paste), { clipboard.getText()?.text?.let { vm.setInput(it) } }) },
                 )
                 Muted(stringResource(R.string.send_address_hint))
+
+                // Sending to another wallet of this app without the address going through the
+                // clipboard: clipboard-replacement malware swaps an address between the copy and the
+                // paste, and nobody verifies thirty-four characters. The review names the wallet.
+                val own = remember(st.phase) { vm.ownDestinations() }
+                if (own.isNotEmpty()) {
+                    var pickingOwn by remember { mutableStateOf(false) }
+                    QuietButton(stringResource(R.string.send_own_wallet), { pickingOwn = true }, enabled = !st.working)
+                    if (pickingOwn) {
+                        ChoiceDialog(
+                            title = stringResource(R.string.own_wallet_title),
+                            options = own.map { d -> (d as OwnWallets.Destination?) to ownWalletLabel(d) },
+                            selected = null,
+                            onSelect = { d -> if (!st.working) d?.let { offMain { vm.chooseOwnWallet(it) } } },
+                            onDismiss = { pickingOwn = false },
+                        )
+                    }
+                }
+                st.pendingOwnDestination?.let { d ->
+                    val from = st.fromName
+                    AlertDialog(
+                        onDismissRequest = { vm.cancelOwnWallet() },
+                        title = { Text(stringResource(R.string.own_wallet_link_title)) },
+                        text = { DialogColumn { Text(stringResource(R.string.own_wallet_link_body, from, d.name)) } },
+                        confirmButton = { TextButton({ offMain { vm.confirmOwnWallet() } }) { Text(stringResource(R.string.own_wallet_understand)) } },
+                        dismissButton = { TextButton({ vm.cancelOwnWallet() }) { Text(stringResource(R.string.back)) } },
+                    )
+                }
+                st.ownDestination?.let { d ->
+                    val from = st.fromName
+                    InfoCard {
+                        Fact(stringResource(R.string.own_wallet_title), d.name)
+                        SealLine(d.seal, 28.dp)
+                        Muted(st.input)
+                        Muted(stringResource(R.string.own_wallet_link_short, from, d.name))
+                        if (st.ownAddressUnrefreshed) WarningCard(stringResource(R.string.own_wallet_offline, d.name))
+                        Muted(stringResource(R.string.own_wallet_both_online, d.name))
+                    }
+                }
                 val payees = addressBook?.observe()?.payees.orEmpty()
                 if (payees.isNotEmpty()) {
                     var picking by remember { mutableStateOf(false) }
@@ -408,13 +471,32 @@ private fun PaperSteps(vm: SendViewModel) {
     )
 }
 
-/** The screen stays on while the paper steps are shown, so a timeout does not end a plan or a signed payment. Cleared when they go. */
+/** How many screens currently want the display kept on. The window flag is one bit, shared by all of them. */
+private val keepScreenOnHolders = java.util.concurrent.atomic.AtomicInteger(0)
+
+/**
+ * The screen stays on while the paper steps are shown, so a timeout does not end a plan or a signed payment.
+ *
+ * Counted, because the flag is a single bit on one window and two screens can want it at once. The restore
+ * scan and the Tor starting panel do exactly that: the panel calls this too, and when Tor was ready its
+ * onDispose cleared the flag the setup screen was still relying on. The setup screen's own effect is keyed
+ * on the activity window, which had not changed, so it never re-ran. The display then slept mid-scan and a
+ * seal-confirmed restore was abandoned with "the app left the screen", which the user never did. A USB test
+ * phone with stay-awake on can never show it (B2).
+ */
 @Composable
 internal fun KeepScreenOn() {
     val window = (androidx.compose.ui.platform.LocalContext.current as? android.app.Activity)?.window
     androidx.compose.runtime.DisposableEffect(window) {
-        window?.addFlags(android.view.WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
-        onDispose { window?.clearFlags(android.view.WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON) }
+        if (keepScreenOnHolders.incrementAndGet() == 1) {
+            window?.addFlags(android.view.WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+        }
+        onDispose {
+            if (keepScreenOnHolders.decrementAndGet() <= 0) {
+                keepScreenOnHolders.set(0)
+                window?.clearFlags(android.view.WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+            }
+        }
     }
 }
 

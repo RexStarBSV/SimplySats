@@ -41,6 +41,8 @@ class FakeBackend(
         var cursor: Int,
         var changeCursor: Int,
         val xpub: String,
+        /** The wallet's OWN 25th word, as the real pending record keeps it, for [wordsMatchOwnPassphrase]. */
+        val passphrase: String? = null,
     )
 
     private val b58 = "123456789ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnopqrstuvwxyz"
@@ -121,7 +123,7 @@ class FakeBackend(
             createdMillis = clock(),
         )
         val keep = if (level == ColdLevel.ONE || !passed) words else null
-        entries[id] = Entry(info, keep, fp, counter, 4, 2, xpub ?: randomish("xpub:$fp", 111, "xpub"))
+        entries[id] = Entry(info, keep, fp, counter, 4, 2, xpub ?: randomish("xpub:$fp", 111, "xpub"), passphrase)
         previous = current
         current = id
         return info
@@ -162,6 +164,9 @@ class FakeBackend(
 
     override fun previewRestore(words: List<String>, passphrase: String?): Seal? =
         seals.wallet(samplePubKey(fingerprint(words.map { it.trim().lowercase() }, passphrase), null))
+
+    /** The fixture holds no wallets of its own to clash with, so a restore here is never a duplicate. */
+    override fun alreadyHolds(words: List<String>, passphrase: String?): Boolean = false
 
     override fun commitRestore(words: List<String>, passphrase: String?, level: ColdLevel): WalletInfo {
         val clean = words.map { it.trim().lowercase() }
@@ -251,6 +256,12 @@ class FakeBackend(
         return true
     }
 
+    /** The typed words judged with the wallet's own 25th word, so a wrong 25th word is not called wrong words. */
+    override fun wordsMatchOwnPassphrase(walletId: String, words: List<String>): Boolean {
+        val e = entries[walletId] ?: return false
+        return fingerprint(words.map { it.trim().lowercase() }, e.passphrase) == e.fingerprint
+    }
+
     override fun words(walletId: String): List<String>? {
         val e = entries[walletId] ?: return null
         return if (e.info.level == ColdLevel.ONE || !e.info.backupPassed) e.words else null
@@ -333,7 +344,7 @@ class FakeBackend(
         val e = entry(walletId)
         val words = e.words ?: return SecretOutcome.Unavailable
         if (fingerprint(words, passphrase.ifEmpty { null }) != e.fingerprint) return SecretOutcome.WrongPassphrase
-        return SecretOutcome.Opened(OpenedSecrets(words, accountXprv(walletId)!!))
+        return SecretOutcome.Opened(OpenedSecrets(words.joinToString(" ").toCharArray(), accountXprv(walletId)!!.toCharArray()))
     }
 
     override fun balance(id: String): Balance? {

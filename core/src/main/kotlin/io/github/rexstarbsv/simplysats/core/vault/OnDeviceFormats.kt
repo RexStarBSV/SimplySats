@@ -16,8 +16,8 @@ object OnDeviceFormats {
 
     val CURRENT: List<Format> = listOf(
         Format("lock.json", Vault.LOCK_VERSION, "Vault.readLock, Vault.openLock"),
-        Format("seed_state.json", SeedEnvelope.FORMAT_VERSION, "Vault.openSeed with SeedEnvelope.open"),
-        Format("seed_state.json wrapKey", Vault.WRAP_OWN_VERSION, "Vault.openSeed (wrapKey v3: the seed's own Keystore key)"),
+        Format("seed_state.json", SeedEnvelope.FORMAT_VERSION, "Vault.openSeedChars with SeedEnvelope.openChars"),
+        Format("seed_state.json wrapKey", Vault.WRAP_OWN_VERSION, "Vault.openSeedChars (wrapKey v3: the seed's own Keystore key)"),
         Format("wallet.json envelope", SealedFile.VERSION, "Vault.readMeta with SealedFile.open"),
         Format("wallet.json contents", Vault.META_VERSION, "Vault.readMeta"),
         Format("signer.json", Vault.SIGNER_VERSION, "Vault.signerOf"),

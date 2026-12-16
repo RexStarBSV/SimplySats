@@ -19,7 +19,7 @@ class VaultSecrets(private val vault: Vault) : SecretSource {
     override fun open(walletId: String, secret: String, passphrase: String): SecretOutcome {
         if (!available(walletId)) return SecretOutcome.Unavailable
         return when (val r = vault.withWordsAndAccount(walletId, secret, passphrase) { words, account ->
-            OpenedSecrets(words, account.xprv().takeIf { passphrase.isEmpty() })
+            OpenedSecrets(words.copyOf(), account.xprv().takeIf { passphrase.isEmpty() }?.toCharArray())
         }) {
             is VaultOutcome.Done -> SecretOutcome.Opened(r.value)
             VaultOutcome.WrongSecret -> SecretOutcome.Wrong

@@ -118,12 +118,16 @@ fun openErrorText(e: OpenError?): String? = when (e) {
 
 // ── export ──────────────────────────────────────────────────────────────────────────────────────
 
+/** A phrase copied onto paper by hand, and the encryption after it: a screen timeout here would wipe it and lock the app. */
+private val EXPORT_KEEP_ON = setOf(ExportPhase.PHRASE, ExportPhase.PHRASE_CONFIRM, ExportPhase.WORKING)
+
 @Composable
 fun BackupFileScreen(vm: BackupExportViewModel, picker: PickerGuard, onBack: () -> Unit) {
     val st = vm.observe()
     val context = LocalContext.current
     val offMain = rememberOffMain()
     DisposableEffect(vm) { onDispose { vm.reset() } }
+    if (st.phase in EXPORT_KEEP_ON) KeepScreenOn()
     var pin by remember { mutableStateOf("") }
     var typed by remember { mutableStateOf("") }
     var again by remember { mutableStateOf("") }

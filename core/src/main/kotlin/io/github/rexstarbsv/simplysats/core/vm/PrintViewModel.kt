@@ -45,10 +45,13 @@ class PrintViewModel(
     private val random: (Int) -> ByteArray = { n -> ByteArray(n).also { secureRandom.nextBytes(it) } },
     /** The texts of the sheets, read each time a page is built so a changed language is used. */
     private val texts: () -> SheetTexts = { SheetTexts.ENGLISH },
-) : Store<PrintState>(PrintState()) {
+) : Store<PrintState>(PrintState()), Wipeable {
     val wallet: WalletInfo get() = s.wallets.current()!!
 
-    private var held: OpenedSecrets? = null
+    @Volatile private var held: OpenedSecrets? = null
+
+    /** Counts resets, so an unlock still running when the app let go of everything does not bring the secrets back. */
+    @Volatile private var resets = 0
     private var secretStamp: PrintStamp? = null
 
     /** The wallet the secret print began with. Every later step uses this one, even if the current wallet changes meanwhile. */
@@ -119,9 +122,12 @@ class PrintViewModel(
         if (state.phase != PrintPhase.PASSWORD) return
         val w = secretWallet ?: wallet
         if (w.hasPassphrase && passphrase.isEmpty()) return update { it.copy(error = PrintError.PASSPHRASE_EMPTY) }
+        val before = resets
         when (val r = s.secrets.open(w.id, password, if (w.hasPassphrase) passphrase else "")) {
             is SecretOutcome.Opened -> {
-                held = if (w.hasPassphrase) OpenedSecrets(r.secrets.words, null) else r.secrets
+                if (resets != before) return r.secrets.wipe()
+                held?.wipe()
+                held = r.secrets.also { if (w.hasPassphrase) it.dropXprv() }
                 state = PrintState(PrintPhase.PDF_NOTICE)
             }
             SecretOutcome.Wrong -> update { it.copy(error = PrintError.PASSWORD_WRONG) }
@@ -147,19 +153,34 @@ class PrintViewModel(
         val w = secretWallet ?: wallet
         val input = sheetInput(w) ?: error("no receive address")
         val stamp = secretStamp ?: error("no print job")
-        val page = PrintSheets.printed(input, SecretInput(secrets.words, secrets.xprv.takeIf { !w.hasPassphrase }, date(s.clock())), paper, texts())
+        val page = PrintSheets.printed(input, SecretInput(secrets.wordList(), secrets.xprv?.takeIf { !w.hasPassphrase }?.let { String(it) }, date(s.clock())), paper, texts())
         return PageMarks.stamped(PrintDocument(listOf(page)), stamp, texts())
     }
 
     /** The job ended (printed, cancelled or failed). The secrets are dropped; the reminder to destroy test prints shows in DONE. */
     fun finished() {
+        held?.wipe()
         held = null
         secretStamp = null
         secretWallet = null
         state = if (state.phase == PrintPhase.PRINTING) PrintState(PrintPhase.DONE) else PrintState()
     }
 
+    /** The app locked while a secret print was open: nothing is held, but the reminder to destroy the test prints still shows. */
+    fun showReminder() {
+        held?.wipe()
+        held = null
+        secretStamp = null
+        secretWallet = null
+        state = PrintState(PrintPhase.DONE)
+    }
+
+    /** The app left the screen: the opened secrets are zeroed at once. */
+    override fun wipe() = reset()
+
     fun reset() {
+        resets++
+        held?.wipe()
         held = null
         secretStamp = null
         secretWallet = null

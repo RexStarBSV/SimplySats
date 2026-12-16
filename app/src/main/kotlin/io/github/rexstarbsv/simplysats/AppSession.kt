@@ -3,6 +3,7 @@
 package io.github.rexstarbsv.simplysats
 
 import io.github.rexstarbsv.simplysats.core.backup.PickerGuard
+import io.github.rexstarbsv.simplysats.core.backup.PrintGuard
 import io.github.rexstarbsv.simplysats.core.check.CheckerPrefill
 import io.github.rexstarbsv.simplysats.core.data.current
 import io.github.rexstarbsv.simplysats.core.print.PrintStamp
@@ -158,9 +159,15 @@ class AppSession(
     /** Held while the system file picker is open. Never longer than [PickerGuard.MAX_MS]. */
     val picker = PickerGuard(System::currentTimeMillis)
 
-    /** The screen is back. If the picker was left open for too long the app locks now, as it would have. */
+    /** Held while the system print dialog is open. Never longer than [PrintGuard.MAX_MS]. */
+    val printJob = PrintGuard(System::currentTimeMillis)
+
+    /** A secret print outlived its guard and the app locked: the reminder to destroy the test prints is still owed. */
+    var printReminderDue = false
+
+    /** The screen is back. If the picker or a print dialog was left open for too long the app locks now, as it would have. */
     fun onForeground() {
-        if (picker.expired()) onBackground()
+        if (picker.expired() || printJob.expired()) onBackground()
     }
 
     /**
@@ -169,7 +176,9 @@ class AppSession(
      */
     fun onBackground() {
         // the system file picker is another app on top of this one: for a short while that is not leaving
-        if (picker.holding()) return
+        if (picker.holding() || printJob.holding()) return
+        printJob.expire()
+        if (printJob.takeReminder()) printReminderDue = true
         picker.end()
         scoped.values.forEach { (it as? Wipeable)?.wipe() }
         scoped.clear()

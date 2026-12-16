@@ -53,12 +53,12 @@ class VaultBackup(
         if (metas.size != ids.size) return CollectOutcome.Unavailable
         val open = metas.filter { words(it) }.map { it.id }
         return when (val r = vault.revealMany(open, secret)) {
-            is VaultOutcome.Done -> CollectOutcome.Done(
+            is VaultOutcome.Done -> try { CollectOutcome.Done(
                 metas.map { m ->
                     val anchor = seals.wallet(m.accountPub).anchor
                     val created = BackupFormat.isoDate(m.createdMillis)
                     val w = if (words(m)) {
-                        val joined = r.value.getValue(m.id).joinToString(" ").toCharArray()
+                        val joined = r.value.getValue(m.id)
                         BackupWallet(m.name, m.level.number, BackupKind.WORDS, joined, m.wordCount, m.uses25thWord, null,
                             if (m.uses25thWord) null else seals.wallet(m.accountPub).code, created)
                     } else {
@@ -67,7 +67,11 @@ class VaultBackup(
                     }
                     Collected(m.id, w, anchor, sheetOf(m, created))
                 },
-            )
+            ) } catch (e: RuntimeException) {
+                // Nothing was handed over: zero every phrase opened, then fail as before.
+                r.value.values.forEach { it.fill('\u0000') }
+                throw e
+            }
             VaultOutcome.WrongSecret -> CollectOutcome.Wrong
             is VaultOutcome.Throttled -> CollectOutcome.Throttled(r.waitSeconds)
             is VaultOutcome.Refused -> r.reason.storageProblem()?.let { CollectOutcome.CannotOpen(it) } ?: CollectOutcome.Unavailable

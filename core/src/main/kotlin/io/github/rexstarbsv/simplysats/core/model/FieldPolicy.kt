@@ -45,26 +45,46 @@ class FieldRules(
     val noSuggestions: Boolean,
     /** The password manager and autofill service do not see the field. */
     val noAutofill: Boolean,
-    /** No copy, cut, paste or share from the field, so nothing reaches the clipboard or its history. */
+    /**
+     * No copy, cut, paste or share from the field. Enforced two ways, because the floating toolbar is
+     * not the only route: the ActionMode callbacks refuse the menu, and onTextContextMenuItem refuses
+     * the same ids, which is what a hardware keyboard's Ctrl+C goes through (sweep finding D7).
+     */
     val noClipboardActions: Boolean,
     /** The text shows as dots. Words are shown: the user compares them with the paper. */
     val hidden: Boolean,
     val digitsOnly: Boolean,
+    /**
+     * The field drops its own text when its window goes away. The view model is emptied when the app
+     * goes to the background, but the EditText kept its text until the next recomposition, which does
+     * not happen while the app is stopped (sweep finding D5).
+     */
+    val wipeWhenHidden: Boolean = false,
+    /**
+     * The field may hold any UTF-8, so its SHOWN state must let an IME compose: a BIP39 passphrase can
+     * be Korean, Chinese, Japanese or an emoji, and a password variation makes keyboards drop to a
+     * Latin layout with composition off. True for the 25th word alone. Words are English BIP39 read off
+     * paper and never needed composition, so they keep the variation at every API level, which is the
+     * only do-not-learn signal below API 26 (sweep finding D4, measured on SM-N920G sdk 24 and
+     * SM-N986U sdk 33, 2026-12-15).
+     */
+    val mayCompose: Boolean = false,
 )
 
 object FieldPolicy {
     fun rules(kind: FieldKind): FieldRules = when (kind) {
-        FieldKind.TEXT -> FieldRules(false, false, false, false, hidden = false, digitsOnly = false)
+        FieldKind.TEXT -> FieldRules(false, false, false, false, hidden = false, digitsOnly = false, wipeWhenHidden = false)
         FieldKind.ADDRESS, FieldKind.CHECKED -> FieldRules(noPersonalizedLearning = true, noSuggestions = true, noAutofill = true,
             noClipboardActions = false, hidden = false, digitsOnly = false)
         FieldKind.WORD -> private(hidden = false, digits = false)
-        FieldKind.PASSPHRASE, FieldKind.PASSWORD, FieldKind.SECRET_KEY -> private(hidden = true, digits = false)
+        FieldKind.PASSPHRASE -> private(hidden = true, digits = false, mayCompose = true)
+        FieldKind.PASSWORD, FieldKind.SECRET_KEY -> private(hidden = true, digits = false)
         FieldKind.PIN -> private(hidden = true, digits = true)
         FieldKind.DICE -> private(hidden = false, digits = true)
     }
 
-    private fun private(hidden: Boolean, digits: Boolean) = FieldRules(
+    private fun private(hidden: Boolean, digits: Boolean, mayCompose: Boolean = false) = FieldRules(
         noPersonalizedLearning = true, noSuggestions = true, noAutofill = true, noClipboardActions = true,
-        hidden = hidden, digitsOnly = digits,
+        hidden = hidden, digitsOnly = digits, wipeWhenHidden = true, mayCompose = mayCompose,
     )
 }

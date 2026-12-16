@@ -19,6 +19,7 @@ import io.github.rexstarbsv.simplysats.core.vm.EraseError
 import io.github.rexstarbsv.simplysats.core.vm.EraseViewModel
 import io.github.rexstarbsv.simplysats.core.vm.LockScreenError
 import io.github.rexstarbsv.simplysats.core.vm.LockScreenViewModel
+import io.github.rexstarbsv.simplysats.core.vm.Discard
 import io.github.rexstarbsv.simplysats.core.vm.SetupError
 import io.github.rexstarbsv.simplysats.core.vm.SetupStep
 import io.github.rexstarbsv.simplysats.core.vm.SetupViewModel
@@ -116,7 +117,9 @@ class WalletsTest {
         assertEquals(SetupError.MISMATCH, attempt(oneWrong, "river"))
         val swapped = good.toMutableList().also { val t = it[0]; it[0] = it[1]; it[1] = t }
         assertEquals(SetupError.MISMATCH, attempt(swapped, "river"))
-        assertEquals(SetupError.MISMATCH, attempt(good, "rivet"))
+        // Right words, wrong 25th word: still refused, but no longer reported as wrong words. The two
+        // cases above (a wrong word, two swapped words) stay MISMATCH, which is the distinction (C6).
+        assertEquals(SetupError.GATE_PASSPHRASE_WRONG, attempt(good, "rivet"))
         assertEquals(SetupStep.GATE, e.setup.state.step)
         // leaving and returning does not open it: back to the words, forward again, still closed
         assertTrue(e.setup.back()); assertTrue(e.setup.back())
@@ -220,7 +223,11 @@ class WalletsTest {
         assertTrue(e.rig.files.map.isEmpty())
         assertTrue(runCatching { e.services.wallets.commitRestore(PHRASE_12.split(" "), null, ColdLevel.ONE) }.isFailure)
         assertTrue(runCatching { e.services.wallets.beginNew(NewWalletRequest(ColdLevel.ONE, 24, null, null)) }.isFailure)
+        // Watch-only has no use for the words, so it clears them, so it asks first now (sweep B8 family).
         e.setup.useWatchOnly()
+        assertEquals(Discard.WatchOnly, e.setup.state.pendingDiscard)
+        assertEquals(SetupStep.RESTORE_WORDS, e.setup.state.step, "nothing moves before the user agrees")
+        e.setup.confirmDiscard()
         assertEquals(SetupStep.WATCH, e.setup.state.step)
     }
 

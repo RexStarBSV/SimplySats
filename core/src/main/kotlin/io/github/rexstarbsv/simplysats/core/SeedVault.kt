@@ -2,6 +2,7 @@
 
 package io.github.rexstarbsv.simplysats.core
 
+import java.nio.ByteBuffer
 import java.security.SecureRandom
 import javax.crypto.Cipher
 import javax.crypto.spec.GCMParameterSpec
@@ -41,6 +42,49 @@ object SeedVault {
             init(Cipher.DECRYPT_MODE, SecretKeySpec(key, "AES"), GCMParameterSpec(GCM_TAG_BITS, iv))
         }
         return String(unpad(cipher.doFinal(ct)), Charsets.UTF_8)
+    }
+
+    /**
+     * As [open], but hands back a WIPEABLE char array instead of an un-zeroable String, for the
+     * reveal/sign path (docs/seed-wipe-s5.md). The decrypted plaintext bytes (the full padded buffer and the extracted
+     * payload) are zeroed before this returns; only the returned chars carry the secret, for the
+     * caller to wipe. The returned chars are byte-identical to `open(...).toCharArray()`
+     * (SeedVaultTest): both decode the same UTF-8 payload with the same replacement semantics.
+     */
+    fun openChars(key: ByteArray, iv: ByteArray, ct: ByteArray): CharArray {
+        require(key.size == 32) { "seed key must be 32 bytes" }
+        val cipher = Cipher.getInstance(TRANSFORM).apply {
+            init(Cipher.DECRYPT_MODE, SecretKeySpec(key, "AES"), GCMParameterSpec(GCM_TAG_BITS, iv))
+        }
+        val padded = cipher.doFinal(ct)
+        try {
+            val payload = unpad(padded)
+            try {
+                return utf8ToChars(payload)
+            } finally {
+                payload.fill(0)
+            }
+        } finally {
+            padded.fill(0)
+        }
+    }
+
+    /**
+     * Decode UTF-8 [bytes] to a fresh CharArray WITHOUT an intermediate String, so no un-zeroable
+     * copy of the plaintext is created. Uses the same REPLACE-on-malformed semantics as
+     * `String(bytes, UTF_8)`, so the chars match the String path exactly; a genuine GCM-authenticated
+     * seed is always valid UTF-8, so replacement never fires. The decoder's own backing buffer is
+     * zeroed; the returned array is sized to the exact char count.
+     */
+    private fun utf8ToChars(bytes: ByteArray): CharArray {
+        val cb = Charsets.UTF_8.decode(ByteBuffer.wrap(bytes))
+        try {
+            val out = CharArray(cb.remaining())
+            cb.get(out)
+            return out
+        } finally {
+            if (cb.hasArray()) cb.array().fill('\u0000')
+        }
     }
 
     // ── fixed-length padding: [1 version][2 len][payload][random fill] ───────────────────────────────

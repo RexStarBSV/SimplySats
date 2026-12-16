@@ -130,6 +130,27 @@ object SeedEnvelope {
         }
     }
 
+    /**
+     * As [open], but recovers the mnemonic into a WIPEABLE char array (via [SeedVault.openChars])
+     * rather than an un-zeroable String, for the reveal/sign path
+     * (docs/seed-wipe-s5.md). Same version and parameter checks,
+     * same throwing on a wrong passphrase or a tampered field; the data key is wiped internally. The
+     * caller owns and wipes the returned chars.
+     */
+    fun openChars(
+        version: Int, seedCt: ByteArray, seedIv: ByteArray, pwBlob: ByteArray,
+        salt: ByteArray, params: SeedPassphraseWrap.Params, passphrase: String,
+    ): CharArray {
+        require(version == FORMAT_VERSION) { "unsupported seed envelope version $version" }
+        requireAcceptableParams(params)
+        val dek = SeedPassphraseWrap.unwrap(pwBlob, passphrase, salt, params, aad(version, params, salt))
+        try {
+            return SeedVault.openChars(dek, seedIv, seedCt)
+        } finally {
+            dek.fill(0)
+        }
+    }
+
     /** Whether a seed file's declared version is one this build can open. Only [FORMAT_VERSION] is. */
     fun isSupportedVersion(declaredVersion: Int?): Boolean = declaredVersion == FORMAT_VERSION
 

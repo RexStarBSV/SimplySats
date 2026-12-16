@@ -489,7 +489,7 @@ class VaultReviewTest {
                 io.github.rexstarbsv.simplysats.core.model.ColdLevel.ONE, io.github.rexstarbsv.simplysats.core.model.AmountUnit.BSV, password = "pw-secret",
             ).toString(),
             SweepState(key = "L1secretkey", passphrase = "pw-secret").toString(),
-            io.github.rexstarbsv.simplysats.core.data.OpenedSecrets(listOf("abandon"), "xprvsecret").toString(),
+            io.github.rexstarbsv.simplysats.core.data.OpenedSecrets("abandon".toCharArray(), "xprvsecret".toCharArray()).toString(),
         )
         for (t in texts) for (s in listOf("secret", "abandon", "ability", "zoo", "1234")) assertFalse(s in t, "$s is in $t")
         val rig = VaultRig().ready()

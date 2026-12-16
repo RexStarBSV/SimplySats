@@ -58,6 +58,8 @@ const ERR_BOOTSTRAP_TIMEOUT: jint = -6;
 /// A Rust panic inside the shim. Caught, logged and returned rather than let through: a panic that
 /// reaches the JNI boundary aborts the whole app, and its message is lost with it.
 const ERR_PANIC: jint = -7;
+/// A stop was asked for while the start ran.
+const ERR_CANCELLED: jint = -8;
 
 static PANIC_HOOK: std::sync::Once = std::sync::Once::new();
 
@@ -146,6 +148,15 @@ async fn admit(
 }
 
 /// Everything the running proxy owns. Dropping it stops Tor and the listener.
+/// Clears `STARTING` however `start` leaves, including an early return.
+struct Starting;
+
+impl Drop for Starting {
+    fn drop(&mut self) {
+        STARTING.store(false, Ordering::SeqCst);
+    }
+}
+
 struct Running {
     runtime: Runtime,
     shutdown: Option<oneshot::Sender<()>>,
@@ -154,6 +165,22 @@ struct Running {
 }
 
 static STATE: Mutex<Option<Running>> = Mutex::new(None);
+
+/// A bootstrap is in flight. Set and cleared by `start`, which does NOT hold `STATE` while it waits.
+///
+/// `start` used to take `STATE.lock()` at entry and keep the guard across
+/// `create_bootstrapped`, which can take the full `BOOTSTRAP_TIMEOUT_SECS`. Every other entry point
+/// takes the same mutex, so for up to five minutes `nativeStop` could not stop, and
+/// `nativeIsRunning` could not even answer: the screen had nothing to render and looked frozen
+/// rather than slow (review finding 2, 2026-12-15). The lock is now held only to look at and to
+/// publish the state; this flag is what keeps two starts from racing in between.
+static STARTING: AtomicBool = AtomicBool::new(false);
+
+/// Asks an in-flight bootstrap to give up. Set by `nativeStop`, read by the race in `start`.
+///
+/// Arti has no cancel of its own here, so `start` races the bootstrap against a poll of this flag.
+/// Without it, "Stay offline" and closing the app could only ask and then wait.
+static CANCEL: AtomicBool = AtomicBool::new(false);
 
 /// Reads the running pool's counters as JSON (`nativePoolStats`). Set at start, cleared at stop.
 #[allow(clippy::type_complexity)]
@@ -400,13 +427,23 @@ fn build_config(dir: &str) -> Result<TorClientConfig, arti_client::config::Confi
 }
 
 fn start(env: &mut JNIEnv, state_dir: &JString) -> jint {
-    let mut guard = match STATE.lock() {
-        Ok(g) => g,
+    // Look at the state, then LET GO. Nothing below this block holds the mutex until there is
+    // something to publish, so stop and the status calls stay answerable throughout the bootstrap.
+    match STATE.lock() {
+        Ok(g) => {
+            if g.is_some() {
+                return ERR_ALREADY_RUNNING;
+            }
+        }
         Err(_) => return ERR_RUNTIME,
-    };
-    if guard.is_some() {
+    }
+    // Two starts without the mutex to separate them would both bootstrap and one would leak a
+    // runtime. This claims the attempt; `Starting` puts it back on every path out of this function.
+    if STARTING.swap(true, Ordering::SeqCst) {
         return ERR_ALREADY_RUNNING;
     }
+    let _starting = Starting;
+    CANCEL.store(false, Ordering::SeqCst);
 
     let dir: String = match env.get_string(state_dir) {
         Ok(s) => s.into(),
@@ -435,24 +472,43 @@ fn start(env: &mut JNIEnv, state_dir: &JString) -> jint {
         }
     };
 
+    // Raced against CANCEL, so a stop asked for while this is running is acted on rather than
+    // queued behind it. Arti offers no cancellation of its own at this call, so the poll is the
+    // mechanism; a quarter of a second is far below what a person notices and costs nothing.
     let boot = runtime.block_on(async {
-        tokio::time::timeout(
-            std::time::Duration::from_secs(BOOTSTRAP_TIMEOUT_SECS),
-            TorClient::create_bootstrapped(config),
-        )
-        .await
+        tokio::select! {
+            r = tokio::time::timeout(
+                std::time::Duration::from_secs(BOOTSTRAP_TIMEOUT_SECS),
+                TorClient::create_bootstrapped(config),
+            ) => Some(r),
+            _ = async {
+                while !CANCEL.load(Ordering::SeqCst) {
+                    tokio::time::sleep(std::time::Duration::from_millis(250)).await;
+                }
+            } => None,
+        }
     });
     let tor = match boot {
-        Ok(Ok(t)) => t,
-        Ok(Err(e)) => {
+        Some(Ok(Ok(t))) => t,
+        Some(Ok(Err(e))) => {
             log::error!("tor bootstrap failed: {e}");
             return ERR_BOOTSTRAP;
         }
-        Err(_) => {
+        Some(Err(_)) => {
             log::error!("tor bootstrap timed out after {BOOTSTRAP_TIMEOUT_SECS}s");
             return ERR_BOOTSTRAP_TIMEOUT;
         }
+        None => {
+            log::info!("tor bootstrap was cancelled");
+            return ERR_CANCELLED;
+        }
     };
+    // Asked to stop between the bootstrap finishing and the state being published: honour it rather
+    // than leaving a client running that nobody asked for.
+    if CANCEL.load(Ordering::SeqCst) {
+        log::info!("tor bootstrap finished after a stop was asked for; dropping it");
+        return ERR_CANCELLED;
+    }
 
     // Loopback ONLY, ephemeral port, never reachable off-device.
     let listener =
@@ -517,6 +573,18 @@ fn start(env: &mut JNIEnv, state_dir: &JString) -> jint {
         }
     });
 
+    // The one moment the mutex is taken again: to publish what was built.
+    let mut guard = match STATE.lock() {
+        Ok(g) => g,
+        Err(_) => return ERR_RUNTIME,
+    };
+    // A stop that came after the last look at the flag: published nothing, the listener task told to end.
+    if CANCEL.load(Ordering::SeqCst) {
+        let _ = tx.send(());
+        runtime.shutdown_background();
+        log::info!("tor: stop asked for just before publishing; dropping the start");
+        return ERR_CANCELLED;
+    }
     *guard = Some(Running { runtime, shutdown: Some(tx), port, secret });
     log::info!("tor: the SOCKS5 listener is up");
     port as jint
@@ -524,6 +592,10 @@ fn start(env: &mut JNIEnv, state_dir: &JString) -> jint {
 
 #[no_mangle]
 pub extern "system" fn Java_io_github_rexstarbsv_simplysats_app_TorNative_nativeStop(_env: JNIEnv, _class: JClass) {
+    // First, so a bootstrap still in flight gives up instead of being waited for. This is set
+    // before the lock on purpose: the lock is now free during a bootstrap, but the flag is what
+    // actually ends one.
+    CANCEL.store(true, Ordering::SeqCst);
     if let Ok(mut guard) = STATE.lock() {
         if let Some(mut running) = guard.take() {
             if let Ok(mut g) = POOL_STATS.lock() {
@@ -590,6 +662,16 @@ pub extern "system" fn Java_io_github_rexstarbsv_simplysats_app_TorNative_native
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_cancelled_start_has_its_own_code_apart_from_a_blocked_one() {
+        let codes = [ERR_ALREADY_RUNNING, ERR_BAD_ARGS, ERR_RUNTIME, ERR_BOOTSTRAP, ERR_BIND, ERR_BOOTSTRAP_TIMEOUT, ERR_PANIC, ERR_CANCELLED];
+        for (i, a) in codes.iter().enumerate() {
+            for b in &codes[i + 1..] {
+                assert_ne!(a, b);
+            }
+        }
+    }
 
     #[test]
     fn reply_codes_follow_the_error_kinds_arti_really_reports() {

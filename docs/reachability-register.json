@@ -1,0 +1,8 @@
+{
+  "what": "Production files that nothing reachable from the app's entry points mentions, and the reason each is deliberately not reached. The gate is tools/reachability.py, run by the Gradle `checkReachability` task and tested by tools/tests/test_reachability.py. An entry must say WHY, specifically enough to act on later. The gate fails in both directions: a new unreached file must be added, and an entry that becomes reached must be taken out, so the register cannot quietly rot.",
+  "why": "From a larger wallet project, 2026-12-14. One afternoon's pass asking 'who calls this?' found seven defects there, and not one could have failed a test: both watch-only spend screens existed, were tested, and nothing called either, so a paired account could be watched and never spent from. A green suite says each piece does what it says; it cannot say the pieces are joined.",
+  "measured": "2026-12-14: 253 production files, one unreached.",
+  "entries": {
+    "core/src/main/kotlin/io/github/rexstarbsv/simplysats/core/vault/OnDeviceFormats.kt": "A ledger in code, not app logic: the list of formats this build writes to the phone with the version each is at. The app never reads it, and it is not meant to — StorageGoldTest does, to check every row against gold/FORMAT-LEDGER.md and a sample in gold/g6-storage.json. Being unreached from MainActivity is what it is for, the same way docs/reference/storage-formats.md is. It would become a finding worth acting on only if StorageGoldTest stopped reading it, which would leave the ledger checked by nothing."
+  }
+}

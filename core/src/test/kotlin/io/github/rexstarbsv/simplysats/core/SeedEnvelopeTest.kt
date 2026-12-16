@@ -42,6 +42,19 @@ class SeedEnvelopeTest {
     }
 
     @Test
+    fun open_chars_recovers_the_same_mnemonic_as_open() {
+        val f = fixture
+        val chars = SeedEnvelope.openChars(f.version, f.seedCt, f.seedIv, f.pwBlob, f.salt, f.params, PASS)
+        assertEquals(MNEMONIC, String(chars))
+    }
+
+    @Test
+    fun open_chars_fails_closed_on_a_wrong_passphrase() {
+        val f = fixture
+        assertFails { SeedEnvelope.openChars(f.version, f.seedCt, f.seedIv, f.pwBlob, f.salt, f.params, "wrong pass") }
+    }
+
+    @Test
     fun a_wrong_passphrase_fails_closed() {
         val f = fixture
         assertFails { SeedEnvelope.open(f.version, f.seedCt, f.seedIv, f.pwBlob, f.salt, f.params, "wrong pass") }

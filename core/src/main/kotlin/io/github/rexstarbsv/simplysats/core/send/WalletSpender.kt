@@ -109,6 +109,17 @@ class WalletSpender internal constructor(
     private val unreadable: (String) -> Boolean = { false },
     /** The coins a wallet keeps out of its spends (frozen), read at every plan and before every signing: [FrozenCoins.Unreadable] refuses a spend rather than offer a coin whose freeze cannot be confirmed. */
     private val frozenOf: (String) -> FrozenCoins = { FrozenCoins.Known(emptyList()) },
+    /**
+     * Whether the session has locked. Read around the key derivation, which is the one step here
+     * long enough for a phone to be put down in the middle of it.
+     *
+     * Opening an account runs Argon2id, and a lock during that window had already run
+     * `SelectionSecrets.wipe()` before `derive` below put a fresh secret back in memory, so the
+     * wallet's BRC-221 selection secret sat in the heap while the app showed as locked (review
+     * finding 3, 2026-12-15). Defaulted to "not locked" so the tests and the paper paths, which
+     * have no session at all, are unchanged.
+     */
+    private val sessionLocked: () -> Boolean = { false },
 ) : SendPlanner, PaperSpender {
 
     constructor(
@@ -119,8 +130,9 @@ class WalletSpender internal constructor(
         signerOf: (String) -> SignerEnrolment? = { null }, parentOf: (String, String) -> ByteArray? = { _, _ -> null },
         unreadable: (String) -> Boolean = { false },
         frozenOf: (String) -> FrozenCoins = { FrozenCoins.Known(emptyList()) },
+        sessionLocked: () -> Boolean = { false },
     ) : this(infoOf, ledgerOf, xpubOf, accounts, broadcast, seals, addressVersion, secrets, spendCheck, clock, ::signFrozen, payMail, radios,
-        signerOf, parentOf, unreadable, frozenOf)
+        signerOf, parentOf, unreadable, frozenOf, sessionLocked)
 
     private val frozen = ConcurrentHashMap<String, Frozen>()
 
@@ -436,6 +448,9 @@ class WalletSpender internal constructor(
         try {
             val delta = -(plan.amountSats + plan.feeSats)
             val opened = accounts.open(walletId, secret, passphrase) { account ->
+                // Locked while Argon2id ran: do not derive, do not reserve, do not sign. The spend
+                // is Stale and the reader unlocks and starts again.
+                if (sessionLocked()) return@open Built.Stale
                 secrets.derive(walletId, account)
                 val id = have.ledger.reserve(plan.outpoints, plan.changeIndex.takeIf { plan.changeSats > 0 }, plan.changeSats, delta, plan.payments.size, allowHeld = plan.quote.heldCoins)
                     ?: return@open Built.Stale
@@ -460,6 +475,14 @@ class WalletSpender internal constructor(
                 }
             }
             frozen.remove(walletId)
+            // Locked between the check above and here: the derive already happened, so put the
+            // secret back out of memory rather than leave it behind a locked screen.
+            if (sessionLocked()) {
+                // Signed but never handed over: free the coins, or they stay held and show as sent.
+                if (built is Built.Signed) have.ledger.release(built.reservation)
+                secrets.wipe()
+                return SendResult.Stale
+            }
             return when (built) {
                 Built.Stale -> SendResult.Stale
                 Built.Refused -> SendResult.Refused

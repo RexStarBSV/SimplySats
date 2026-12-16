@@ -24,6 +24,9 @@ internal object TorNative {
     /** Arti retries forever by default; the shim bounds it so a Tor-blocking network fails LOUD. */
     const val ERR_BOOTSTRAP_TIMEOUT = -6
 
+    /** A stop was asked for while the start ran; the start gave up on purpose. */
+    const val ERR_CANCELLED = -8
+
     @Volatile
     private var loaded = false
 

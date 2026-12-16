@@ -15,6 +15,8 @@
     <string name="retry">Retry</string>
     <string name="copy">Copy</string>
     <string name="copied">Copied</string>
+    <string name="address_copied_clears">Address copied. SimplySats takes it off the clipboard after about two minutes. If you are in another app by then, it comes off when you come back to SimplySats.</string>
+    <string name="address_copy_refused">This phone would not take the address. Nothing was copied.</string>
     <string name="paste">Paste</string>
     <string name="search">Search</string>
     <string name="unlock">Unlock</string>
@@ -431,6 +433,7 @@
     <string name="setup_path_label">Path line</string>
     <string name="setup_path_write">Write the path line down too.</string>
     <string name="setup_seal_hint">The seal and code identify this wallet. Write them next to the words.</string>
+    <string name="setup_seal_hint_passphrase">This wallet has no seal to write down. Its seal is made from your 25th word, so a copy kept beside the words would let anyone holding that paper try 25th-word guesses offline. Write down the words and keep the 25th word somewhere else.</string>
     <string name="setup_written">I wrote them down</string>
     <string name="setup_gate_title">Prove the backup</string>
     <string name="setup_gate_body">Type every word in order from your paper. The wallet opens only when they match.</string>
@@ -455,7 +458,55 @@
     <string name="error_pin_digits">A PIN has digits only.</string>
     <string name="error_lock_long">That is too long. Use at most 128 characters.</string>
     <string name="error_lock_wrong">That PIN or password is not right.</string>
+    <string name="error_wallet_lost_lock_set">Your PIN was set, but the wallet was not saved: setup was interrupted. Set the wallet up again. Your PIN stays as you chose it.</string>
+    <string name="discard_title">Lose what you typed?</string>
+    <string name="discard_level">Changing the level clears the words you have typed, because words typed before Level 2 was chosen may have been typed with a radio on.</string>
+    <string name="discard_back_words">Going back clears the words you have typed. You will have to type them again.</string>
+    <string name="discard_leave_setup">The wallet you restored has not been saved yet. If you leave now, the words will have to be typed again.</string>
+    <string name="discard_watch_only">A watch-only wallet has no use for your words, so they will be cleared.</string>
+    <string name="discard_stay">Stay</string>
+    <string name="discard_leave">Leave</string>
+    <string name="discard_clear">Clear them</string>
+    <string name="setup_keys_refused_here">This phone cannot keep wallet keys: that needs Android 11 or newer. Level 2 restores the same words on this phone. Choose it above before you type.</string>
+    <string name="error_gate_passphrase">Every word matches this wallet, but the 25th word does not. Your words are right. Check the 25th word, including its capital letters and any spaces.</string>
+    <string name="radio_body_restore">Use the quick settings panel if you can. Leaving SimplySats to reach the Settings app stops this setup and clears the words you have typed.</string>
+    <string name="word_not_on_list">Not on the word list</string>
+    <string name="send_own_wallet">My wallets</string>
+    <string name="own_wallet_title">Send to one of your wallets</string>
+    <string name="own_wallet_level_two">paper only, this phone cannot spend from it</string>
+    <string name="own_wallet_watch_only">watch only, you hold no key here</string>
+    <string name="own_wallet_never_seen">never checked</string>
+    <string name="own_wallet_last_seen">%1$s when it was last open</string>
+    <string name="own_wallet_link_title">This links your two wallets</string>
+    <string name="own_wallet_link_body">Paying one of your own wallets from another ties the two together on the public record. Anyone reading the chain can see that %1$s and %2$s belong to one person, and that cannot be undone later.\n\nIf you keep these wallets apart on purpose, send from somewhere else instead.</string>
+    <string name="own_wallet_link_short">This links %1$s and %2$s on the public record, for good.</string>
+    <string name="own_wallet_understand">I understand</string>
+    <string name="own_wallet_offline">You are offline, so this address comes from what this app last saw of %1$s. If that wallet is also used on another device, the address may have been used before. Going online first is better.</string>
+    <string name="own_wallet_both_online">Open %1$s while online to see the coins arrive. Going online only checks the wallet you have open.</string>
+    <string name="error_own_wallet_no_address">No receive address could be read for that wallet. Open it once, then try again.</string>
     <string name="error_words_invalid">These words are not a valid recovery phrase. Check every word.</string>
+
+    <!-- Seed-origin hints: shown under error_words_invalid to say what the words actually ARE, so
+         somebody holding another wallet's format is not sent hunting a passphrase they remember
+         correctly. English only for now; queued for the translation pass. -->
+    <string name="seed_origin_electrum">These look like ElectrumSV or Electrum words (a \"%1$s\" seed). That is a different standard from BIP-39: it carries no BIP-39 check digit, so checking the words again will not help. This wallet cannot read them yet.</string>
+    <string name="seed_origin_electrum_hex">This looks like an Electrum 1.x master seed in hex. This wallet cannot read it yet.</string>
+    <string name="seed_origin_other_language">These are real BIP-39 words in %1$s. This build reads the English wordlist only.</string>
+    <string name="seed_origin_bad_checksum">All %1$d words are real BIP-39 words, but the phrase\'s own check digit fails, so at least one word is wrong. Compare every word with your paper.</string>
+    <!-- Repairs are stated as things that WOULD work, never as a diagnosis: nothing in the phrase says
+         which mistake was made, so naming one is right only when that guess happens to be the case. -->
+    <string name="seed_origin_bad_checksum_repairs">All %1$d words are real BIP-39 words, but the phrase\'s own check digit fails, so at least one word is wrong. Each of these would make it valid. Check them against your paper:\n%2$s</string>
+    <string name="seed_origin_repair_word">• change word %1$d to a similar word</string>
+    <string name="seed_origin_repair_swap">• swap words %1$d and %2$d</string>
+    <string name="seed_origin_electrum_or_bip39">These words could be two different things, and nothing in them says which.\n\n• A BIP-39 phrase with a word wrong: the check digit fails.\n• An Electrum or ElectrumSV seed (a %1$s seed), which these words also match. That is a different standard, and this wallet cannot read it yet.\n\nCheck the words against your paper first. If every word is right, it is the Electrum kind.</string>
+    <string name="seed_origin_abbreviated">These look like words shortened to their first four letters. Type each word in full.</string>
+    <string name="seed_origin_slip39">These %1$d words look like one share of a Trezor Shamir (SLIP-39) backup, not a recovery phrase. A single share cannot restore a wallet.</string>
+    <string name="seed_origin_xprv">That is an account key (xprv), not a recovery phrase. Use Import instead.</string>
+    <string name="seed_origin_xpub">That is a watch-only key (xpub). It can show a balance but cannot spend. Use Watch instead.</string>
+    <string name="seed_origin_wif">That is a single private key (WIF), not a recovery phrase.</string>
+    <string name="seed_origin_bip38">That is a passphrase-encrypted private key (BIP-38). This wallet cannot read it yet.</string>
+    <string name="seed_origin_minikey">That is a Casascius mini private key. This wallet cannot read it yet.</string>
+    <string name="seed_origin_rawhex">That is raw hex, not a recovery phrase.</string>
     <string name="error_wallet_duplicate">This phone already has this wallet.</string>
     <string name="error_save_failed">The wallet could not be saved. No wallet was added. If this was the first wallet, the lock may already be set: type the same PIN or password to try again.</string>
     <string name="error_protection_unavailable">The fingerprint cannot be turned on for this phone.</string>
@@ -478,7 +529,7 @@
     <string name="restore_scan_continue">Keep the wallet and check later</string>
     <string name="watch_body">Scan the XPUB of the wallet you want to follow, or type it here.</string>
     <string name="watch_xpub" translatable="false">XPUB</string>
-    <string name="error_words_incomplete">Fill in every word.</string>
+    <string name="error_words_incomplete">Fill in every word. If your phrase has fewer words than the boxes shown, change the count at the top of this screen.</string>
     <string name="error_word_unknown">One of the words is not in the word list.</string>
     <string name="error_gate_mismatch">Those words do not match this wallet. Check them against your paper.</string>
     <string name="error_passphrase_empty">Enter the 25th word.</string>
@@ -712,7 +763,7 @@
     <string name="setup_file_words_note">These words come from the backup file. Write them on paper now as a fresh copy. A wallet from a file has not passed the check yet: you type the words back next.</string>
     <string name="setup_file_pass_body">This wallet uses a 25th word. The file does not hold it. Type it twice.</string>
     <string name="setup_file_pass_show">Show the first address</string>
-    <string name="setup_pass_check_body">Nothing here can confirm your 25th word. The paper of a wallet with a 25th word has no seal, and a wrong word opens a different, empty wallet. Below are the first receive address of the wallet you typed and its seal. Compare them with the receive card you printed, or check the balance before you rely on this wallet.</string>
+    <string name="setup_pass_check_body">Nothing here can confirm your 25th word. The paper of a wallet with a 25th word has no seal, and a wrong word opens a different, empty wallet. Below are the FIRST receive address of the wallet you typed and its seal.\n\nA receive card only matches this if it was printed while the wallet was still on its first address. If yours was printed later it shows a different address, and that is not a sign your words are wrong. When in doubt, check the balance before you rely on this wallet.</string>
     <string name="setup_pass_check_address">First receive address</string>
     <string name="setup_pass_check_ok">Go on with this wallet</string>
     <string name="setup_file_seal_retype">Type the 25th word again</string>

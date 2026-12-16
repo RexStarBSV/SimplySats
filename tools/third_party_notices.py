@@ -108,8 +108,16 @@ def choose(node, name):
 
 
 def cargo_metadata(shim, triple):
-    r = subprocess.run(["cargo", "metadata", "--offline", "--locked", "--format-version", "1", "--filter-platform", triple],
-                       cwd=shim, capture_output=True, text=True, env=dict(os.environ, RUSTUP_AUTO_INSTALL="0"))
+    cmd = ["cargo", "metadata", "--offline", "--locked", "--format-version", "1", "--filter-platform", triple]
+    try:
+        r = subprocess.run(cmd, cwd=shim, capture_output=True, text=True,
+                           env=dict(os.environ, RUSTUP_AUTO_INSTALL="0"))
+    except FileNotFoundError:
+        # Without this the gate dies on a Python traceback, which says nothing about what to do. The
+        # Rust toolchain here is not installed system-wide: it is on the work drive and reached by
+        # sourcing the environment file, so a shell that has not done that has no cargo at all.
+        fail("cargo is not on PATH, so the crate licences cannot be read. Source the Android/Rust "
+             "environment file for this machine and run it again.")
     if r.returncode != 0:
         fail(f"cargo metadata failed for {triple}: {r.stderr.strip()}")
     return json.loads(r.stdout)

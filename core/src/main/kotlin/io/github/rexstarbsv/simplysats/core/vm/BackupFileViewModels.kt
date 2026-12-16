@@ -169,12 +169,14 @@ class BackupExportViewModel(
         try { freshness.save(LastBackup(book, notes, pendingFrozenHash, pendingHeight, pendingStamp)) } catch (e: Exception) { return }
     }
 
-    fun unlock(secret: String) {
-        if (state.phase != ExportPhase.PIN) return
+    fun unlock(secret: String): Unit = work {
+        if (state.phase != ExportPhase.PIN) return@work
         val ids = state.candidates.map { it.id }
         when (val r = s.backupVault.collect(secret, ids)) {
             is CollectOutcome.Done -> {
-                collected = r.wallets
+                // a wipe that ran while the vault was opening has already gone: the words collected after it are zeroed, not kept
+                val kept = synchronized(lock) { if (stale) false else { collected = r.wallets; true } }
+                if (!kept) { r.wallets.forEach { it.wallet.wipe() }; return@work }
                 update { it.copy(phase = ExportPhase.SELECT, selected = ids.toSet(), error = null) }
             }
             CollectOutcome.Wrong -> update { it.copy(error = ExportError.PIN_WRONG) }
@@ -208,11 +210,11 @@ class BackupExportViewModel(
     }
 
     /** A typed password: checked for strength and typed twice. Runs scrypt, so the screen calls it off the main thread. */
-    fun submitTyped(typed: String, confirm: String) {
-        if (state.phase != ExportPhase.PASSWORD) return
+    fun submitTyped(typed: String, confirm: String): Unit = work {
+        if (state.phase != ExportPhase.PASSWORD) return@work
         val problem = BackupPassword.check(typed)
-        if (problem != null) return update { it.copy(problem = problem, error = ExportError.PASSWORD_WEAK) }
-        if (BackupPassword.nfc(typed) != BackupPassword.nfc(confirm)) return update { it.copy(problem = null, error = ExportError.PASSWORD_MISMATCH) }
+        if (problem != null) return@work update { it.copy(problem = problem, error = ExportError.PASSWORD_WEAK) }
+        if (BackupPassword.nfc(typed) != BackupPassword.nfc(confirm)) return@work update { it.copy(problem = null, error = ExportError.PASSWORD_MISMATCH) }
         make(BackupPassword.bytes(typed))
     }
 
@@ -228,9 +230,9 @@ class BackupExportViewModel(
         update { it.copy(phase = ExportPhase.PHRASE_CONFIRM, phrase = "", error = null) }
     }
 
-    fun submitPhrase(typed: String) {
-        if (state.phase != ExportPhase.PHRASE_CONFIRM) return
-        if (!BackupPassword.phraseMatches(typedPhrase, typed)) return update { it.copy(error = ExportError.PHRASE_MISMATCH) }
+    fun submitPhrase(typed: String): Unit = work {
+        if (state.phase != ExportPhase.PHRASE_CONFIRM) return@work
+        if (!BackupPassword.phraseMatches(typedPhrase, typed)) return@work update { it.copy(error = ExportError.PHRASE_MISMATCH) }
         val bytes = BackupPassword.bytes(typedPhrase)
         typedPhrase = ""
         make(bytes)
@@ -333,17 +335,17 @@ class BackupExportViewModel(
 
     fun writeFailed() {
         if (state.phase != ExportPhase.WRITING) return
-        wipe()
+        zero()
         update { it.copy(phase = ExportPhase.FAILED, error = ExportError.WRITE_FAILED) }
     }
 
     /** The file read back through the same address. Decrypts it and compares every wallet with the vault. Runs scrypt: off the main thread. */
-    fun check(readBack: ByteArray?) {
-        if (state.phase != ExportPhase.WRITING) return
+    fun check(readBack: ByteArray?): Unit = work {
+        if (state.phase != ExportPhase.WRITING) return@work
         val pw = password
         if (readBack == null || pw == null) {
-            wipe()
-            return update { it.copy(phase = ExportPhase.FAILED, error = ExportError.READBACK_FAILED) }
+            zero()
+            return@work update { it.copy(phase = ExportPhase.FAILED, error = ExportError.READBACK_FAILED) }
         }
         update { it.copy(phase = ExportPhase.CHECKING) }
         val result = try {
@@ -351,7 +353,7 @@ class BackupExportViewModel(
         } catch (e: OutOfMemoryError) {
             VerifyResult.Unreadable(OpenError.NOT_ENOUGH_MEMORY)
         }
-        wipe()
+        zero()
         when (result) {
             VerifyResult.Ok -> {
                 recordBackup()
@@ -395,10 +397,11 @@ class BackupExportViewModel(
         update { it.copy(phase = ExportPhase.DONE, tool = outcome) }
     }
 
-    override fun wipe() {
-        collected.forEach { it.wallet.wipe() }
-        collected = emptyList()
+    /** Zeroes what is held, for the flow's own ends. The screen-off [wipe] also stops running work and clears the screen. */
+    private fun zero() {
         synchronized(lock) {
+            collected.forEach { it.wallet.wipe() }
+            collected = emptyList()
             epoch++
             password?.fill(0)
             password = null
@@ -409,11 +412,15 @@ class BackupExportViewModel(
         typedPhrase = ""
     }
 
-    /** Back to the start (cancel, or the screen goes). Everything held is zeroed. */
-    fun reset() {
-        wipe()
-        state = ExportState(candidates = s.backupVault.candidates())
+    /** Work still running stops writing, what is held is zeroed, and a shown phrase leaves the state. */
+    override fun wipe() {
+        markWiped()
+        zero()
+        reset(ExportState(candidates = s.backupVault.candidates()))
     }
+
+    /** Back to the start (cancel, or the screen goes). Everything held is zeroed. */
+    fun reset() = wipe()
 
     val lockKind get() = s.lock.kind
 }
@@ -443,11 +450,12 @@ class BackupOpenViewModel(
 ) : Store<OpenState>(OpenState()), Wipeable {
     private var file: ByteArray? = null
     private var payload: BackupPayload? = null
+    private val lock = Any()
 
     /** A cloner copy opens no backup file, before any password is asked: nothing it could decrypt is read or kept. */
     private fun refused(): Boolean {
         if (!s.copyGate.refuses) return false
-        wipe()
+        zero()
         update { it.copy(phase = OpenPhase.FAILED, error = OpenError.COPY_REFUSED) }
         return true
     }
@@ -467,9 +475,9 @@ class BackupOpenViewModel(
     }
 
     /** Runs scrypt: the screen calls it off the main thread and shows a progress note while the phase is WORKING. */
-    fun open(typed: String) {
-        if (state.phase != OpenPhase.PASSWORD || refused()) return
-        val f = file ?: return
+    fun open(typed: String): Unit = work {
+        if (state.phase != OpenPhase.PASSWORD || refused()) return@work
+        val f = file ?: return@work
         val pw = BackupPassword.bytes(typed)
         update { it.copy(phase = OpenPhase.WORKING, error = null) }
         var plain: ByteArray? = null
@@ -485,7 +493,9 @@ class BackupOpenViewModel(
             }
             val p = BackupFormat.decode(plain!!)
             val views = BackupInspector.views(p, s.seals, s.wallets.wallets())
-            if (keepRecords) payload = p else p.wipe()
+            // a wipe that ran during scrypt has already gone: the records decoded after it are zeroed, not kept
+            val kept = synchronized(lock) { if (stale || !keepRecords) false else { payload = p; true } }
+            if (!kept) { p.wipe(); if (stale) return@work }
             update { it.copy(phase = OpenPhase.SHOWN, views = views, created = p.created, attachmentsDamaged = p.damagedAttachments, selected = views.filter { v -> v.restorable && v.onPhone == null }.map { v -> v.index }.toSet()) }
         } catch (e: AgeException) {
             // a wrong password can be tried again; anything else is the file itself
@@ -526,14 +536,21 @@ class BackupOpenViewModel(
         return state.selected.sorted().mapNotNull { p.wallets.getOrNull(it) }
     }
 
+    private fun zero() {
+        synchronized(lock) {
+            payload?.wipe()
+            payload = null
+            file = null
+        }
+    }
+
     override fun wipe() {
-        payload?.wipe()
-        payload = null
-        file = null
+        markWiped()
+        zero()
     }
 
     fun reset() {
         wipe()
-        state = OpenState()
+        reset(OpenState())
     }
 }

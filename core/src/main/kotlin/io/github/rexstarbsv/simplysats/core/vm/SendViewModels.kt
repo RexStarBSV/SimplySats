@@ -29,6 +29,9 @@ import io.github.rexstarbsv.simplysats.core.signer.SignerProblem
 enum class SendPhase { EDIT, CONFIRM, CONFIRM_SCRIPTS, UNLOCK, PAPER, PAPER_WORDS, SIGNED, REQUEST, DONE }
 
 enum class SendError {
+    /** A wallet of this app was chosen but no receive address could be read for it. */
+    OWN_WALLET_NO_ADDRESS,
+
     ADDRESS_INVALID, PAYMAIL_REFUSED, PAYMAIL_TOR_REFUSED, AMOUNT_INVALID, AMOUNT_COMMA, INSUFFICIENT, DUST, COIN_SPENT, CANNOT_CHECK, CHANGE_BLOCKED, NOT_SUPPORTED,
     PASSWORD_WRONG, PASSPHRASE_WRONG, THROTTLED, STALE, REFUSED, REJECTED, HOST_REJECTED, BROADCAST_FAILED, STORAGE,
 
@@ -108,6 +111,18 @@ data class SendState(
     val spendHeld: Boolean = false,
     /** This spend's tick for "I understand" on a payment of held coins: per review, cleared with the quote, never remembered. */
     val heldTick: Boolean = false,
+    /**
+     * The wallet of this app the payment is going to, when it was chosen from the picker rather than
+     * typed. Kept so the review can name the destination instead of showing thirty-four characters
+     * nobody verifies. Cleared the moment the address field is edited by hand.
+     */
+    /** This wallet's own name, so the linking warning can name both sides. */
+    val fromName: String = "",
+    val ownDestination: OwnWallets.Destination? = null,
+    /** A destination chosen but not yet agreed to, while the on-chain linking warning is up. */
+    val pendingOwnDestination: OwnWallets.Destination? = null,
+    /** The address was taken from what this app last saw, because the index could not be refreshed. */
+    val ownAddressUnrefreshed: Boolean = false,
     val password: String = "",
     /** The 25th word, asked at the unlock of a wallet that has one. */
     val passphrase: String = "",
@@ -154,7 +169,12 @@ class SendViewModel(
     private val s: Services,
     settings: SettingsViewModel,
     private val report: SpendReport = SpendReport.None,
-) : Store<SendState>(SendState(s.wallets.current()?.level ?: ColdLevel.ONE, settings.state.unit, feeRate = settings.state.feeRate)), Wipeable {
+) : Store<SendState>(
+    SendState(
+        s.wallets.current()?.level ?: ColdLevel.ONE, settings.state.unit, feeRate = settings.state.feeRate,
+        fromName = s.wallets.current()?.title.orEmpty(),
+    ),
+), Wipeable {
     private val id: String get() = s.wallets.currentId()!!
 
     init {
@@ -202,13 +222,98 @@ class SendViewModel(
     val needsPassphrase: Boolean get() = s.wallets.current()?.hasPassphrase == true
 
     fun setInput(text: String) {
+        ownPick.incrementAndGet()
         val parsed = PaymentInput.parse(text)
         update {
             val uriAmount = parsed is PaymentInput.Uri && parsed.sats != null
             val amount = if (parsed is PaymentInput.Uri && parsed.sats != null) Amounts.formatPlain(parsed.sats, it.unit) else it.amountText
-            it.copy(input = text.trim(), amountText = amount, max = it.max && !uriAmount, error = null)
+            // Editing the field by hand drops the named destination: the review must never name a
+            // wallet the address no longer belongs to.
+            val sameAddress = it.ownDestination?.address == text.trim()
+            it.copy(
+                input = text.trim(), amountText = amount, max = it.max && !uriAmount, error = null,
+                ownDestination = if (sameAddress) it.ownDestination else null,
+                ownAddressUnrefreshed = if (sameAddress) it.ownAddressUnrefreshed else false,
+            )
         }
     }
+
+    /** The other wallets of this app, each with an address to pay and the figures last seen for it. */
+    fun ownDestinations(): List<OwnWallets.Destination> =
+        runCatching { OwnWallets.destinations(s, id) }.getOrDefault(emptyList())
+
+    /**
+     * A wallet was chosen from the picker. The first transfer between a given pair raises the on-chain
+     * linking warning and nothing is filled in until it is agreed to; afterwards the review carries the
+     * short line instead.
+     */
+    fun chooseOwnWallet(d: OwnWallets.Destination) {
+        if (d.address == null) return update { it.copy(error = SendError.OWN_WALLET_NO_ADDRESS) }
+        if (OwnWallets.linkWarningNeeded(linkWarningSeen, id, d.id)) {
+            return update { it.copy(pendingOwnDestination = d, error = null) }
+        }
+        applyOwnWallet(d)
+    }
+
+    /** The linking warning was agreed to. */
+    fun confirmOwnWallet() {
+        val d = state.pendingOwnDestination ?: return
+        linkWarningSeen = linkWarningSeen + OwnWallets.pairKey(id, d.id)
+        update { it.copy(pendingOwnDestination = null) }
+        applyOwnWallet(d)
+    }
+
+    /** The linking warning was refused: nothing is filled in. */
+    fun cancelOwnWallet() = update { it.copy(pendingOwnDestination = null) }
+
+    /**
+     * Blocking when online (a full pass of the destination wallet): the app runs it off the main thread. The form shows
+     * busy meanwhile, and a pick or an edit made while it runs wins: the late result writes nothing.
+     */
+    private fun applyOwnWallet(d: OwnWallets.Destination): Unit = work {
+        val address = d.address ?: return@work
+        val pick = ownPick.incrementAndGet()
+        // Online, the destination's own index is refreshed first so the address it offers is one the
+        // wallet has not handed out. Offline the app uses what it last saw and says so: no money is at
+        // risk either way, and refusing a transfer in an app built to run offline would be worse
+        // (operator, 2026-12-15).
+        val online = runCatching { s.net.state.mode.online }.getOrDefault(false)
+        var refreshed = false
+        if (online) {
+            ownRefreshing.incrementAndGet()
+            update { it.copy(working = true) }
+            try {
+                refreshed = refreshedOk(d.id)
+            } finally {
+                if (ownRefreshing.decrementAndGet() == 0) update { it.copy(working = false) }
+            }
+        }
+        if (ownPick.get() != pick) return@work
+        val fresh = if (refreshed) runCatching { OwnWallets.destinations(s, id).firstOrNull { it.id == d.id } }.getOrNull() ?: d else d
+        val chosen = fresh.address ?: address
+        update {
+            it.copy(
+                input = chosen, ownDestination = fresh, ownAddressUnrefreshed = !refreshed,
+                pendingOwnDestination = null, error = null,
+            )
+        }
+    }
+
+    /** True only when a pass that began now completed: a failed or skipped pass returns normally and says so in its status. */
+    private fun refreshedOk(walletId: String): Boolean = runCatching {
+        val began = System.currentTimeMillis()
+        s.ledger.refresh(walletId)
+        val st = s.ledger.status(walletId)
+        val age = st.ageMillis
+        st.notice in REFRESH_OK && age != null && age <= System.currentTimeMillis() - began
+    }.getOrDefault(false)
+
+    /** The latest pick of an own wallet, so a refresh that finishes after another pick or an edit changes nothing. */
+    private val ownPick = java.util.concurrent.atomic.AtomicInteger()
+    private val ownRefreshing = java.util.concurrent.atomic.AtomicInteger()
+
+    /** Pairs already warned about in this run of the app. Deliberately not stored: see the dialog's wording. */
+    private var linkWarningSeen: Set<String> = emptySet()
 
     fun setAmount(text: String) = update {
         it.copy(amountText = text, max = false, error = if (Amounts.hasComma(text)) SendError.AMOUNT_COMMA else null)
@@ -577,6 +682,15 @@ class SendViewModel(
         resetAnswer()
         if (!state.working && state.phase != SendPhase.DONE) {
             update { it.copy(phase = SendPhase.EDIT, quote = null, oneSourceTick = false, hostNotToldTick = false, heldTick = false, frames = emptyList(), frame = 0, password = "", passphrase = "", error = null, txid = "") }
+        } else {
+            // The typed secrets go EVEN WHILE WORKING. This branch used to leave them in state for
+            // the length of an Argon2id derivation, so a screen that went off in that window left
+            // the password and passphrase in memory while the app showed as locked (review finding
+            // 3, 2026-12-15). The derivation already holds its own copy of what it needs, so
+            // clearing them here costs the run nothing; what it costs is a reader who comes back to
+            // a half-filled form, which is the right price. The phase is left alone: a signed
+            // transaction waiting for the network is still waiting.
+            update { it.copy(password = "", passphrase = "") }
         }
     }
 
@@ -774,6 +888,12 @@ class SendViewModel(
 
     private companion object {
         const val MAX_WORDS = 24
+
+        /** The notices a finished pass can carry: a wrong clock or set-aside items ride along a pass that read the index. */
+        val REFRESH_OK = setOf(
+            io.github.rexstarbsv.simplysats.core.ledger.Notice.NONE, io.github.rexstarbsv.simplysats.core.ledger.Notice.PARTIAL,
+            io.github.rexstarbsv.simplysats.core.ledger.Notice.CLOCK_BEHIND, io.github.rexstarbsv.simplysats.core.ledger.Notice.CLOCK_AHEAD,
+        )
     }
 }
 

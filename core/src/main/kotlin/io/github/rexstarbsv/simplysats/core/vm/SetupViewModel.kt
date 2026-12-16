@@ -5,6 +5,7 @@ package io.github.rexstarbsv.simplysats.core.vm
 import io.github.rexstarbsv.simplysats.core.Address
 import io.github.rexstarbsv.simplysats.core.Bip39Word
 import io.github.rexstarbsv.simplysats.core.Keygen
+import io.github.rexstarbsv.simplysats.core.SeedOrigin
 import io.github.rexstarbsv.simplysats.core.WatchOnly
 import io.github.rexstarbsv.simplysats.core.DiceEntropy
 import io.github.rexstarbsv.simplysats.core.DiceOnly
@@ -61,9 +62,46 @@ private val RADIO_STEPS = setOf(SetupStep.PASSPHRASE, SetupStep.WORDS, SetupStep
 /** New wallets are 24 or 12 words; a restore takes any BIP 39 length. */
 val NEW_WORD_COUNTS = listOf(24, 12)
 val RESTORE_WORD_COUNTS = listOf(24, 21, 18, 15, 12)
-/** The steps whose work is lost when the app leaves the screen: the words shown or typed back, and the restore scan. */
-private val INTERRUPTED_STEPS = setOf(SetupStep.WORDS, SetupStep.GATE, SetupStep.RESTORE_WORDS, SetupStep.RESTORE_SEAL, SetupStep.RESTORE_SCAN)
+/**
+ * The steps whose work is lost when the app leaves the screen: the words shown or typed back, the restore
+ * scan, and the two lock steps that follow them.
+ *
+ * PASSWORD and STRENGTHEN are in this set because the work is already lost there and nothing said so. A
+ * clean two-source scan auto-advances to PASSWORD by itself, so the usual way to reach it is to put the
+ * phone down during a multi-minute scan and come back to a display that has timed out. [abandon] then
+ * discards the pending wallet — correctly, since nothing is written to the vault before the PIN — but
+ * with these steps absent the "Setup was stopped" line was suppressed as well, and a first-run user
+ * landed on a bare chooser and concluded the restore had failed. Level 2 makes it worse: that very step
+ * prints "You can turn the radios back on", and following it into Settings destroys the restore.
+ */
+private val INTERRUPTED_STEPS = setOf(
+    SetupStep.WORDS, SetupStep.GATE, SetupStep.RESTORE_WORDS, SetupStep.RESTORE_SEAL, SetupStep.RESTORE_SCAN,
+    SetupStep.PASSWORD, SetupStep.STRENGTHEN,
+)
 private val AFTER_WORDS_STEPS = setOf(SetupStep.PASSWORD, SetupStep.STRENGTHEN, SetupStep.RESTORE_SCAN, SetupStep.DONE)
+
+/**
+ * An action that would destroy what has been typed, held until the user agrees to it.
+ *
+ * Four controls used to do this silently, and none of them looks destructive: re-selecting the level
+ * already selected, changing level, stepping back from the words, and the system Back gesture at a
+ * step whose top bar shows no arrow. Every one of them threw away a phrase somebody was holding on
+ * paper in front of them. They all go through here now, so a control added later is destructive only
+ * if its author routes it through this deliberately.
+ */
+sealed interface Discard {
+    /** Change the cold level, which clears words typed under the old one. */
+    data class ChangeLevel(val to: ColdLevel) : Discard
+
+    /** Step back from the typed words. */
+    data object BackFromWords : Discard
+
+    /** Leave setup entirely from a step with no visible way back: the scan or the lock steps. */
+    data object LeaveSetup : Discard
+
+    /** Swap a restore for a watch-only wallet, which has no use for the words. */
+    data object WatchOnly : Discard
+}
 
 enum class SetupError {
     /** Level 2: a radio is on. Nothing moves until it is off. */
@@ -73,6 +111,12 @@ enum class SetupError {
     PIN_SHORT, PIN_SHORT_KEYS, PIN_NOT_DIGITS, LOCK_TOO_LONG, LOCK_WRONG, LOCK_THROTTLED,
     STORAGE_LOST, STORAGE_NEWER, STORAGE_BUSY,
     KEYS_NEED_NEWER_ANDROID, WORDS_INVALID, DUPLICATE, SAVE_FAILED, DICE_TOO_FEW,
+
+    /** The app lock was created but the wallet was not saved, because setup was interrupted inside save. */
+    WALLET_LOST_LOCK_SET,
+
+    /** At the backup gate the words match this wallet, but the 25th word does not. */
+    GATE_PASSPHRASE_WRONG,
 
     /** This app is a copy or runs in an unusual place: no wallet is made, no words are taken. See [Services.copy]. */
     COPY_REFUSED,
@@ -128,6 +172,34 @@ data class SetupState(
     val lockKind: LockKind = LockKind.PIN,
     val waitSeconds: Int = 0,
     val error: SetupError? = null,
+    /**
+     * What the refused words actually look like, when [error] is [SetupError.WORDS_INVALID]. Read ONLY
+     * alongside that error, so a hint from an earlier attempt can never be shown against a later one.
+     * Holds no word, only a format name and at most a word position. See [SeedOrigin].
+     */
+    val originHint: SeedOrigin? = null,
+    /**
+     * The exact phrase and 25th word the shown seal was computed from, captured when the seal was made.
+     * [confirmRestoreSeal] commits THESE, never whatever the fields hold at the moment of the tap: the
+     * word setters have no step guard, so a keystroke still in flight when Next was tapped arrived
+     * after the seal was computed and a different wallet was committed than the one just confirmed
+     * (sweep finding A5).
+     */
+    /**
+     * True when the level now chosen cannot hold keys on this phone, so the restore screen can say so
+     * BEFORE any word is typed. It used to arrive only after every field was filled and in the
+     * wordlist, because the check sat behind checkTyped, although it depends only on the level and the
+     * SDK. Both ways out then destroyed the phrase (B4).
+     */
+    val keysRefusedHere: Boolean = false,
+
+    /** 1-based positions of typed words that are not on the wordlist, so the fields can be marked. */
+    val unknownWords: List<Int> = emptyList(),
+
+    /** Set while an action that would destroy typed words waits for the user to agree. */
+    val pendingDiscard: Discard? = null,
+    val sealedTyped: List<String> = emptyList(),
+    val sealedPassphrase: String? = null,
     /** Restoring from a backup file: the wallet being restored now, its place in the list, and whether its words came from the file. */
     val fileName: String = "",
     val fileIndex: Int = 0,
@@ -226,17 +298,48 @@ class SetupViewModel(
         return false
     }
 
+    /**
+     * A new wallet is 24 or 12 words. [wordCount] can hold 15, 18 or 21 from a restore the user stepped
+     * back out of, and [diceNeeded] is evaluated on every composition of the options screen, outside any
+     * level or dice test: DiceOnly.minRolls throws for any other count, inside composition, with no
+     * uncaught handler anywhere, so the process died. Three taps from a cold start (B6).
+     */
     fun chooseNew() {
-        if (at(SetupStep.CHOOSE) && !copyRefused()) update { it.copy(step = SetupStep.NEW_OPTIONS, error = null, stopped = false) }
+        if (at(SetupStep.CHOOSE) && !copyRefused()) {
+            update { it.copy(step = SetupStep.NEW_OPTIONS, wordCount = newWordCount(it.wordCount), error = null, stopped = false) }
+        }
     }
+
+    /** [n] when a new wallet may have that many words, else the default 24. */
+    private fun newWordCount(n: Int): Int = if (n in NEW_WORD_COUNTS) n else NEW_WORD_COUNTS.first()
 
     /** "Import from SimplyCash" with no wallet yet: the same new wallet, then the import screen. */
     fun chooseImport() {
-        if (at(SetupStep.CHOOSE) && !copyRefused()) update { it.copy(step = SetupStep.NEW_OPTIONS, thenImport = true, error = null, stopped = false) }
+        if (at(SetupStep.CHOOSE) && !copyRefused()) {
+            update { it.copy(step = SetupStep.NEW_OPTIONS, thenImport = true, wordCount = newWordCount(it.wordCount), error = null, stopped = false) }
+        }
     }
 
+    /**
+     * Start a restore from a clean slate.
+     *
+     * Everything a previous visit could have left behind is reset here. A 25th word switched on and
+     * typed earlier in the same setup visit used to survive into this restore with the switch still
+     * on and both fields filled, so a correct phrase for a wallet with NO 25th word was saved as a
+     * wallet that needs one — a wallet its owner can never open again (sweep finding A1). The level
+     * survived the same way and could leave a restore at level THREE, where every radio check is
+     * skipped because they test for ONE and TWO (A4).
+     */
     fun chooseRestore() {
-        if (at(SetupStep.CHOOSE) && !copyRefused()) update { it.copy(step = SetupStep.RESTORE_WORDS, typed = List(it.wordCount) { "" }, error = null, stopped = false) }
+        if (!at(SetupStep.CHOOSE) || copyRefused()) return
+        update {
+            it.copy(
+                step = SetupStep.RESTORE_WORDS, typed = List(it.wordCount) { "" }, error = null, stopped = false,
+                usePassphrase = false, passphrase = "", passphraseConfirm = "", typedPassphrase = "",
+                level = ColdLevel.ONE, originHint = null, keysRefusedHere = !s.wallets.mayHoldKeys(),
+                unknownWords = emptyList(),
+            )
+        }
     }
 
     fun chooseWatch() {
@@ -347,10 +450,14 @@ class SetupViewModel(
         val rec = currentRecord ?: return
         if (st.passphrase.isEmpty()) return update { it.copy(error = SetupError.PASSPHRASE_EMPTY) }
         if (!Bip39Word.restoreWordAccepted(st.passphrase, st.passphraseConfirm)) return update { it.copy(error = SetupError.PASSPHRASE_MISMATCH) }
-        val seal = s.wallets.previewRestore(String(rec.words ?: CharArray(0)).split(" "), st.passphrase)
-            ?: return update { it.copy(error = SetupError.WORDS_INVALID) }
-        val first = firstAddress(String(rec.words ?: CharArray(0)).split(" "), st.passphrase)
-            ?: return update { it.copy(error = SetupError.WORDS_INVALID) }
+        // C5: previewRestore returns null only when the WORDS fail, never because of the 25th word, so
+        // the bare "these words are not valid" under two 25th-word fields pointed at the wrong thing.
+        val fileWords = String(rec.words ?: CharArray(0)).split(" ")
+        val seal = s.wallets.previewRestore(fileWords, st.passphrase)
+            ?: return update { it.copy(error = SetupError.WORDS_INVALID, originHint = SeedOrigin.detect(fileWords.joinToString(" "))) }
+        val first = firstAddress(fileWords, st.passphrase)
+            ?: return update { it.copy(error = SetupError.WORDS_INVALID, originHint = SeedOrigin.detect(fileWords.joinToString(" "))) }
+        filePassphraseSealed = st.passphrase
         update { it.copy(seal = seal, receiveAddress = first.first, addressSeal = first.second, error = null) }
     }
 
@@ -368,21 +475,32 @@ class SetupViewModel(
         if (!at(SetupStep.FILE_PASSPHRASE) || state.seal == null) return
         val rec = currentRecord ?: return
         update { it.copy(receiveAddress = null, addressSeal = null) }
-        beginWords(rec, state.passphrase)
+        // The two 25th-word fields leave the screen when the seal shows and the state may still hold
+        // what was typed: the word the seal was made from is the one used, never the typed fields.
+        val pass = filePassphraseSealed ?: return
+        filePassphraseSealed = null
+        beginWords(rec, pass)
     }
 
     /** Back to retyping the 25th word, or, from the first screen of it, to the list. */
     private fun backFromFilePassphrase() {
-        if (state.seal != null) return update { it.copy(seal = null, receiveAddress = null, addressSeal = null, error = null) }
+        if (state.seal != null) {
+            filePassphraseSealed = null
+            return update { it.copy(seal = null, receiveAddress = null, addressSeal = null, error = null) }
+        }
         stopQueue()
         update { it.copy(step = SetupStep.FILE, passphrase = "", passphraseConfirm = "", usePassphrase = false, fromFile = false, error = null) }
     }
+
+    /** The 25th word of a file wallet as it was when its seal was shown, kept because the fields wipe themselves from the screen. */
+    private var filePassphraseSealed: String? = null
 
     private fun stopQueue() {
         queue.clear()
         queueOpen = false
         queueSecret = null
         currentRecord = null
+        filePassphraseSealed = null
     }
 
     private fun endFileRestore() {
@@ -440,14 +558,63 @@ class SetupViewModel(
     fun setLevel(level: ColdLevel) {
         if (state.step != SetupStep.NEW_OPTIONS && state.step != SetupStep.RESTORE_WORDS) return
         if (level == ColdLevel.THREE && !Level3.enabled) return
-        update { it.copy(level = level, error = null) }
+        // The whole row is the click target and Material3 fires onClick on an already-selected radio,
+        // so a re-tap used to run the level-2 wipe and blank every word. Choosing the level you are
+        // already on is not a change and must do nothing at all.
+        if (level == state.level) return
+        // Only a move TO level 2 discards anything: those words may have been typed with a radio on,
+        // which is the whole point of level 2. Every other change keeps them.
+        val discards = level == ColdLevel.TWO && state.step == SetupStep.RESTORE_WORDS
+        if (discards) guarded(Discard.ChangeLevel(level)) { applyLevel(level) } else applyLevel(level)
+    }
+
+    private fun applyLevel(level: ColdLevel) {
+        update { it.copy(level = level, error = null, keysRefusedHere = level == ColdLevel.ONE && !s.wallets.mayHoldKeys()) }
         if (level == ColdLevel.TWO) {
             radioTick()
-            // words typed before level 2 was chosen were typed with a radio possibly on: they are dropped
-            if (state.step == SetupStep.RESTORE_WORDS && state.typed.any { it.isNotEmpty() }) {
-                update { it.copy(typed = List(it.wordCount) { "" }, passphrase = "", passphraseConfirm = "") }
+            if (state.step == SetupStep.RESTORE_WORDS && hasTypedWork()) {
+                update {
+                    it.copy(
+                        typed = List(it.wordCount) { "" }, passphrase = "", passphraseConfirm = "", usePassphrase = false,
+                        unknownWords = emptyList(), sealedTyped = emptyList(), sealedPassphrase = null,
+                    )
+                }
             }
         }
+    }
+
+    /** Whether anything has been typed that an action would destroy. */
+    private fun hasTypedWork(): Boolean =
+        state.typed.any { it.isNotEmpty() } || state.passphrase.isNotEmpty() || state.passphraseConfirm.isNotEmpty()
+
+    /**
+     * Run [act], or hold it until the user agrees when it would destroy typed words. Returns true when
+     * it ran. Nothing destructive in setup should call anything but this.
+     */
+    private fun guarded(what: Discard, act: () -> Unit): Boolean {
+        if (!hasTypedWork()) { act(); return true }
+        update { it.copy(pendingDiscard = what, error = null) }
+        return false
+    }
+
+    /** The user agreed: carry out the held action. */
+    fun confirmDiscard() {
+        val what = state.pendingDiscard ?: return
+        update { it.copy(pendingDiscard = null) }
+        when (what) {
+            is Discard.ChangeLevel -> applyLevel(what.to)
+            is Discard.BackFromWords -> applyBack()
+            is Discard.LeaveSetup -> leaveSetup()
+            is Discard.WatchOnly -> applyWatchOnly()
+        }
+    }
+
+    /** The user said no: the words stay exactly as they were. */
+    fun cancelDiscard() = update { it.copy(pendingDiscard = null) }
+
+    /** Leaving setup from a step with no back arrow: the pending wallet goes, as it always did. */
+    private fun leaveSetup() {
+        abandon()
     }
 
     fun setDiceOnly(on: Boolean) = update { it.copy(diceOnly = on, error = null) }
@@ -459,10 +626,19 @@ class SetupViewModel(
 
     /** The way out of the Android 11 line: from the options or the restore words, go to a watch-only wallet. */
     fun useWatchOnly() {
-        if (state.step == SetupStep.NEW_OPTIONS || state.step == SetupStep.RESTORE_WORDS) {
-            update { it.copy(level = ColdLevel.THREE, typed = emptyList(), error = null) }
-            goWatch()
+        if (state.step != SetupStep.NEW_OPTIONS && state.step != SetupStep.RESTORE_WORDS) return
+        guarded(Discard.WatchOnly) { applyWatchOnly() }
+    }
+
+    private fun applyWatchOnly() {
+        update {
+            it.copy(
+                level = ColdLevel.THREE, typed = emptyList(), error = null, unknownWords = emptyList(),
+                sealedTyped = emptyList(), sealedPassphrase = null,
+                passphrase = "", passphraseConfirm = "", usePassphrase = false,
+            )
         }
+        goWatch()
     }
 
     private fun keysRefused(): Boolean = state.level == ColdLevel.ONE && !s.wallets.mayHoldKeys()
@@ -470,7 +646,17 @@ class SetupViewModel(
     fun setWordCount(n: Int) {
         val allowed = if (state.step == SetupStep.RESTORE_WORDS) RESTORE_WORD_COUNTS else NEW_WORD_COUNTS
         if (n !in allowed) return
-        update { it.copy(wordCount = n, typed = if (it.step == SetupStep.RESTORE_WORDS) List(n) { "" } else it.typed) }
+        update {
+            if (it.step != SetupStep.RESTORE_WORDS) return@update it.copy(wordCount = n)
+            // KEEP what was typed. This used to replace the list with n empty strings, so somebody
+            // who had typed twelve words and noticed the count at the top said 24 lost all twelve
+            // the moment they corrected it, with nothing warning them and no way back (operator,
+            // 2026-12-15). Growing pads with blanks; shrinking keeps the first n, which is what a
+            // reader who is correcting the count meant. Nothing is derived from a partial list, so
+            // carrying it costs nothing.
+            val kept = List(n) { i -> it.typed.getOrElse(i) { "" } }
+            it.copy(wordCount = n, typed = kept, error = null, unknownWords = emptyList())
+        }
     }
 
     fun setDice(text: String) = update { it.copy(dice = text.filter { c -> c in '1'..'6' }.take(diceMax)) }
@@ -494,6 +680,7 @@ class SetupViewModel(
     fun setWord(index: Int, text: String) {
         val st = state
         if (index !in st.typed.indices || s.copyGate.refuses) return
+        if (st.unknownWords.isNotEmpty()) update { it.copy(unknownWords = emptyList()) }
         val list = st.typed.toMutableList()
         list[index] = text.trim().lowercase()
         update { it.copy(typed = list, error = null) }
@@ -546,7 +733,7 @@ class SetupViewModel(
 
     fun nextFromWords() {
         if (!at(SetupStep.WORDS) || !radiosQuiet()) return
-        update { it.copy(step = SetupStep.GATE, typed = List(it.shownWords.size) { "" }, typedPassphrase = "", error = null) }
+        update { it.copy(step = SetupStep.GATE, typed = List(it.shownWords.size) { "" }, typedPassphrase = "", error = null, unknownWords = emptyList()) }
     }
 
     /** The only way to open the gate: the typed words must derive the wallet's own account. */
@@ -558,9 +745,34 @@ class SetupViewModel(
         if (err != null) return update { it.copy(error = err) }
         if (st.usePassphrase && st.typedPassphrase.isEmpty()) return update { it.copy(error = SetupError.PASSPHRASE_EMPTY) }
         val pass = if (st.usePassphrase) st.typedPassphrase else null
-        if (!s.gate.verify(id, st.typed, pass)) return update { it.copy(error = SetupError.MISMATCH) }
-        update { it.copy(typed = emptyList(), typedPassphrase = "", shownWords = emptyList(), dice = "", diceDigest = "", error = null) }
+        if (!s.gate.verify(id, st.typed, pass)) {
+            // C6: verify returns one false for a failing checksum, for another wallet's valid words AND
+            // for a wrong 25th word, so somebody whose 24 words were all correct was sent to re-check 24
+            // correct words. The words are judged again with the wallet's OWN 25th word: if they match
+            // that way, the words are right and the 25th word is what differs. Verifying with NO
+            // passphrase cannot do this, because a wallet whose account key was derived with a 25th word
+            // never matches words alone, so every case would still look like wrong words.
+            val wordsAlone = !pass.isNullOrEmpty() && s.gate.wordsMatchOwnPassphrase(id, st.typed)
+            return update { it.copy(error = if (wordsAlone) SetupError.GATE_PASSPHRASE_WRONG else SetupError.MISMATCH) }
+        }
+        update { it.copy(typed = emptyList(), typedPassphrase = "", passphrase = "", passphraseConfirm = "", shownWords = emptyList(), dice = "", diceDigest = "", error = null) }
         afterWallet()
+    }
+
+    /**
+     * What a refusal from [checkTyped] is really looking at, or null.
+     *
+     * Needed because [checkTyped] runs BEFORE the phrase is ever derived, so the two refusals it can
+     * give are the only place most origins can be named at all. A phrase in another language and a
+     * four-letter paper backup are both WORD_UNKNOWN; a key pasted into the first field is
+     * WORDS_INCOMPLETE, since the other fields are empty, and is worth naming rather than answering
+     * with "fill in every word".
+     */
+    private fun originFor(err: SetupError, st: SetupState): SeedOrigin? = when {
+        err == SetupError.WORD_UNKNOWN -> SeedOrigin.detect(st.typed.joinToString(" "))
+        err == SetupError.WORDS_INCOMPLETE && st.typed.count { it.isNotEmpty() } == 1 ->
+            SeedOrigin.detect(st.typed.first { it.isNotEmpty() })
+        else -> null
     }
 
     private fun checkTyped(st: SetupState): SetupError? {
@@ -568,6 +780,14 @@ class SetupViewModel(
         if (st.typed.any { !s.words.contains(it) }) return SetupError.WORD_UNKNOWN
         return null
     }
+
+    /**
+     * The 1-based positions of words that are not on the list, for marking the fields themselves.
+     * checkTyped knew the index and threw it away, so nothing on a 24-field screen pointed at word 17,
+     * and a word holding an invisible character looked perfectly correct (C7).
+     */
+    private fun unknownWordPositions(st: SetupState): List<Int> =
+        st.typed.mapIndexedNotNull { i, w -> if (w.isNotEmpty() && !s.words.contains(w)) i + 1 else null }
 
     /**
      * The wallet is ready to be saved. The app lock is always set, so a first wallet sets it here. A level 1
@@ -580,16 +800,35 @@ class SetupViewModel(
     }
 
     private fun save(secret: String?) {
-        val id = state.walletId ?: return
+        // No wallet id here means the setup state was cleared under us: the app went to the background
+        // inside save. The Argon2id run in submitPassword is long enough for a display timeout to land
+        // in the middle of it, and the lock is created BEFORE this call, so the app could be left
+        // holding a lock with nothing to unlock. This used to `?: return` and say nothing at all.
+        val id = state.walletId ?: return update {
+            it.copy(
+                step = SetupStep.CHOOSE,
+                stopped = true,
+                error = if (s.lock.isSet) SetupError.WALLET_LOST_LOCK_SET else null,
+            )
+        }
+        val queueWasOpen = queueOpen
         when (val r = s.wallets.commit(id, secret)) {
             is CommitResult.Saved -> {
                 saved++
+                if (queueWasOpen && !queueOpen) {
+                    // setup was stopped while this wallet was being saved: it is kept, the rest of the file is not restored, and the person is told
+                    s.ledger.deferRestore(r.wallet.id)
+                    queueSecret = null
+                    return update {
+                        it.copy(step = SetupStep.CHOOSE, stopped = true, password = "", passwordConfirm = "", currentSecret = "", error = null)
+                    }
+                }
                 queueSecret = if (queueOpen) secret else null
                 if (queueOpen) s.ledger.deferRestore(r.wallet.id)
                 val noShape = currentRecord?.let { queueOpen && it.kind == BackupKind.WATCH && it.coldLevel == 2 && it.paper == null }
                 update {
                     it.copy(
-                        password = "", passwordConfirm = "", currentSecret = "", walletId = r.wallet.id, error = null,
+                        password = "", passwordConfirm = "", currentSecret = "", walletId = r.wallet.id, error = null, stopped = false,
                         fileNoWordShape = if (noShape == true) it.fileNoWordShape + r.wallet.title else it.fileNoWordShape,
                     )
                 }
@@ -663,7 +902,14 @@ class SetupViewModel(
         if (!at(SetupStep.RESTORE_WORDS) || copyRefused() || !radiosQuiet()) return
         val st = state
         val err = checkTyped(st)
-        if (err != null) return update { it.copy(error = err) }
+        if (err != null) {
+            return update {
+                it.copy(
+                    error = err, originHint = originFor(err, st),
+                    unknownWords = if (err == SetupError.WORD_UNKNOWN) unknownWordPositions(st) else emptyList(),
+                )
+            }
+        }
         if (st.usePassphrase) {
             if (st.passphrase.isEmpty()) return update { it.copy(error = SetupError.PASSPHRASE_EMPTY) }
             if (!Bip39Word.restoreWordAccepted(st.passphrase, st.passphraseConfirm)) {
@@ -671,20 +917,38 @@ class SetupViewModel(
             }
         }
         if (keysRefused()) return update { it.copy(error = SetupError.KEYS_NEED_NEWER_ANDROID) }
+        // B7: this needs only the account key, which the preview derives anyway. Inside commit it cost
+        // the user the seal, a full network scan and a PIN before saying the phone already has it.
+        if (s.wallets.alreadyHolds(st.typed, if (st.usePassphrase) st.passphrase else null)) {
+            return update { it.copy(error = SetupError.DUPLICATE) }
+        }
         val seal = s.wallets.previewRestore(st.typed, if (st.usePassphrase) st.passphrase else null)
-            ?: return update { it.copy(error = SetupError.WORDS_INVALID) }
+            ?: return update { it.copy(error = SetupError.WORDS_INVALID, originHint = SeedOrigin.detect(st.typed.joinToString(" "))) }
         val first = if (st.usePassphrase) firstAddress(st.typed, st.passphrase) ?: return update { it.copy(error = SetupError.WORDS_INVALID) } else null
-        update { it.copy(step = SetupStep.RESTORE_SEAL, seal = seal, receiveAddress = first?.first, addressSeal = first?.second, error = null) }
+        update {
+            it.copy(
+                step = SetupStep.RESTORE_SEAL, seal = seal, receiveAddress = first?.first,
+                addressSeal = first?.second, error = null, originHint = null,
+                sealedTyped = st.typed, sealedPassphrase = if (st.usePassphrase) st.passphrase else null,
+            )
+        }
     }
 
     fun confirmRestoreSeal() {
         if (!at(SetupStep.RESTORE_SEAL) || copyRefused() || !radiosQuiet()) return
         val st = state
-        val w = s.wallets.commitRestore(st.typed, if (st.usePassphrase) st.passphrase else null, st.level)
+        if (st.sealedTyped.isEmpty()) return update { it.copy(error = SetupError.WORDS_INVALID) }
+        // commitRestore throws on a phrase that does not check out. It cannot here, because this is the
+        // phrase the seal was already derived from, but the confirm button runs on the main thread with
+        // no uncaught-exception handler anywhere in the app, so a throw would close it and lose
+        // everything typed. Caught and reported.
+        val w = runCatching { s.wallets.commitRestore(st.sealedTyped, st.sealedPassphrase, st.level) }.getOrNull()
+            ?: return update { it.copy(step = SetupStep.RESTORE_WORDS, error = SetupError.WORDS_INVALID) }
         update {
             it.copy(
                 step = SetupStep.RESTORE_SCAN, walletId = w.id, typed = emptyList(), receiveAddress = null, addressSeal = null,
                 passphrase = "", passphraseConfirm = "", scanPercent = 0,
+                sealedTyped = emptyList(), sealedPassphrase = null,
             )
         }
     }
@@ -721,8 +985,14 @@ class SetupViewModel(
         val status = s.ledger.status(id)
         val notice = status.notice
         val clean = notice == io.github.rexstarbsv.simplysats.core.ledger.Notice.NONE || notice == io.github.rexstarbsv.simplysats.core.ledger.Notice.PARTIAL   // a pass that set something aside read the rest: Home lists it
+        // D3: s.ledger.restore blocks, and the restore it belongs to may have been abandoned while it
+        // ran. The next restore is a DIFFERENT wallet, and this thread used to write its result into
+        // whatever state was current: scanRunning false, 100 per cent and the old wallet's notice,
+        // which fires finishScan for a wallet whose own scan is still in flight. The result is applied
+        // only if this is still the wallet being set up.
+        if (state.walletId != id) return
         update {
-            it.copy(
+            if (it.walletId != id) it else it.copy(
                 scanRunning = false, scanPercent = 100, scanSources = status.restoreSources,
                 scanNotice = notice.takeIf { !clean },
                 scanHold = clean && s.net.state.singleSource, scanSingleSource = s.net.state.singleSource,
@@ -786,10 +1056,24 @@ class SetupViewModel(
         if (state.step == SetupStep.DONE) update { it.copy(fileNoWordShape = emptyList()) }
     }
 
+    /**
+     * The system Back gesture. True means setup handled it; false means the caller leaves setup, which
+     * on a first run closes the app, because the setup route is the whole stack.
+     *
+     * B5: CHOOSE and DONE return false because leaving is right there. The other three used to as well,
+     * and at those steps the top bar shows no arrow, so Back is the ONLY gesture available and a second
+     * one after dismissing the PIN keyboard was enough to throw away a seal-confirmed wallet and close
+     * the app without a word. They now ask first.
+     */
     fun back(): Boolean {
         val st = state
+        if (st.pendingDiscard != null) { cancelDiscard(); return true }
         val to = when (st.step) {
-            SetupStep.CHOOSE, SetupStep.DONE, SetupStep.PASSWORD, SetupStep.STRENGTHEN, SetupStep.RESTORE_SCAN -> return false
+            SetupStep.CHOOSE, SetupStep.DONE -> return false
+            SetupStep.PASSWORD, SetupStep.STRENGTHEN, SetupStep.RESTORE_SCAN -> {
+                update { it.copy(pendingDiscard = Discard.LeaveSetup, error = null) }
+                return true
+            }
             SetupStep.FILE -> {
                 opener.reset()
                 SetupStep.CHOOSE
@@ -798,7 +1082,15 @@ class SetupViewModel(
                 backFromFilePassphrase()
                 return true
             }
-            SetupStep.NEW_OPTIONS, SetupStep.RESTORE_WORDS, SetupStep.WATCH -> SetupStep.CHOOSE
+            SetupStep.RESTORE_WORDS -> {
+                // B8: Back from the typed words destroyed every one of them with no question asked.
+                if (hasTypedWork()) {
+                    update { it.copy(pendingDiscard = Discard.BackFromWords, error = null) }
+                    return true
+                }
+                SetupStep.CHOOSE
+            }
+            SetupStep.NEW_OPTIONS, SetupStep.WATCH -> SetupStep.CHOOSE
             SetupStep.SIGNER -> {
                 // nothing was saved before the key check passed: leaving throws the enrolment away
                 signer.reset()
@@ -818,13 +1110,34 @@ class SetupViewModel(
             SetupStep.GATE -> SetupStep.WORDS
             SetupStep.RESTORE_SEAL -> SetupStep.RESTORE_WORDS
         }
+        return stepTo(to, st)
+    }
+
+    /** Back from the typed words, once the user has agreed to lose them. */
+    private fun applyBack() {
+        update { it.copy(typed = List(it.wordCount) { "" }, passphrase = "", passphraseConfirm = "", usePassphrase = false) }
+        stepTo(SetupStep.CHOOSE, state)
+    }
+
+    private fun stepTo(to: SetupStep, st: SetupState): Boolean {
+        // Stepping back from the seal check to fix one word keeps what was typed, the 25th word
+        // included, because they belong to the same attempt. Every other move resets both: carrying a
+        // 25th word into a later, unrelated restore saved a correct phrase as a wallet needing a word
+        // its owner never set (A1), and carrying the level could leave a restore at THREE (A4).
+        val sameAttempt = to == SetupStep.RESTORE_WORDS && st.step == SetupStep.RESTORE_SEAL
         update {
             it.copy(
-                step = to, error = null, receiveAddress = null, addressSeal = null,
+                step = to, error = null, receiveAddress = null, addressSeal = null, originHint = null,
                 thenImport = it.thenImport && to != SetupStep.CHOOSE,
-                // coming back from the seal check keeps the typed words, so one wrong word can be fixed
-                typed = if (to == SetupStep.RESTORE_WORDS) (if (st.step == SetupStep.RESTORE_SEAL) it.typed else List(it.wordCount) { "" }) else emptyList(),
+                typed = if (to == SetupStep.RESTORE_WORDS) (if (sameAttempt) it.typed else List(it.wordCount) { "" }) else emptyList(),
                 typedPassphrase = "",
+                unknownWords = emptyList(),
+                sealedTyped = emptyList(),
+                sealedPassphrase = null,
+                usePassphrase = if (sameAttempt) it.usePassphrase else false,
+                passphrase = if (sameAttempt) it.passphrase else "",
+                passphraseConfirm = if (sameAttempt) it.passphraseConfirm else "",
+                level = if (sameAttempt || to != SetupStep.CHOOSE) it.level else ColdLevel.ONE,
                 shownWords = if (to == SetupStep.WORDS) it.shownWords else if (to == SetupStep.PASSPHRASE) emptyList() else it.shownWords,
             )
         }
@@ -837,6 +1150,9 @@ class SetupViewModel(
      */
     fun abandon(leftScreen: Boolean = false) {
         val interrupted = leftScreen && state.step in INTERRUPTED_STEPS
+        // D3: abandoning used to leave a running restore scan alone, so it kept reading the network for
+        // a wallet nobody was setting up any more and came back to write into the next one.
+        state.walletId?.let { runCatching { s.ledger.cancel(it) } }
         signer.reset()
         s.wallets.discardUnpassed()
         stopQueue()

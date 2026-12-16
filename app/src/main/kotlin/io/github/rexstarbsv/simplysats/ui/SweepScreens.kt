@@ -45,8 +45,8 @@ class SweepActions(
     val canSweep: Boolean,
 )
 
-private val SWEEP_KEEP_ON = setOf(SweepPhase.DECRYPTING, SweepPhase.LOOKING, SweepPhase.SENDING, SweepPhase.UNSEEN)
-private val IMPORT_KEEP_ON = setOf(ImportPhase.SCANNING, ImportPhase.SENDING, ImportPhase.UNSEEN)
+private val SWEEP_KEEP_ON = setOf(SweepPhase.INPUT, SweepPhase.PASSPHRASE, SweepPhase.DECRYPTING, SweepPhase.LOOKING, SweepPhase.SENDING, SweepPhase.UNSEEN)
+private val IMPORT_KEEP_ON = setOf(ImportPhase.INPUT, ImportPhase.CONFIRM, ImportPhase.SCANNING, ImportPhase.SENDING, ImportPhase.UNSEEN)
 
 @Composable
 fun SweepScreen(vm: SweepViewModel, unit: AmountUnit, onBack: () -> Unit, onDone: () -> Unit) {

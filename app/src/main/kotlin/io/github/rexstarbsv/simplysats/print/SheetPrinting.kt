@@ -41,7 +41,9 @@ class SheetPrintAdapter(
         val build = builder ?: return callback.onLayoutFailed(null)
         attributes = new
         val paper = paperFor(new.mediaSize)
-        val doc = build(paper)
+        // The page may be asked for again (another paper size) after the app locked and let the secrets go: fail the
+        // layout then, never crash the app on the main thread.
+        val doc = try { build(paper) } catch (e: IllegalStateException) { return callback.onLayoutFailed(null) }
         document = doc
         val info = PrintDocumentInfo.Builder(jobName)
             .setContentType(PrintDocumentInfo.CONTENT_TYPE_DOCUMENT)

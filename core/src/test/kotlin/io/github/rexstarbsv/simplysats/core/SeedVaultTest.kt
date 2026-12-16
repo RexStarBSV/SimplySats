@@ -75,4 +75,24 @@ class SeedVaultTest {
         val ct = SeedVault.seal(key, iv, s)
         assertTrue(SeedVault.open(key, iv, ct) == s)
     }
+
+    @Test
+    fun open_chars_matches_open_exactly() {
+        // The wipeable path must give byte-identical chars to the String path, short and long seeds
+        // and a non-ASCII payload, or it would derive a different wallet than open() does.
+        for (s in listOf(short, long, "café naïve façade résumé")) {
+            val ct = SeedVault.seal(key, iv, s)
+            val chars = SeedVault.openChars(key, iv, ct)
+            assertTrue(chars.contentEquals(SeedVault.open(key, iv, ct).toCharArray()))
+            assertEquals(s, String(chars))
+        }
+    }
+
+    @Test
+    fun open_chars_fails_closed_like_open() {
+        val ct = SeedVault.seal(key, iv, short)
+        assertFailsWith<Exception> { SeedVault.openChars(rand(32), iv, ct) }
+        ct[ct.size / 2] = (ct[ct.size / 2].toInt() xor 0x01).toByte()
+        assertFailsWith<Exception> { SeedVault.openChars(key, iv, ct) }
+    }
 }

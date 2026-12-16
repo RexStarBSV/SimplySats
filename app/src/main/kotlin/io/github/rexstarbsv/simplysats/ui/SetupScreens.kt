@@ -4,12 +4,20 @@ package io.github.rexstarbsv.simplysats.ui
 
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import kotlinx.coroutines.launch
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.ui.geometry.Rect
+import androidx.compose.foundation.relocation.bringIntoViewRequester
+import androidx.compose.foundation.relocation.BringIntoViewRequester
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Info
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.TextButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.LinearProgressIndicator
@@ -31,6 +39,7 @@ import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.unit.dp
 import io.github.rexstarbsv.simplysats.R
 import io.github.rexstarbsv.simplysats.core.DiceOnly
+import io.github.rexstarbsv.simplysats.core.SeedOrigin
 import io.github.rexstarbsv.simplysats.core.backup.PickerGuard
 import io.github.rexstarbsv.simplysats.core.lock.LockKind
 import io.github.rexstarbsv.simplysats.core.vm.OpenPhase
@@ -40,6 +49,7 @@ import io.github.rexstarbsv.simplysats.core.model.ScanProgress
 import io.github.rexstarbsv.simplysats.core.vm.EnrolStep
 import io.github.rexstarbsv.simplysats.core.vm.NEW_WORD_COUNTS
 import io.github.rexstarbsv.simplysats.core.vm.RESTORE_WORD_COUNTS
+import io.github.rexstarbsv.simplysats.core.vm.Discard
 import io.github.rexstarbsv.simplysats.core.vm.SetupError
 import io.github.rexstarbsv.simplysats.core.vm.SetupState
 import io.github.rexstarbsv.simplysats.core.vm.SetupStep
@@ -63,6 +73,8 @@ private fun setupError(e: SetupError?, waitSeconds: Int = 0, diceNeeded: Int = 0
     SetupError.LOCK_THROTTLED -> stringResource(R.string.error_throttled, waitSeconds)
     SetupError.KEYS_NEED_NEWER_ANDROID -> stringResource(R.string.error_keys_newer_android)
     SetupError.COPY_REFUSED -> stringResource(R.string.error_copy_refused)
+    SetupError.GATE_PASSPHRASE_WRONG -> stringResource(R.string.error_gate_passphrase)
+    SetupError.WALLET_LOST_LOCK_SET -> stringResource(R.string.error_wallet_lost_lock_set)
     SetupError.WORDS_INVALID -> stringResource(R.string.error_words_invalid)
     SetupError.DUPLICATE -> stringResource(R.string.error_wallet_duplicate)
     SetupError.SAVE_FAILED -> stringResource(R.string.error_save_failed)
@@ -82,9 +94,90 @@ private fun setupError(e: SetupError?, waitSeconds: Int = 0, diceNeeded: Int = 0
     null -> null
 }
 
+/**
+ * The second line under a refused phrase: what the words actually are. Shown only beside
+ * [SetupError.WORDS_INVALID], so a hint left over from an earlier attempt cannot appear against a
+ * later one. Returns null when nothing is recognised, leaving the plain message alone.
+ */
+@Composable
+private fun repairLines(repairs: List<SeedOrigin.Repair>): String {
+    val lines = ArrayList<String>(repairs.size)
+    for (r in repairs) {
+        lines += when (r) {
+            is SeedOrigin.Repair.OneWord -> stringResource(R.string.seed_origin_repair_word, r.position)
+            is SeedOrigin.Repair.SwapAdjacent -> stringResource(R.string.seed_origin_repair_swap, r.first, r.first + 1)
+        }
+    }
+    return lines.joinToString("\n")
+}
+
+@Composable
+private fun badChecksumHint(words: Int, repairs: List<SeedOrigin.Repair>): String =
+    if (repairs.isEmpty()) {
+        stringResource(R.string.seed_origin_bad_checksum, words)
+    } else {
+        stringResource(R.string.seed_origin_bad_checksum_repairs, words, repairLines(repairs))
+    }
+
+/**
+ * The second line under a refused phrase: what the words actually are. Shown beside the two refusals a
+ * phrase can draw — WORDS_INVALID and WORD_UNKNOWN — because the hints that matter most for an
+ * unfamiliar phrase (another language, a four-letter backup, a key pasted by mistake) are refused as
+ * WORD_UNKNOWN and would otherwise never be reachable from this screen at all. Returns null when
+ * nothing is recognised, leaving the plain message alone.
+ */
+@Composable
+private fun seedOriginHint(e: SetupError?, hint: SeedOrigin?): String? {
+    if ((e != SetupError.WORDS_INVALID && e != SetupError.WORD_UNKNOWN && e != SetupError.WORDS_INCOMPLETE) || hint == null) return null
+    return when (hint) {
+        is SeedOrigin.ElectrumSeed -> stringResource(R.string.seed_origin_electrum, hint.kind)
+        is SeedOrigin.ElectrumOrBip39 ->
+            stringResource(R.string.seed_origin_electrum_or_bip39, hint.kind) +
+                if (hint.repairs.isEmpty()) "" else "\n\n" + badChecksumHint(hint.words, hint.repairs)
+        is SeedOrigin.ElectrumOldHex -> stringResource(R.string.seed_origin_electrum_hex)
+        is SeedOrigin.Bip39OtherLanguage -> stringResource(R.string.seed_origin_other_language, hint.language)
+        is SeedOrigin.Bip39BadChecksum -> badChecksumHint(hint.words, hint.repairs)
+        is SeedOrigin.Bip39Abbreviated -> stringResource(R.string.seed_origin_abbreviated)
+        is SeedOrigin.Slip39Share -> stringResource(R.string.seed_origin_slip39, hint.words)
+        is SeedOrigin.MasterKeyXprv -> stringResource(R.string.seed_origin_xprv)
+        is SeedOrigin.WatchKeyXpub -> stringResource(R.string.seed_origin_xpub)
+        is SeedOrigin.WifKey -> stringResource(R.string.seed_origin_wif)
+        is SeedOrigin.Bip38Key -> stringResource(R.string.seed_origin_bip38)
+        is SeedOrigin.MiniKey -> stringResource(R.string.seed_origin_minikey)
+        is SeedOrigin.RawHex -> stringResource(R.string.seed_origin_rawhex)
+        // A phrase this wallet restores, and a phrase nothing recognises, both add no second line.
+        is SeedOrigin.Bip39English, is SeedOrigin.Unrecognised -> null
+    }
+}
+
+/**
+ * Asked before anything the user typed is destroyed. Four controls used to do it silently and none of
+ * them looks destructive: re-selecting the level already chosen, changing level, stepping back from the
+ * words, and the system Back gesture at a step whose top bar shows no arrow. Staying is the default
+ * action: the dismiss and the outside tap both keep the words.
+ */
+@Composable
+private fun DiscardDialog(vm: SetupViewModel, what: Discard) {
+    val body = when (what) {
+        is Discard.ChangeLevel -> stringResource(R.string.discard_level)
+        is Discard.BackFromWords -> stringResource(R.string.discard_back_words)
+        is Discard.LeaveSetup -> stringResource(R.string.discard_leave_setup)
+        is Discard.WatchOnly -> stringResource(R.string.discard_watch_only)
+    }
+    val go = if (what is Discard.LeaveSetup) R.string.discard_leave else R.string.discard_clear
+    AlertDialog(
+        onDismissRequest = { vm.cancelDiscard() },
+        title = { Text(stringResource(R.string.discard_title)) },
+        text = { DialogColumn { Text(body) } },
+        confirmButton = { TextButton({ vm.confirmDiscard() }) { Text(stringResource(go)) } },
+        dismissButton = { TextButton({ vm.cancelDiscard() }) { Text(stringResource(R.string.discard_stay)) } },
+    )
+}
+
 @Composable
 fun SetupScreen(vm: SetupViewModel, picker: PickerGuard, canLeave: Boolean, onBack: () -> Unit) {
     val st = vm.observe()
+    st.pendingDiscard?.let { DiscardDialog(vm, it) }
     if (st.scanningXpub && st.step == SetupStep.WATCH) {
         QrScanScreen(onResult = { vm.scannedXpub(it) }, onCancel = { vm.scanXpub(false) }, title = R.string.scan_title_xpub)
         return
@@ -267,9 +360,12 @@ private fun DiceInfo() {
 }
 
 @Composable
-private fun LevelTwoRadios(st: SetupState) {
+private fun LevelTwoRadios(st: SetupState, restoring: Boolean = false) {
     Heading(stringResource(R.string.radio_title))
-    Muted(stringResource(R.string.radio_body))
+    // C9: radio_body is the spend-from-paper text and says leaving "cancels this payment". There is no
+    // payment in a restore, so the one warning that matters read as not applying, while leaving for the
+    // Settings app really does end the setup.
+    Muted(stringResource(if (restoring) R.string.radio_body_restore else R.string.radio_body))
     Muted(stringResource(R.string.setup_level_two_radios))
     RadioStatus(st.radiosOn)
 }
@@ -291,8 +387,8 @@ private fun PassphraseStep(vm: SetupViewModel, st: SetupState) {
     }
     if (st.usePassphrase) {
         WarningCard(stringResource(R.string.setup_passphrase_warning))
-        AppField(st.passphrase, { vm.setPassphrase(it) }, stringResource(R.string.passphrase), password = true)
-        AppField(st.passphraseConfirm, { vm.setPassphraseConfirm(it) }, stringResource(R.string.passphrase_again), password = true)
+        AppField(st.passphrase, { vm.setPassphrase(it) }, stringResource(R.string.passphrase), password = true, kind = FieldKind.PASSPHRASE, keepWhenHidden = true)
+        AppField(st.passphraseConfirm, { vm.setPassphraseConfirm(it) }, stringResource(R.string.passphrase_again), password = true, kind = FieldKind.PASSPHRASE, keepWhenHidden = true)
         if (st.passphraseEdgeSpace) WarningCard(stringResource(R.string.setup_passphrase_edge_space))
         Muted(stringResource(R.string.setup_passphrase_strong))
     } else {
@@ -314,8 +410,17 @@ private fun ShowWords(vm: SetupViewModel, st: SetupState) {
     InfoCard {
         Fact(stringResource(R.string.setup_path_label), st.pathLine, mono = true)
         Muted(stringResource(R.string.setup_path_write))
-        st.seal?.let { SealLine(it, 36.dp) }
-        Muted(stringResource(R.string.setup_seal_hint))
+        // A wallet with a 25th word must NOT be told to write its seal beside the words. That seal is
+        // derived WITH the 25th word, so a copy sitting next to the words is exactly the artefact
+        // PrintId refuses to print: it lets anyone holding the paper test 25th-word guesses offline.
+        // It also cannot be matched later, because the restore check for such a wallet shows an
+        // address seal instead and never this one (sweep finding A2).
+        if (st.usePassphrase) {
+            Muted(stringResource(R.string.setup_seal_hint_passphrase))
+        } else {
+            st.seal?.let { SealLine(it, 36.dp) }
+            Muted(stringResource(R.string.setup_seal_hint))
+        }
     }
     if (st.diceDigest.isNotEmpty()) {
         InfoCard {
@@ -331,19 +436,60 @@ private fun ShowWords(vm: SetupViewModel, st: SetupState) {
 }
 
 @Composable
+@OptIn(androidx.compose.foundation.ExperimentalFoundationApi::class)
 private fun WordFields(vm: SetupViewModel, st: SetupState) {
     val focuses = remember { mutableListOf<FieldFocus>() }
     while (focuses.size < st.typed.size) focuses.add(FieldFocus())
     if (focuses.isNotEmpty()) AutoFocusEffect(focuses[0])
+
+    // The word being typed goes to the TOP of the screen, not merely into view. Twelve or
+    // twenty-four fields do not fit on a phone, so the one in hand kept ending up on the last
+    // visible line with its suggestions behind the keyboard (operator, 2026-12-15). Asking for a
+    // rectangle a screen tall, measured from the row, makes the scroller put the row's top at the
+    // viewport's top rather than just scrolling until it is barely visible.
+    val requesters = remember { mutableListOf<BringIntoViewRequester>() }
+    while (requesters.size < st.typed.size) requesters.add(BringIntoViewRequester())
+    val scope = rememberCoroutineScope()
+    fun toTop(i: Int) {
+        if (i !in requesters.indices) return
+        scope.launch {
+            runCatching { requesters[i].bringIntoView(Rect(0f, 0f, 1f, 4000f)) }
+        }
+    }
+    st.typed.forEachIndexed { i, _ ->
+        // Set on every composition: the list is rebuilt when the word count changes, and a stale
+        // callback would scroll to the wrong row.
+        focuses[i].onFocused = { toTop(i) }
+    }
+
     st.typed.forEachIndexed { i, word ->
-        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        Row(
+            Modifier.fillMaxWidth().bringIntoViewRequester(requesters[i]),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
             Text("${i + 1}.", Modifier.padding(end = 4.dp), color = MaterialTheme.colorScheme.onBackground)
-            AppField(word, { vm.setWord(i, it) }, stringResource(R.string.word_n, i + 1), modifier = Modifier.weight(1f), mono = true, kind = FieldKind.WORD, focus = focuses[i])
+            // C7: the refusal knew which word was not on the list and threw the index away, so nothing
+            // on a 24-field screen pointed at word 17, and a word holding an invisible character looked
+            // perfectly correct. The field itself is marked now.
+            val notOnList = if ((i + 1) in st.unknownWords) stringResource(R.string.word_not_on_list) else null
+            AppField(
+                word, { vm.setWord(i, it) }, stringResource(R.string.word_n, i + 1),
+                modifier = Modifier.weight(1f), mono = true, kind = FieldKind.WORD, keepWhenHidden = true, focus = focuses[i], error = notOnList,
+            )
         }
         val s = vm.suggestions(i)
         if (s.isNotEmpty()) {
             Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-                s.forEach { QuietButton(it, { vm.setWord(i, it); if (i + 1 < focuses.size) focuses[i + 1].request() }) }
+                s.forEach {
+                    QuietButton(it, {
+                        vm.setWord(i, it)
+                        // Taking a suggestion moves to the next word, as before, and now brings
+                        // that one to the top too rather than leaving the reader looking at the
+                        // word they have just finished.
+                        if (i + 1 < focuses.size) { focuses[i + 1].request(); toTop(i + 1) } else toTop(i)
+                    })
+                }
             }
         }
     }
@@ -354,7 +500,7 @@ private fun Gate(vm: SetupViewModel, st: SetupState) {
     Body(stringResource(R.string.setup_gate_body))
     WordFields(vm, st)
     if (st.usePassphrase) {
-        AppField(st.typedPassphrase, { vm.setTypedPassphrase(it) }, stringResource(R.string.passphrase), password = true)
+        AppField(st.typedPassphrase, { vm.setTypedPassphrase(it) }, stringResource(R.string.passphrase), password = true, kind = FieldKind.PASSPHRASE, keepWhenHidden = true)
     }
     ErrorText(setupError(st.error))
     PinnedBottom {
@@ -421,10 +567,14 @@ private fun StrengthenStep(vm: SetupViewModel, st: SetupState) {
     PinnedBottom { AppButton(stringResource(R.string.setup_strengthen_set), { offMain { vm.submitStronger() } }, Modifier.fillMaxWidth()) }
 }
 
+@OptIn(androidx.compose.foundation.ExperimentalFoundationApi::class)
 @Composable
 private fun RestoreWords(vm: SetupViewModel, st: SetupState) {
     Body(stringResource(R.string.restore_body))
     LevelPicker(vm, st, listOf(ColdLevel.ONE, ColdLevel.TWO))
+    // B4: this depends only on the level and the Android version, so it is knowable before the first
+    // keystroke. It used to arrive after every word was typed, and both ways out destroyed the phrase.
+    if (st.keysRefusedHere) WarningCard(stringResource(R.string.setup_keys_refused_here))
     WordCountPicker(vm, st)
     WordFields(vm, st)
     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
@@ -432,13 +582,27 @@ private fun RestoreWords(vm: SetupViewModel, st: SetupState) {
         Switch(checked = st.usePassphrase, onCheckedChange = { vm.setUsePassphrase(it) })
     }
     if (st.usePassphrase) {
-        AppField(st.passphrase, { vm.setPassphrase(it) }, stringResource(R.string.passphrase), password = true)
-        AppField(st.passphraseConfirm, { vm.setPassphraseConfirm(it) }, stringResource(R.string.restore_passphrase_again), password = true)
+        AppField(st.passphrase, { vm.setPassphrase(it) }, stringResource(R.string.passphrase), password = true, kind = FieldKind.PASSPHRASE, keepWhenHidden = true)
+        AppField(st.passphraseConfirm, { vm.setPassphraseConfirm(it) }, stringResource(R.string.restore_passphrase_again), password = true, kind = FieldKind.PASSPHRASE, keepWhenHidden = true)
         if (st.passphraseEdgeSpace) WarningCard(stringResource(R.string.setup_passphrase_edge_space))
     }
     if (st.level == ColdLevel.TWO && vm.oldPhoneWarning) WarningCard(stringResource(R.string.old_phone_warning))
-    if (st.level == ColdLevel.TWO) LevelTwoRadios(st)
-    ErrorText(setupError(st.error))
+    if (st.level == ColdLevel.TWO) LevelTwoRadios(st, restoring = true)
+    // A recognised origin REPLACES the generic line. Printing "Check every word." above "checking the
+    // words again will not help" left the screen contradicting itself.
+    val origin = seedOriginHint(st.error, st.originHint)
+    // C4: Next is pinned out of this scrolling column, and the error is its last item, below every word
+    // row, the 25th-word switch and the radio block. On a 24-field screen the message was off-view, so
+    // the tap looked like it did nothing, for every refusal alike. The error is scrolled to when it
+    // appears; setWord clears it, so each press re-raises and re-scrolls.
+    val errorSpot = remember { BringIntoViewRequester() }
+    val errorScope = rememberCoroutineScope()
+    LaunchedEffect(st.error, st.originHint) {
+        if (st.error != null) errorScope.launch { runCatching { errorSpot.bringIntoView() } }
+    }
+    Box(Modifier.fillMaxWidth().bringIntoViewRequester(errorSpot)) {
+        if (origin == null) ErrorText(setupError(st.error)) else WarningCard(origin)
+    }
     PinnedBottom {
         WatchInstead(vm, st)
         AppButton(stringResource(R.string.next), { vm.submitRestoreWords() }, Modifier.fillMaxWidth())
@@ -536,8 +700,8 @@ private fun FilePassphrase(vm: SetupViewModel, st: SetupState) {
     val seal = st.seal
     if (seal == null) {
         Body(stringResource(R.string.setup_file_pass_body))
-        AppField(st.passphrase, { vm.setPassphrase(it) }, stringResource(R.string.passphrase), password = true)
-        AppField(st.passphraseConfirm, { vm.setPassphraseConfirm(it) }, stringResource(R.string.restore_passphrase_again), password = true)
+        AppField(st.passphrase, { vm.setPassphrase(it) }, stringResource(R.string.passphrase), password = true, kind = FieldKind.PASSPHRASE, keepWhenHidden = true)
+        AppField(st.passphraseConfirm, { vm.setPassphraseConfirm(it) }, stringResource(R.string.restore_passphrase_again), password = true, kind = FieldKind.PASSPHRASE, keepWhenHidden = true)
         if (st.passphraseEdgeSpace) WarningCard(stringResource(R.string.setup_passphrase_edge_space))
         ErrorText(setupError(st.error))
         PinnedBottom { AppButton(stringResource(R.string.setup_file_pass_show), { vm.submitFilePassphrase() }, Modifier.fillMaxWidth()) }

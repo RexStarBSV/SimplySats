@@ -8,6 +8,8 @@ import android.content.Intent
 import android.content.IntentFilter
 import android.os.Build
 import android.os.Bundle
+import android.os.Handler
+import android.os.Looper
 import android.provider.Settings
 import android.view.View
 import android.view.WindowManager
@@ -19,6 +21,7 @@ import io.github.rexstarbsv.simplysats.app.AndroidLanguageStore
 import io.github.rexstarbsv.simplysats.app.AppLocale
 import io.github.rexstarbsv.simplysats.app.FingerprintGate
 import io.github.rexstarbsv.simplysats.core.model.LanguageChoice
+import io.github.rexstarbsv.simplysats.ui.AddressClipboard
 import io.github.rexstarbsv.simplysats.ui.AppRoot
 import io.github.rexstarbsv.simplysats.ui.observe
 import io.github.rexstarbsv.simplysats.ui.theme.SimplySatsTheme
@@ -95,6 +98,32 @@ class MainActivity : FragmentActivity() {
         holder.session.onForeground()
     }
 
+    /** While the app is in front, a copied address comes off the clipboard when its time is up. */
+    private val clipTimer = Handler(Looper.getMainLooper())
+    private val clipSweep = object : Runnable {
+        override fun run() {
+            AddressClipboard.sweep(this@MainActivity)
+            clipTimer.postDelayed(this, CLIP_SWEEP_MS)
+        }
+    }
+
+    override fun onResume() {
+        super.onResume()
+        clipTimer.removeCallbacks(clipSweep)
+        clipTimer.postDelayed(clipSweep, CLIP_SWEEP_MS)
+    }
+
+    override fun onPause() {
+        clipTimer.removeCallbacks(clipSweep)
+        super.onPause()
+    }
+
+    /** Android lets an app reach the clipboard only once its window has focus, which comes after onResume. */
+    override fun onWindowFocusChanged(hasFocus: Boolean) {
+        super.onWindowFocusChanged(hasFocus)
+        if (hasFocus) AddressClipboard.sweep(this)
+    }
+
     override fun onStop() {
         super.onStop()
         if (!isChangingConfigurations) holder.session.onBackground()
@@ -114,5 +143,6 @@ class MainActivity : FragmentActivity() {
 
     private companion object {
         const val SPLASH_FADE_MS = 200L
+        const val CLIP_SWEEP_MS = 15_000L
     }
 }

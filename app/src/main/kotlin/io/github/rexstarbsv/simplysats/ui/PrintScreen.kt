@@ -17,10 +17,12 @@ import io.github.rexstarbsv.simplysats.core.lock.LockKind
 import io.github.rexstarbsv.simplysats.core.vm.PrintError
 import io.github.rexstarbsv.simplysats.core.vm.PrintPhase
 import io.github.rexstarbsv.simplysats.core.vm.PrintViewModel
+import io.github.rexstarbsv.simplysats.core.backup.PrintGuard
 import io.github.rexstarbsv.simplysats.print.startPrint
 
 @Composable
-fun PrintScreen(vm: PrintViewModel, onBack: () -> Unit, savePdf: @Composable () -> Unit = {}) {
+fun PrintScreen(vm: PrintViewModel, printJob: PrintGuard, onBack: () -> Unit,
+                savePdf: @Composable () -> Unit = {}) {
     val st = vm.observe()
     val context = LocalContext.current
     DisposableEffect(vm) { onDispose { vm.reset() } }
@@ -38,7 +40,13 @@ fun PrintScreen(vm: PrintViewModel, onBack: () -> Unit, savePdf: @Composable () 
         val printSheet: @Composable () -> Unit = {
             AppButton(
                 stringResource(R.string.print_button),
-                { startPrint(context, jobSheet, vm.standardJob()) },
+                {
+                    // The system print UI is another app's activity on top of this one: hold the
+                    // print guard (longer than the picker's) so onBackground() does not take this
+                    // screen away underneath the job.
+                    printJob.begin(secret = false)
+                    startPrint(context, jobSheet, vm.standardJob()) { printJob.finish() }
+                },
                 Modifier.fillMaxWidth(),
             )
         }
@@ -96,7 +104,13 @@ fun PrintScreen(vm: PrintViewModel, onBack: () -> Unit, savePdf: @Composable () 
                         stringResource(R.string.print_open_dialog),
                         {
                             if (vm.startPrinting()) {
-                                startPrint(context, jobSecret, { paper -> vm.secretDocument(paper) }) { vm.finished() }
+                                // The secret sheet is the one that crashed: leaving this screen
+                                // disposes the view model, and the framework then asks for a
+                                // document the view model no longer holds.
+                                printJob.begin(secret = true)
+                                startPrint(context, jobSecret, { paper -> vm.secretDocument(paper) }) {
+                                    printJob.finish(); vm.finished()
+                                }
                             }
                         },
                         Modifier.fillMaxWidth(),

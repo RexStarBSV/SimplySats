@@ -1,0 +1,33 @@
+// Copyright (c) 2026 SimplySats contributors. Licensed under the MIT licence, see LICENSE.
+
+package io.github.rexstarbsv.simplysats
+
+import java.io.File
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
+import org.junit.Test
+
+/** Source checks for the print dialog guard; there is no device here. */
+class PrintGuardWiringTest {
+    private val main = File("src/main/kotlin/io/github/rexstarbsv/simplysats")
+
+    @Test
+    fun printJobsHoldTheirOwnGuardReleasedWhenTheJobEnds() {
+        val src = File(main, "ui/PrintScreen.kt").readText()
+        assertFalse(src.contains("picker."))
+        assertTrue(src.contains("printJob.begin(secret = false)"))
+        assertTrue(src.contains("printJob.begin(secret = true)"))
+        assertTrue(src.contains("printJob.finish(); vm.finished()"))
+    }
+
+    @Test
+    fun theSessionLocksOnAnExpiredPrintAndCarriesTheReminder() {
+        val src = File(main, "AppSession.kt").readText()
+        assertTrue(src.contains("picker.holding() || printJob.holding()"))
+        assertTrue(src.contains("printJob.expired()"))
+        assertTrue(src.contains("if (printJob.takeReminder()) printReminderDue = true"))
+        val root = File(main, "ui/AppRoot.kt").readText()
+        assertTrue(root.contains("printVm.showReminder()"))
+        assertTrue(root.contains("if (holder.printReminderDue) nav.navigate(Route.Print)"))
+    }
+}

@@ -23,6 +23,7 @@ import io.github.rexstarbsv.simplysats.core.vault.VaultOutcome
 import io.github.rexstarbsv.simplysats.core.vm.ChangeLevelViewModel
 import io.github.rexstarbsv.simplysats.core.vm.EnrolStep
 import io.github.rexstarbsv.simplysats.core.vm.LevelError
+import io.github.rexstarbsv.simplysats.core.vm.LevelState
 import io.github.rexstarbsv.simplysats.core.vm.LevelStep
 import io.github.rexstarbsv.simplysats.core.vm.LevelTarget
 import io.github.rexstarbsv.simplysats.core.vm.MoreRow
@@ -364,6 +365,26 @@ class ChangeLevelTest {
         assertEquals(ColdLevel.TWO, vm.state.done!!.level)
         assertEquals(ColdLevel.TWO, e.services.wallets.wallets().first().level)
         assertTrue(vm.state.typed.isEmpty() && vm.state.secret.isEmpty())
+    }
+
+    @Test
+    fun `a wipe while the change runs leaves the change stored and writes nothing back to the wiped screen`() {
+        var during: (() -> Unit)? = null
+        val files = object : MemoryFiles() {
+            override fun write(path: String, bytes: ByteArray) {
+                super.write(path, bytes)
+                during?.let { during = null; it() }
+            }
+        }
+        val e = Env(VaultRig(files = files).ready(), true)
+        val m = e.rig.one(); e.use(m.id)
+        val vm = e.vm()
+        vm.choose(LevelTarget.TWO); vm.confirmReview(); vm.type(PHRASE_24)
+        vm.setSecret(pin)
+        during = { vm.wipe() }
+        vm.confirm()
+        assertEquals(LevelState(), vm.state, "the screen stays wiped: no DONE, no secret written back")
+        assertEquals(ColdLevel.TWO, e.services.wallets.wallets().first().level, "the change itself is whole")
     }
 
     @Test

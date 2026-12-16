@@ -17,6 +17,7 @@ import io.github.rexstarbsv.simplysats.core.SeedEnvelope
 import io.github.rexstarbsv.simplysats.core.SeedPassphraseWrap
 import io.github.rexstarbsv.simplysats.core.SeedPresence
 import io.github.rexstarbsv.simplysats.core.StoredFormat
+import io.github.rexstarbsv.simplysats.core.data.splitWords
 import io.github.rexstarbsv.simplysats.core.ledger.LedgerStore
 import io.github.rexstarbsv.simplysats.core.lock.LockKind
 import io.github.rexstarbsv.simplysats.core.lock.LockRules
@@ -1014,22 +1015,33 @@ class Vault(
                 is VaultOutcome.Done -> r.value
                 else -> return@withLockKey VaultOutcome.Refused(refusalOf(r))
             }
-            VaultOutcome.Done(words.split(" "))
+            try {
+                VaultOutcome.Done(splitWords(words))
+            } finally {
+                words.fill('\u0000')
+            }
         }
     }
 
-    /** The words of several level 1 wallets after one check of the typed PIN or password (the backup file). An empty list only checks the secret. */
-    fun revealMany(ids: List<String>, secret: String): VaultOutcome<Map<String, List<String>>> {
+    /**
+     * The phrases (single-spaced words) of several level 1 wallets after one check of the typed PIN or password (the
+     * backup file). An empty list only checks the secret. The caller wipes every array it is given; when this refuses,
+     * the arrays opened so far are already zeroed.
+     */
+    fun revealMany(ids: List<String>, secret: String): VaultOutcome<Map<String, CharArray>> {
         for (id in ids) {
             val meta = when (val m = metaOrRefusal(id)) { is VaultOutcome.Done -> m.value; else -> return VaultOutcome.Refused(refusalOf(m)) }
             if (meta.level != ColdLevel.ONE || meta.watchOnly) return VaultOutcome.Refused(Refusal.NOT_LEVEL_ONE)
         }
         return withLockKey(secret) { lk ->
-            val out = LinkedHashMap<String, List<String>>()
+            val out = LinkedHashMap<String, CharArray>()
             for (id in ids) {
                 when (val r = openSeedOrRefuse(id, lk)) {
-                    is VaultOutcome.Done -> out[id] = r.value.split(" ")
-                    else -> return@withLockKey VaultOutcome.Refused(refusalOf(r))
+                    is VaultOutcome.Done -> out[id] = r.value
+                    else -> {
+                        out.values.forEach { it.fill('\u0000') }
+                        return@withLockKey VaultOutcome.Refused(refusalOf(r))
+                    }
                 }
             }
             VaultOutcome.Done(out)
@@ -1051,9 +1063,9 @@ class Vault(
         )
     }
 
-    /** A wallet's words, or why not: a lost wallet key is permanent, a Keystore fault is for now. */
-    private fun openSeedOrRefuse(id: String, lk: ByteArray): VaultOutcome<String> = try {
-        VaultOutcome.Done(openSeed(id, lk))
+    /** A wallet's words in a wipeable array (the caller zeroes it), or why not: a lost wallet key is permanent, a Keystore fault is for now. */
+    private fun openSeedOrRefuse(id: String, lk: ByteArray): VaultOutcome<CharArray> = try {
+        VaultOutcome.Done(openSeedChars(id, lk))
     } catch (e: StoreFault) {
         VaultOutcome.Refused(if (e.permanent) Refusal.SEED_UNREADABLE else Refusal.KEYSTORE_BUSY)
     } catch (e: Damaged) {
@@ -1069,8 +1081,13 @@ class Vault(
     fun <T> withAccount(id: String, secret: String, passphrase: String, block: (Bip32) -> T): VaultOutcome<T> =
         withWordsAndAccount(id, secret, passphrase) { _, account -> block(account) }
 
-    /** As [withAccount], with the words too: one check of the typed secret, for the one printed sheet that holds both. */
-    fun <T> withWordsAndAccount(id: String, secret: String, passphrase: String, block: (List<String>, Bip32) -> T): VaultOutcome<T> {
+    /**
+     * As [withAccount], with the words too: one check of the typed secret, for the one printed sheet that holds both.
+     * The words reach [block] as the single-spaced phrase in a char array that is zeroed when [block] returns, so
+     * [block] copies what it keeps. The account key is derived from the array; no String of the phrase is made here
+     * (the one transient normalised String inside [Bip39.seed] is the residual, see docs/seed-wipe-s5.md).
+     */
+    fun <T> withWordsAndAccount(id: String, secret: String, passphrase: String, block: (CharArray, Bip32) -> T): VaultOutcome<T> {
         val meta = when (val m = metaOrRefusal(id)) { is VaultOutcome.Done -> m.value; else -> return VaultOutcome.Refused(refusalOf(m)) }
         if (meta.level != ColdLevel.ONE || meta.watchOnly) return VaultOutcome.Refused(Refusal.NOT_LEVEL_ONE)
         return withLockKey(secret) { lk ->
@@ -1078,11 +1095,17 @@ class Vault(
                 is VaultOutcome.Done -> r.value
                 else -> return@withLockKey VaultOutcome.Refused(refusalOf(r))
             }
-            val account = Keygen.account(words, passphrase)
-            if (!sameXpub(account, meta)) {
-                return@withLockKey VaultOutcome.Refused(Refusal.WRONG_25TH_WORD)
+            val pass = passphrase.toCharArray()
+            try {
+                val account = Keygen.account(words, pass)
+                if (!sameXpub(account, meta)) {
+                    return@withLockKey VaultOutcome.Refused(Refusal.WRONG_25TH_WORD)
+                }
+                VaultOutcome.Done(block(words, account))
+            } finally {
+                words.fill('\u0000')
+                pass.fill('\u0000')
             }
-            VaultOutcome.Done(block(words.split(" "), account))
         }
     }
 
@@ -1093,7 +1116,7 @@ class Vault(
         return sameXpub(Keygen.account(normalized, passphrase), meta)
     }
 
-    private fun openSeed(id: String, lk: ByteArray): String {
+    private fun openSeedChars(id: String, lk: ByteArray): CharArray {
         val dir = walletDir(id)
         val raw = files.read(seedPath(id))
         val declared = raw?.let { JsonReader.parseObject(String(it, Charsets.UTF_8), MAX_FILE_CHARS).intOrNull("v") }
@@ -1108,7 +1131,7 @@ class Vault(
         val key = guarded { keys.get(alias) } ?: throw StoreFault(true)
         val pwBlob = guarded { kunwrap(key, Hex.decode(m.str("wrapIv")), Hex.decode(m.str("wrappedDek"))) }
         try {
-            return SeedEnvelope.open(
+            return SeedEnvelope.openChars(
                 version = m.int("v"),
                 seedCt = Hex.decode(m.str("seedCt")),
                 seedIv = Hex.decode(m.str("seedIv")),
@@ -1199,6 +1222,9 @@ class Vault(
             m.int("words"), m.bool("bit25"), m.long("created"), m["move"] as? Boolean ?: false,
         )
     }
+
+    /** Whether this phone already holds the wallet of [accountPub]. Public so a restore can say so before it scans. */
+    fun holdsAccount(accountPub: ByteArray): Boolean = isDuplicate(accountPub)
 
     private fun isDuplicate(accountPub: ByteArray): Boolean =
         list().wallets.any { MessageDigest.isEqual(it.accountPub, accountPub) }

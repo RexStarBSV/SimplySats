@@ -10,6 +10,7 @@ import androidx.compose.foundation.layout.consumeWindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.statusBars
 import androidx.compose.runtime.Composable
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.focus.focusProperties
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.runtime.CompositionLocalProvider
@@ -88,6 +89,7 @@ fun AppRoot(holder: AppSession, onExit: () -> Unit, onFingerprint: () -> Unit = 
                         Screens(holder, onExit, onFingerprint)
                     }
                     if (torPanel) TorStartingPanel(onStayOffline = { net.goOffline() })
+                    AddressCopiedNotice(Modifier.align(Alignment.BottomCenter))
                 }
             }
         }
@@ -131,6 +133,7 @@ private fun Screens(holder: AppSession, onExit: () -> Unit, onFingerprint: () ->
     val services = holder.services
     val nav = holder.nav
     val copy: (String) -> Unit = { copyToClipboard(context, it) }
+    val copyAddress: (String) -> Unit = { AddressClipboard.copy(context, it) }
     val sheetTexts = rememberSheetTexts()
     SideEffect { holder.sheetTexts = { sheetTexts } }
 
@@ -195,6 +198,7 @@ private fun Screens(holder: AppSession, onExit: () -> Unit, onFingerprint: () ->
         Route.Home -> {
             val homeNet = holder.net.observe()
             LaunchedEffect(homeNet.mode, homeNet.singleSource) { holder.home.refresh() }
+            LaunchedEffect(Unit) { if (holder.printReminderDue) nav.navigate(Route.Print) }
             LaunchedEffect(Unit) { holder.syncIfOnline() }
             HomeScreen(
                 holder.home, holder.settings,
@@ -202,7 +206,7 @@ private fun Screens(holder: AppSession, onExit: () -> Unit, onFingerprint: () ->
                 onSend = { nav.navigate(Route.Send) },
                 onMore = { nav.navigate(Route.More) },
                 onAddWallet = { holder.abandonSetup(); nav.navigate(Route.Setup) },
-                onCopy = copy,
+                onCopy = copyAddress,
                 onSync = holder::refreshNow,
                 onScanned = { text ->
                     val router = ScanRouter(
@@ -289,7 +293,9 @@ private fun Screens(holder: AppSession, onExit: () -> Unit, onFingerprint: () ->
         }
         Route.Print -> {
             val pdf = holder.scoped(route, "pdf") { PrintViewModel(services) { holder.sheetTexts() }.standardPdfSaver(defaultPaper()) }
-            PrintScreen(holder.scoped(route, "print") { PrintViewModel(services) { holder.sheetTexts() } }, { nav.back() }) { SaveAsPdf(pdf, holder.picker) }
+            val printVm = holder.scoped(route, "print") { PrintViewModel(services) { holder.sheetTexts() } }
+            LaunchedEffect(Unit) { if (holder.printReminderDue) { holder.printReminderDue = false; printVm.showReminder() } }
+            PrintScreen(printVm, holder.printJob, { nav.back() }) { SaveAsPdf(pdf, holder.picker) }
         }
         Route.BackupFile -> BackupFileScreen(holder.scoped(route, "backupfile") { BackupExportViewModel(services, defaultPaper = defaultPaper(), sheetTexts = { holder.sheetTexts() }, addressBook = holder.addressBookStore, txNotes = holder.txNoteStore, frozen = holder.frozenStore, freshness = holder.backupFreshness) }, holder.picker) { nav.back() }
         Route.TestBackup ->
@@ -308,7 +314,7 @@ private fun Screens(holder: AppSession, onExit: () -> Unit, onFingerprint: () ->
             val printer = remember(route) { PrintViewModel(services) { holder.sheetTexts() } }
             val job = stringResource(R.string.print_job_receive)
             val pdf = entry?.let { e -> holder.scoped(route, "pdf") { printer.receivePdfSaver(e, defaultPaper()) } }
-            AddressScreen(entry, { nav.back() }, copy, {
+            AddressScreen(entry, { nav.back() }, copyAddress, {
                 entry?.let { e -> startPrint(context, job, printer.receiveJob(e)) }
             }) { pdf?.let { SaveAsPdf(it, holder.picker, receiveCard = true) } }
         }

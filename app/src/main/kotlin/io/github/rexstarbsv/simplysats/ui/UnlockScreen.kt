@@ -12,6 +12,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -39,6 +40,12 @@ fun UnlockScreen(vm: LockScreenViewModel, onFingerprint: () -> Unit) {
     val offMain = rememberOffMain()
     val focus = rememberFieldFocus(true)
     val haptic = rememberHaptic()
+    val owner = androidx.compose.ui.platform.LocalLifecycleOwner.current
+    DisposableEffect(owner) {
+        val watcher = androidx.lifecycle.LifecycleEventObserver { _, event -> if (event == androidx.lifecycle.Lifecycle.Event.ON_STOP) secret = "" }
+        owner.lifecycle.addObserver(watcher)
+        onDispose { owner.lifecycle.removeObserver(watcher) }
+    }
     LaunchedEffect(Unit) { vm.refresh() }
     LaunchedEffect(st.error) { if (st.error == LockScreenError.WRONG) haptic(Tap.Reject) }
     LaunchedEffect(st.fingerprintOffered) { if (st.fingerprintOffered) onFingerprint() }

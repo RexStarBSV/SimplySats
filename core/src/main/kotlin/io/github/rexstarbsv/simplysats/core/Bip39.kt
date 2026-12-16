@@ -2,6 +2,7 @@
 
 package io.github.rexstarbsv.simplysats.core
 
+import java.nio.CharBuffer
 import java.security.MessageDigest
 import java.security.SecureRandom
 import java.text.Normalizer
@@ -21,14 +22,36 @@ object Bip39 {
         val normMnemonic = Normalizer.normalize(mnemonic, Normalizer.Form.NFKD)
         val normPass = Normalizer.normalize(passphrase, Normalizer.Form.NFKD)
         val salt = ("mnemonic$normPass").toByteArray(Charsets.UTF_8)
-        // Not the JCE "PBKDF2WithHmacSHA512" SecretKeyFactory: Android has it only from API 26, and
-        // it is looked up by name at run time, so no lint or build step sees it missing on 7.0, where
-        // no seed could be made at all. BouncyCastle (already the core's crypto dependency) computes
-        // the same PBKDF2-HMAC-SHA512 on every API level, over the explicit UTF-8 bytes of the NFKD
-        // mnemonic, which also settles how a non-ASCII phrase is encoded. Byte-identical to the JCE
-        // result (CodecParityTest, 300 random phrases and passphrases, non-ASCII among them). The
-        // copy of the phrase's bytes is zeroed once used.
         val password = normMnemonic.toByteArray(Charsets.UTF_8)
+        return pbkdf2Seed(password, salt)
+    }
+
+    /**
+     * As [seed], but over WIPEABLE char arrays, for the reveal/sign path
+     * (docs/seed-wipe-s5.md) so the decrypted mnemonic need not linger as an un-zeroable String. [mnemonic] and [passphrase] are read, never
+     * modified or retained; the caller owns and wipes them. Every byte array made here is zeroed.
+     *
+     * BYTE-IDENTICAL to the String overload for the same content: both funnel the same NFKD UTF-8
+     * bytes into [pbkdf2Seed] (Bip39SeedParityTest pins this against the String path and the
+     * canonical `abandon*11 about` vector). The ONE residual is a transient normalized String:
+     * java.text.Normalizer has no CharArray form, so NFKD must go through a String. It is created,
+     * read once for its bytes, and dropped immediately; it is never held, but it cannot be zeroed.
+     * Pass an empty array for no passphrase.
+     */
+    fun seed(mnemonic: CharArray, passphrase: CharArray): ByteArray {
+        val password = nfkdUtf8(mnemonic)
+        val salt = ("mnemonic" + nfkd(passphrase)).toByteArray(Charsets.UTF_8)
+        return pbkdf2Seed(password, salt)
+    }
+
+    // Not the JCE "PBKDF2WithHmacSHA512" SecretKeyFactory: Android has it only from API 26, and it is
+    // looked up by name at run time, so no lint or build step sees it missing on 7.0, where no seed
+    // could be made at all. BouncyCastle (already the core's crypto dependency) computes the same
+    // PBKDF2-HMAC-SHA512 on every API level, over the explicit UTF-8 bytes of the NFKD mnemonic, which
+    // also settles how a non-ASCII phrase is encoded. Byte-identical to the JCE result (CodecParityTest,
+    // 300 random phrases and passphrases, non-ASCII among them). Both the password and salt copies are
+    // zeroed once used.
+    private fun pbkdf2Seed(password: ByteArray, salt: ByteArray): ByteArray {
         try {
             val gen = PKCS5S2ParametersGenerator(SHA512Digest())
             gen.init(password, salt, 2048)
@@ -38,6 +61,13 @@ object Bip39 {
             salt.fill(0)
         }
     }
+
+    /** NFKD of [chars] via a CharBuffer view (no copy of the array); returns the transient String. */
+    private fun nfkd(chars: CharArray): String =
+        Normalizer.normalize(CharBuffer.wrap(chars), Normalizer.Form.NFKD)
+
+    /** NFKD UTF-8 bytes of [chars], identical to `nfkd(String(chars)).toByteArray(UTF_8)`. */
+    private fun nfkdUtf8(chars: CharArray): ByteArray = nfkd(chars).toByteArray(Charsets.UTF_8)
 
     // ── on-device generation + validation (standard BIP39) ──────────────────────────────────────
     private val VALID_STRENGTHS = setOf(128, 160, 192, 224, 256)   // -> 12,15,18,21,24 words
@@ -119,8 +149,13 @@ object Bip39 {
         return entropy
     }
 
+    /**
+     * Whether [mnemonic] is a valid BIP39 phrase. The entropy derived to find out is zeroed: this runs on
+     * every restore, by way of [Keygen.account], and used to leave a copy of the wallet's entropy on the
+     * heap each time (sweep finding D6).
+     */
     fun isValidMnemonic(mnemonic: String): Boolean =
-        try { mnemonicToEntropy(mnemonic); true } catch (e: Exception) { false }
+        try { mnemonicToEntropy(mnemonic).fill(0); true } catch (e: Exception) { false }
 
     /**
      * The generalised checksum, for the import only: any multiple of 3 words from 12 up, with total bits / 33 checksum

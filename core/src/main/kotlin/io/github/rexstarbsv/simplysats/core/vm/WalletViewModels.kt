@@ -33,7 +33,7 @@ data class BackupState(
 
 /** Level 1 shows the words after the password. Levels 2 and 3 never hold words and show path and seal only. */
 class BackupViewModel(private val s: Services) :
-    Store<BackupState>(BackupState(unlocked = s.wallets.current()?.holdsWords != true)) {
+    Store<BackupState>(BackupState(unlocked = s.wallets.current()?.holdsWords != true)), Wipeable {
     val wallet: WalletInfo get() = s.wallets.current()!!
     val pathLine: String get() = s.backup.pathLine(wallet.id)
     val wordsAreElsewhere: Boolean get() = !wallet.holdsWords
@@ -52,6 +52,9 @@ class BackupViewModel(private val s: Services) :
 
     /** Wipes the words from state when the screen is left. */
     fun hide() = update { BackupState(unlocked = !wallet.holdsWords) }
+
+    /** The screen went off or the app left: the words go at once, not when the screen is next drawn. */
+    override fun wipe() = update { BackupState(unlocked = s.wallets.current()?.holdsWords != true) }
 }
 
 enum class AddressTab { RECEIVE, CHANGE, UNSPENT }

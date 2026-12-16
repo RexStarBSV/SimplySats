@@ -22,6 +22,7 @@ import io.github.rexstarbsv.simplysats.core.sweep.SweepSession
 class GuardedWallets(private val inner: WalletRepository, private val gate: CopyGate) : WalletRepository by inner {
     override fun beginNew(request: NewWalletRequest): WalletInfo { gate.require(); return inner.beginNew(request) }
     override fun previewRestore(words: List<String>, passphrase: String?): Seal? { gate.require(); return inner.previewRestore(words, passphrase) }
+    override fun alreadyHolds(words: List<String>, passphrase: String?): Boolean { gate.require(); return inner.alreadyHolds(words, passphrase) }
     override fun commitRestore(words: List<String>, passphrase: String?, level: ColdLevel): WalletInfo { gate.require(); return inner.commitRestore(words, passphrase, level) }
     override fun beginFromFile(words: List<String>, passphrase: String?, level: ColdLevel, name: String): WalletInfo? { gate.require(); return inner.beginFromFile(words, passphrase, level, name) }
     override fun addSigner(xpub: String, signer: SignerEnrolment, name: String): WalletInfo? { gate.require(); return inner.addSigner(xpub, signer, name) }

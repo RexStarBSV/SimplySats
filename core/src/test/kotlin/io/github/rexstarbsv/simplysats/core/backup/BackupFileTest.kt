@@ -591,6 +591,28 @@ class BackupFileTest {
         assertTrue(setup.state.fileNoWordShape.isEmpty())
     }
 
+    @Test
+    fun aFileWalletWithA25thWordStillPassesTheGateWhenTheFieldsWipeThemselvesAtTheSeal() {
+        val (_, file) = fileOfFullPhone()
+        val fresh = phone()
+        val setup = SetupViewModel(fresh.services)
+        setup.openFile(file)
+        setup.restoreChosen()
+        setup.passGate(PHRASE_12)
+        setup.setPassword(pin); setup.setPasswordConfirm(pin)
+        setup.submitPassword()
+        assertEquals(SetupStep.FILE_PASSPHRASE, setup.state.step)
+        setup.setPassphrase("river"); setup.setPassphraseConfirm("river")
+        setup.submitFilePassphrase()
+        assertNotNull(setup.state.seal)
+        // the two 25th-word fields leave the screen at the seal and report an empty text
+        setup.setPassphrase(""); setup.setPassphraseConfirm("")
+        setup.confirmFilePassphrase()
+        assertEquals(SetupStep.WORDS, setup.state.step)
+        setup.passGate(PHRASE_24, "river")
+        assertEquals(SetupStep.DONE, setup.state.step, setup.state.error.toString())
+    }
+
     /** A scan that records which wallets are owed the two-operator restore check. */
     private class RecordingScan : io.github.rexstarbsv.simplysats.core.data.LedgerView {
         val deferred = ArrayList<String>()
@@ -990,11 +1012,11 @@ class BackupFileTest {
         lateinit var vm: BackupExportViewModel
         vm = exporter(fullPhone()) { plain, pw -> seen += pw; vm.wipe(); fast(plain, pw) }
         vm.unlock(pin); vm.continueFromSelect(); vm.submitTyped(filePassword, filePassword)
-        assertEquals(ExportPhase.FAILED, vm.state.phase)
+        assertEquals(ExportPhase.PIN, vm.state.phase, "the wiped screen is at the start, the late failure writes nothing")
         assertNull(vm.fileBytes(), "no file is kept after a wipe")
         assertTrue(seen.single().all { it.toInt() == 0 })
         vm.check(ByteArray(10))
-        assertEquals(ExportPhase.FAILED, vm.state.phase)
+        assertEquals(ExportPhase.PIN, vm.state.phase)
     }
 
     private fun BackupExportViewModel.toToolStep(): BackupExportViewModel {
@@ -1283,5 +1305,70 @@ class BackupFileTest {
         setup.openFile(file)
         setup.restoreChosen()
         assertEquals(listOf("Zed"), book.load().map { it.label })
+    }
+
+    @Test
+    fun aWipeWhileTheVaultOpensKeepsNoWordsAndAWipeClearsAShownPhrase() {
+        val p = fullPhone()
+        val captured = mutableListOf<Collected>()
+        lateinit var vm: BackupExportViewModel
+        val real = p.services.backupVault
+        p.services.backupVault = object : BackupVault by real {
+            override fun collect(secret: String, ids: List<String>): CollectOutcome =
+                real.collect(secret, ids).also { if (it is CollectOutcome.Done) captured.addAll(it.wallets); vm.wipe() }
+        }
+        vm = BackupExportViewModel(p.services, encrypt = ::fast)
+        vm.unlock(pin)
+        assertEquals(ExportPhase.PIN, vm.state.phase, "the unlock that finished after the wipe does not move the screen")
+        assertTrue(captured.isNotEmpty())
+        assertTrue(captured.all { c -> c.wallet.words?.all { it == '\u0000' } ?: true }, "the words collected after the wipe are zeroed")
+        p.services.backupVault = real
+        val v2 = BackupExportViewModel(p.services, encrypt = ::fast)
+        v2.unlock(pin); v2.continueFromSelect(); v2.usePhrase()
+        assertTrue(v2.state.phrase.isNotEmpty())
+        v2.wipe()
+        assertEquals("", v2.state.phrase)
+        assertEquals(ExportPhase.PIN, v2.state.phase)
+    }
+
+    @Test
+    fun aWipeDuringTheBackupOpenKeepsNoPayload() {
+        val (p, file) = fileOfFullPhone()
+        lateinit var vm: BackupOpenViewModel
+        val vm0 = BackupOpenViewModel(p.services, keepRecords = true, decrypt = { f, pw -> Age.decrypt(f, pw).also { vm.wipe() } })
+        vm = vm0
+        vm.fileChosen(file)
+        vm.open(filePassword)
+        assertTrue(vm.chosenRecords().isEmpty(), "no decrypted record is kept after the wipe")
+        assertTrue(vm.fileAddressBook().isEmpty())
+        assertEquals(OpenPhase.WORKING, vm.state.phase, "and the late result does not move the screen")
+    }
+
+    @Test
+    fun aFileRestoreStoppedWhileTheFirstWalletIsSavedEndsOnTheFirstStepWithTheStoppedNotice() {
+        val (_, file) = fileOfFullPhone()
+        val fresh = phone()
+        var setup: SetupViewModel? = null
+        val real = fresh.services.wallets
+        val stopping = object : io.github.rexstarbsv.simplysats.core.data.WalletRepository by real {
+            override fun commit(id: String, secret: String?) = real.commit(id, secret).also {
+                setup!!.wipe()
+                setup!!.abandon(leftScreen = true)
+            }
+        }
+        val services = Services(
+            stopping, fresh.rig.wallets, fresh.rig.wallets, fresh.rig.wallets.addressBook(fresh.fixtures), fresh.fixtures, fresh.fixtures,
+            fresh.rig.lock, Bip39WordList(), fresh.rig.seals,
+        ) { fresh.rig.now }
+        val vm = SetupViewModel(services)
+        setup = vm
+        vm.openFile(file)
+        vm.opener.state.views.filter { it.name != "Everyday" && it.name != "Signer" }.forEach { vm.opener.toggle(it.index) }
+        vm.restoreChosen()
+        vm.passGate(PHRASE_12)
+        vm.setPassword(pin); vm.setPasswordConfirm(pin)
+        vm.submitPassword()
+        assertEquals(SetupStep.CHOOSE, vm.state.step, "not a silent DONE with the rest of the file dropped")
+        assertTrue(vm.state.stopped, "the person is told setup was stopped")
     }
 }

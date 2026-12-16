@@ -95,13 +95,19 @@ trap 'rm -f "$list"' EXIT
 sed -e '1s/^\xEF\xBB\xBF//' -e 's/^[[:space:]]*//' -e 's/[[:space:]]*$//' "$names" | grep -v '^$' > "$list" || true
 [ -s "$list" ] || { echo "refused: the private names file is empty" >&2; exit 1; }
 echo "private list: $(wc -l < "$list") entries"
+# One named exception: the test that asserts BRC-225's own published vectors, which carry the standard's message type names
+# verbatim. Changing them would no longer test the standard. Every other file, and every file name, is still scanned.
+std_vectors=core/src/test/kotlin/io/github/rexstarbsv/simplysats/core/Brc225VectorsTest.kt
+scan_paths=(. ":(exclude)$std_vectors")
 scan -i -E -f "$list" || { echo "refused: the places above hold a match of the private list" >&2; exit 1; }
+scan_paths=(.)
 if git ls-files | grep -i -E -f "$list" > /dev/null; then
   echo "refused: a file name holds a match of the private list" >&2; exit 1
 fi
 if [ "$orphan" -eq 0 ] && git -C "$target" rev-parse -q --verify HEAD >/dev/null; then
   for c in $(git -C "$target" rev-list HEAD); do
-    if git -C "$target" grep -q -I -i -E -e "$traces" -f "$list" "$c" -- . 2>/dev/null \
+    if git -C "$target" grep -q -I -i -E -e "$traces" "$c" -- . 2>/dev/null \
+       || git -C "$target" grep -q -I -i -E -f "$list" "$c" -- . ":(exclude)$std_vectors" 2>/dev/null \
        || git -C "$target" ls-tree -r --name-only "$c" | grep -i -E -q -e "$traces" -f "$list"; then
       echo "refused: the tree of ancestor ${c:0:12} of the published clone holds a developer path or a match of the private list" >&2; exit 1
     fi

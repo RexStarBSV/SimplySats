@@ -95,6 +95,13 @@ interface WalletRepository : WalletNetwork {
     /** The seal of the wallet these words open, or null when they are not a valid phrase. */
     fun previewRestore(words: List<String>, passphrase: String?): Seal?
 
+    /**
+     * Whether this phone already holds the wallet these words give. Asked before the scan: the duplicate
+     * test needs only the account key, which the preview has already derived, and running it inside
+     * commit meant a wasted restore, a full network scan and a PIN before the refusal (B7).
+     */
+    fun alreadyHolds(words: List<String>, passphrase: String?): Boolean
+
     /** Takes words typed for a restore as a wallet waiting to be [commit]ted. */
     fun commitRestore(words: List<String>, passphrase: String?, level: ColdLevel): WalletInfo
 
@@ -184,6 +191,17 @@ fun WalletRepository.current(): WalletInfo? = wallets().firstOrNull { it.id == c
 /** Compares what the user typed with the wallet. Opens the gate only on a match. */
 interface BackupGate {
     fun verify(walletId: String, words: List<String>, passphrase: String?): Boolean
+
+    /**
+     * Whether [words] alone are this wallet's words, judged with the wallet's OWN 25th word rather than
+     * a typed one. Used only to tell a wrong 25th word apart from wrong words: [verify] returns a single
+     * false for a failing checksum, for another wallet's valid words and for a wrong 25th word alike, so
+     * somebody whose words were all correct was sent to re-check correct words (C6).
+     *
+     * Verifying with no passphrase cannot do this: a wallet whose account key was derived WITH a 25th
+     * word never matches words alone, so every case would look like wrong words.
+     */
+    fun wordsMatchOwnPassphrase(walletId: String, words: List<String>): Boolean
 }
 
 /** Words exist in memory only for a level 1 wallet, or for a new wallet until its gate passes. */
@@ -409,9 +427,44 @@ interface AppLock {
     fun relock()
 }
 
-/** What [SecretSource.open] hands over for one print. [toString] never shows them. */
-class OpenedSecrets(val words: List<String>, val xprv: String?) {
+/**
+ * What [SecretSource.open] hands over for one print. [toString] never shows them. The phrase (single-spaced words)
+ * and the key are char arrays that [wipe] zeroes; the holder wipes them as soon as the print job ends. What this
+ * cannot do: [wordList] and the sheet built from it are Strings, which stay on the heap until collection, and the
+ * key text starts as the String Bip32.xprv returns. The array copies are the part that is wiped.
+ */
+class OpenedSecrets(val phrase: CharArray, xprv: CharArray?) {
+    var xprv: CharArray? = xprv
+        private set
+
+    /** The words as Strings, for the sheet. Made when asked; the caller keeps them no longer than the sheet needs. */
+    fun wordList(): List<String> = splitWords(phrase)
+
+    /** Drops and zeroes the private key, for a wallet with a 25th word. */
+    fun dropXprv() {
+        xprv?.fill('\u0000')
+        xprv = null
+    }
+
+    fun wipe() {
+        phrase.fill('\u0000')
+        dropXprv()
+    }
+
     override fun toString(): String = "OpenedSecrets(hidden)"
+}
+
+/** The space-separated words of [chars] as Strings, equal to `String(chars).split(" ")` without a String of the whole phrase. */
+fun splitWords(chars: CharArray): List<String> {
+    val out = ArrayList<String>()
+    var start = 0
+    for (i in 0..chars.size) {
+        if (i == chars.size || chars[i] == ' ') {
+            out.add(String(chars, start, i - start))
+            start = i + 1
+        }
+    }
+    return out
 }
 
 sealed interface SecretOutcome {

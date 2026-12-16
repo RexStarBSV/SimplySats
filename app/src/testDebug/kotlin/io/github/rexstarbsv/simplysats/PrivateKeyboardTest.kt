@@ -50,10 +50,29 @@ class PrivateKeyboardTest {
     }
 
     @Test
+    fun everyTwentyFifthWordFieldIsAPassphraseFieldAndMayCompose() {
+        // The 25th word can be any UTF-8: a BIP39 passphrase may be Korean, Chinese, Japanese or an
+        // emoji. Only FieldKind.PASSPHRASE carries mayCompose, and these call sites used to pass
+        // "password = true", which resolves to FieldKind.PASSWORD, so the relaxation never reached the
+        // field that needed it. Measured on an SM-N986U (sdk 33) before this was found: the field
+        // reported inputType=0x80091, the visible-password variation, exactly as before the fix.
+        val wanted = listOf("R.string.passphrase)", "R.string.passphrase_again)", "R.string.restore_passphrase_again)")
+        val found = calls(File(ui, "SetupScreens.kt").readText()).filter { c -> wanted.any { c.contains(it) } }
+        assertTrue("no 25th-word fields found in SetupScreens.kt", found.isNotEmpty())
+        for (c in found) assertTrue("a 25th-word field is not a PASSPHRASE field: $c", c.contains("kind = FieldKind.PASSPHRASE"))
+
+        // and that kind is the only private one that composes
+        val policy = File("../core/src/main/kotlin/io/github/rexstarbsv/simplysats/core/model/FieldPolicy.kt").readText()
+        assertTrue(policy.contains("FieldKind.PASSPHRASE -> private(hidden = true, digits = false, mayCompose = true)"))
+        assertTrue(policy.contains("FieldKind.PASSWORD, FieldKind.SECRET_KEY -> private(hidden = true, digits = false)"))
+        assertTrue(policy.contains("val mayCompose: Boolean = false"))
+    }
+
+    @Test
     fun theAppFieldSendsEverySecretKindToThePrivateField() {
         val components = File(ui, "Components.kt").readText()
         assertTrue(components.contains("if (fieldKind.privateKeyboard)"))
-        assertTrue(components.contains("PrivateField(value, onChange, label, modifier, fieldKind, mono, error, readOnly, hideable, focus)"))
+        assertTrue(components.contains("PrivateField(value, onChange, label, modifier, fieldKind, mono, error, readOnly, hideable, focus, keepWhenHidden)"))
         assertTrue(components.contains("if (numeric) FieldKind.PIN else if (password) FieldKind.PASSWORD else FieldKind.TEXT"))
     }
 

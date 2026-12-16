@@ -47,8 +47,30 @@ class SparseTx(
         override fun get(index: Int): T = real[index.toLong()] ?: blank
     }
 
+    /**
+     * The inputs this transaction actually KEPT, without the placeholders.
+     *
+     * [Blanks] exists so a 32 MB transaction does not put a million inputs in memory, and then
+     * every reader that looped over `inputs` built a placeholder, reversed its 32-byte hash, hex
+     * encoded it and looked it up, for each one (review finding 6, 2026-12-15). On a large fan-in
+     * transaction that is millions of allocations per pass for entries that are known to be
+     * nothing. Readers that only care about the inputs belonging to this wallet take this instead.
+     */
+    val keptInputs: List<Input> = inputs.values.toList()
+
     private companion object {
         val BLANK_INPUT = Input(ByteArray(32) { 1 }, 0, ByteArray(0), 0)
         val BLANK_OUTPUT = Output(0, ByteArray(0))
     }
 }
+
+/**
+ * The inputs a reader should walk: all of them for a whole transaction, only the kept ones for a
+ * summary.
+ *
+ * A [SparseTx] presents its full input count through placeholders, which is right for anything that
+ * needs the shape and wrong for everything that only wants the inputs belonging to this wallet. A
+ * placeholder can never match one of ours, so filtering them out changes no answer and saves the
+ * allocation and lookup each one used to cost (review finding 6, 2026-12-15).
+ */
+fun Tx.inputsWorthReading(): List<Tx.Input> = (this as? SparseTx)?.keptInputs ?: inputs

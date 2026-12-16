@@ -122,10 +122,10 @@ class VaultWatchProofTest {
         val extra = r.vault.addWithSeed(r.vault.newId(), PHRASE_24, "extra word", "Extra", pin).done()
         val source = VaultSecrets(r.vault)
         val a = (source.open(plain.id, pin, "") as SecretOutcome.Opened).secrets
-        assertEquals(Keygen.account(PHRASE_12).xprv(), a.xprv)
+        assertEquals(Keygen.account(PHRASE_12).xprv(), String(a.xprv!!))
         val b = (source.open(extra.id, pin, "extra word") as SecretOutcome.Opened).secrets
         assertNull(b.xprv)
-        assertEquals(24, b.words.size)
+        assertEquals(24, b.wordList().size)
     }
 
     /** A key that is there but fails every use, until it is deleted. */

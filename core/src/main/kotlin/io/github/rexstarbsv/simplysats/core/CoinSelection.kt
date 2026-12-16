@@ -51,8 +51,26 @@ object CoinSelection {
         val values = LongArray(m) { i -> groups[i].sumOf { it.value } }
         val sizes = IntArray(m) { i -> groups[i].sumOf { it.inputBytes } }
 
-        fun sufficient(ix: Collection<Int>): Boolean =
-            ix.sumOf { values[it] } >= target + feeOf(baseSize + ix.sumOf { sizes[it] })
+        /**
+         * How many bytes the input COUNT takes beyond the one the caller's [baseSize] assumed.
+         *
+         * [baseSize] is measured with no inputs, so its serialised input count is one byte. A
+         * selection of 253 or more inputs writes that count as three bytes, and 65,536 or more as
+         * five. Without this, `sufficient` judged a large selection against a fee two bytes short
+         * of the one the builder would charge, and the builder's own recheck could then throw
+         * InsufficientFunds with coins still unselected (review finding 4, 2026-12-15).
+         */
+        fun countOverhead(n: Int): Int = when {
+            n < 0xfd -> 0
+            n <= 0xffff -> 2
+            else -> 4
+        }
+
+        fun sufficient(ix: Collection<Int>): Boolean {
+            val inputs = ix.sumOf { groups[it].size }
+            return ix.sumOf { values[it] } >=
+                target + feeOf(baseSize + countOverhead(inputs) + ix.sumOf { sizes[it] })
+        }
 
         val b = ByteArray(36 * sorted.size)
         sorted.forEachIndexed { i, c -> System.arraycopy(c.outpoint, 0, b, 36 * i, 36) }

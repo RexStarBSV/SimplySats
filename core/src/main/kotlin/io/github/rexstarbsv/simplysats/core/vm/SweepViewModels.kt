@@ -104,6 +104,7 @@ class SweepViewModel(private val s: Services) : Store<SweepState>(SweepState()),
     private var priv: ByteArray? = null
     private var session: SweepSession? = null
     private var sender: SweepSender? = null
+    private val held = SendHold()
     private val id: String get() = s.wallets.currentId()!!
 
     val canSweep: Boolean get() = state.phase == SweepPhase.REVIEW && s.canReach()
@@ -127,7 +128,14 @@ class SweepViewModel(private val s: Services) : Store<SweepState>(SweepState()),
     }
 
     /** Decodes (asking for the passphrase of a BIP 38 key), looks the address or addresses up, proves the coins and prepares the review. */
-    fun lookup() {
+    fun lookup() = work { lookupNow() }
+
+    /** Holds [value] in a field only while no wipe has come since this work began; otherwise [drop] lets it go at once. */
+    private fun <T> keep(value: T, drop: (T) -> Unit, put: (T) -> Unit): Boolean = synchronized(held) {
+        if (stale) { drop(value); false } else { put(value); true }
+    }
+
+    private fun lookupNow() {
         if (copyRefused() || state.phase in setOf(SweepPhase.DECRYPTING, SweepPhase.LOOKING, SweepPhase.SENDING)) return
         val askingForPassphrase = state.key.trim().startsWith("6P") && state.passphrase.isEmpty()
         if (!askingForPassphrase && !s.net.ensure(::lookup)) return
@@ -156,13 +164,14 @@ class SweepViewModel(private val s: Services) : Store<SweepState>(SweepState()),
         }
         val pubs = decoded.sweepPubKeys()
         val bytes = be32(decoded.privateKey)
-        priv = bytes
+        if (!keep(bytes, { it.fill(0) }) { priv = it }) return
         val version = net.chain.addressVersion
         update { it.copy(phase = SweepPhase.LOOKING, error = null, paperAddresses = pubs.map { p -> Address.p2pkh(p, version) }) }
 
         val opened = try { net.open() } catch (e: SweepUnavailable) { return fail(errorOf(e.notice)) }
-        session = opened
+        if (!keep(opened, { it.close() }) { session = it }) return
         val outcome = opened.scanKeys(pubs)
+        if (stale) return
         if (outcome is ScanOutcome.Unavailable) return fail(errorOf(outcome.notice))
         outcome as ScanOutcome.Done
         val proven = outcome.coins.filter(::sweepable)
@@ -183,7 +192,7 @@ class SweepViewModel(private val s: Services) : Store<SweepState>(SweepState()),
             wipeKey()
             return update { it.copy(phase = SweepPhase.INPUT, error = SweepError.TOO_SMALL, provenSats = e.totalSats, feeSats = e.feeSats) }
         }
-        sender = prepared
+        if (!keep(prepared, { it.wipe() }) { sender = it }) return
         val e = prepared.estimate
         update {
             it.copy(phase = SweepPhase.REVIEW, error = null, provenSats = e.totalSats, feeSats = e.feeSats, outputSats = e.outputSats,
@@ -198,26 +207,29 @@ class SweepViewModel(private val s: Services) : Store<SweepState>(SweepState()),
     }
 
     /** Signs, runs the final check on the signed bytes and sends. A lost answer is [SweepPhase.UNSEEN]: the key stays for [retry]. */
-    fun confirm() {
-        val snd = sender ?: return
-        if (copyRefused() || !canSweep || !s.net.ensure(::confirm)) return
+    fun confirm(): Unit = work {
+        val snd = sender ?: return@work
+        if (copyRefused() || !canSweep || !s.net.ensure(::confirm)) return@work
         update { it.copy(phase = SweepPhase.SENDING, error = null) }
-        finish(snd.send())
+        val wid = id
+        held.during { snd.send() }.let { finish(it, wid) }
     }
 
-    fun retry() {
-        val snd = sender ?: return
-        if (state.phase != SweepPhase.UNSEEN || copyRefused() || !s.net.ensure(::retry)) return
+    fun retry(): Unit = work {
+        val snd = sender ?: return@work
+        if (state.phase != SweepPhase.UNSEEN || copyRefused() || !s.net.ensure(::retry)) return@work
         update { it.copy(phase = SweepPhase.SENDING, error = null) }
-        finish(snd.retry())
+        val wid = id
+        held.during { snd.retry() }.let { finish(it, wid) }
     }
 
-    private fun finish(r: SweepSender.Result) {
+    private fun finish(r: SweepSender.Result, wid: String) {
+        if (stale) return afterWipe(r, s, wid)
         when (r) {
             is SweepSender.Result.Sent -> {
                 update { it.copy(phase = SweepPhase.DONE, txid = r.txid, key = "", passphrase = "") }
                 release()
-                try { s.ledger.refresh(id) } catch (e: Exception) { }
+                try { s.ledger.refresh(wid) } catch (e: Exception) { }
             }
             is SweepSender.Result.NotSeen -> update { it.copy(phase = SweepPhase.UNSEEN, txid = r.txid) }
             SweepSender.Result.Rejected -> update { it.copy(phase = SweepPhase.REVIEW, error = SweepError.REJECTED) }
@@ -239,9 +251,19 @@ class SweepViewModel(private val s: Services) : Store<SweepState>(SweepState()),
         session = null
     }
 
+    /**
+     * A key being signed with is not zeroed under the signer: a send already running lets go of ITS key, sender and session when
+     * it returns. The fields are emptied here, so a lookup started on the reused view model never meets the old send's release.
+     */
     override fun wipe() {
-        release()
-        update { SweepState() }
+        val p: ByteArray?; val snd: SweepSender?; val sess: SweepSession?
+        synchronized(held) {
+            markWiped()
+            p = priv; snd = sender; sess = session
+            priv = null; sender = null; session = null
+        }
+        held.wipe { p?.fill(0); snd?.wipe(); sess?.close() }
+        reset(SweepState())
     }
 }
 
@@ -319,6 +341,11 @@ class ImportViewModel(private val s: Services) : Store<ImportState>(ImportState(
     private var level = 0
     private val depths = HashMap<String, Pair<Long, Long>>()               // key set -> the depth its last scan reached, carried to the next try
     private val id: String get() = s.wallets.currentId()!!
+    private val held = SendHold()
+
+    private fun <T> keep(value: T, drop: (T) -> Unit, put: (T) -> Unit): Boolean = synchronized(held) {
+        if (stale) { drop(value); false } else { put(value); true }
+    }
 
     /** For the tests: whether the keys of the coins found are still held. */
     internal val keysHeld: Boolean get() = sender != null
@@ -338,7 +365,9 @@ class ImportViewModel(private val s: Services) : Store<ImportState>(ImportState(
     }
 
     /** Reads the input and shows what it was read as; nothing is looked up yet. */
-    fun read() {
+    fun read() = work { readNow() }
+
+    private fun readNow() {
         if (copyRefused()) return
         val st = state
         release()
@@ -347,7 +376,7 @@ class ImportViewModel(private val s: Services) : Store<ImportState>(ImportState(
         } catch (e: ImportKeys.Refused) {
             return update { it.copy(refused = e.why, phase = ImportPhase.INPUT) }
         }
-        recovery = rec
+        if (!keep(rec, {}) { recovery = it }) return
         level = 0
         update {
             when (rec) {
@@ -369,16 +398,16 @@ class ImportViewModel(private val s: Services) : Store<ImportState>(ImportState(
 
     val canScan: Boolean get() = state.phase == ImportPhase.CONFIRM && (!(state.depthWarning || state.pathMWarning) || state.acknowledged)
 
-    fun scan() {
-        if (copyRefused() || !canScan || !s.net.ensure(::scan)) return
+    fun scan(): Unit = work {
+        if (copyRefused() || !canScan || !s.net.ensure(::scan)) return@work
         level = 0
         depths.clear()
         runScan()
     }
 
     /** A larger gap, from the depth each key set already reached; at the largest gap, on from where an unfinished scan stopped. */
-    fun scanDeeper() {
-        if (copyRefused() || state.phase != ImportPhase.RESULT || !state.canScanDeeper || !s.net.ensure(::scanDeeper)) return
+    fun scanDeeper(): Unit = work {
+        if (copyRefused() || state.phase != ImportPhase.RESULT || !state.canScanDeeper || !s.net.ensure(::scanDeeper)) return@work
         level = minOf(level + 1, GAPS.size - 1)
         runScan()
     }
@@ -390,15 +419,17 @@ class ImportViewModel(private val s: Services) : Store<ImportState>(ImportState(
         update { it.copy(phase = ImportPhase.SCANNING, error = null, gap = gap, canScanDeeper = level < GAPS.size - 1, branches = emptyList(), incomplete = false) }
         val net = s.sweepNet
         val opened = try { net.open() } catch (e: SweepUnavailable) { return back(errorOf(e.notice)) }
-        session = opened
-        if (branches.isEmpty()) branches = ImportKeys.branches(rec)
+        if (!keep(opened, { it.close() }) { session = it }) return
+        if (branches.isEmpty() && !keep(ImportKeys.branches(rec), {}) { branches = it }) return
         val results = ArrayList<BranchResult>()
         val proven = ArrayList<Pair<WatchOnlyScan.Coin, Bip32>>()
         var firstError: SweepError? = null
         val seen = HashSet<String>()
         for (b in branches) {
+            if (stale) return
             val handle = b.path == ImportKeys.PathKind.HANDLE
             val outcome = if (handle) opened.scanKeys(listOf(b.node.pubKey)) else opened.scanAccount(b.node.xpub(), gap, depths[b.label] ?: (-1L to -1L))
+            if (stale) return
             if (outcome is ScanOutcome.Unavailable) {
                 firstError = firstError ?: errorOf(outcome.notice)
                 // What a scan that stopped short did prove stays: the depth it reached for the next try, and the proven coins it found.
@@ -427,6 +458,7 @@ class ImportViewModel(private val s: Services) : Store<ImportState>(ImportState(
             }
             results += BranchResult(b.path, b.standard, b.trimmedPassphrase, found, left, leftN, true, b.list)
         }
+        if (stale) return
         val unfinished = results.any { r -> !r.read }
         update { it.copy(phase = ImportPhase.RESULT, branches = results, incomplete = unfinished, error = firstError, canScanDeeper = level < GAPS.size - 1 || unfinished) }
         if (proven.isEmpty()) return
@@ -441,7 +473,7 @@ class ImportViewModel(private val s: Services) : Store<ImportState>(ImportState(
         } catch (e: SweepBuilder.TooSmall) {
             return update { it.copy(error = SweepError.TOO_SMALL, provenSats = e.totalSats, feeSats = e.feeSats) }
         }
-        sender = prepared
+        if (!keep(prepared, { it.wipe() }) { sender = it }) return
         val est = prepared.estimate
         update {
             it.copy(provenSats = est.totalSats, feeSats = est.feeSats, outputSats = est.outputSats, inputCount = est.inputCount,
@@ -456,26 +488,29 @@ class ImportViewModel(private val s: Services) : Store<ImportState>(ImportState(
 
     private fun back(e: SweepError) = update { it.copy(phase = ImportPhase.CONFIRM, error = e) }
 
-    fun confirm() {
-        val snd = sender ?: return
-        if (copyRefused() || !canSweep || !s.net.ensure(::confirm)) return
+    fun confirm(): Unit = work {
+        val snd = sender ?: return@work
+        if (copyRefused() || !canSweep || !s.net.ensure(::confirm)) return@work
         update { it.copy(phase = ImportPhase.SENDING, error = null) }
-        finish(snd.send())
+        val wid = id
+        held.during { snd.send() }.let { finish(it, wid) }
     }
 
-    fun retry() {
-        val snd = sender ?: return
-        if (state.phase != ImportPhase.UNSEEN || copyRefused() || !s.net.ensure(::retry)) return
+    fun retry(): Unit = work {
+        val snd = sender ?: return@work
+        if (state.phase != ImportPhase.UNSEEN || copyRefused() || !s.net.ensure(::retry)) return@work
         update { it.copy(phase = ImportPhase.SENDING, error = null) }
-        finish(snd.retry())
+        val wid = id
+        held.during { snd.retry() }.let { finish(it, wid) }
     }
 
-    private fun finish(r: SweepSender.Result) {
+    private fun finish(r: SweepSender.Result, wid: String) {
+        if (stale) return afterWipe(r, s, wid)
         when (r) {
             is SweepSender.Result.Sent -> {
                 update { it.copy(phase = ImportPhase.DONE, txid = r.txid, box = "", pathField = "", passphraseField = "") }
                 release()
-                try { s.ledger.refresh(id) } catch (e: Exception) { }
+                try { s.ledger.refresh(wid) } catch (e: Exception) { }
             }
             is SweepSender.Result.NotSeen -> update { it.copy(phase = ImportPhase.UNSEEN, txid = r.txid) }
             SweepSender.Result.Rejected -> update { it.copy(phase = ImportPhase.RESULT, error = SweepError.REJECTED) }
@@ -499,12 +534,54 @@ class ImportViewModel(private val s: Services) : Store<ImportState>(ImportState(
     }
 
     override fun wipe() {
-        release()
-        update { ImportState() }
+        val snd: SweepSender?; val sess: SweepSession?
+        synchronized(held) {
+            markWiped()
+            snd = sender; sess = session
+            sender = null; session = null; recovery = null; branches = emptyList(); depths.clear()
+        }
+        held.wipe { snd?.wipe(); sess?.close() }
+        reset(ImportState())
     }
 
     companion object {
         /** The gap of each scan: 30, then deeper. The scan holds at most 100. */
         val GAPS = listOf(30, 60, 100)
     }
+}
+
+/**
+ * The keys of a sweep are signed with on a worker thread. A wipe from the main thread must not zero them under the signer, so
+ * while a send runs the wipe hands over what it detached, and the send lets exactly that go when it returns.
+ */
+internal class SendHold {
+    private var sending = false
+    private var pending: (() -> Unit)? = null
+
+    /** Runs [send] and returns its result. A wipe that came while it ran lets what it detached go here, once it has returned. */
+    fun <R> during(send: () -> R): R {
+        synchronized(this) { sending = true }
+        val r = try { send() } finally {
+            synchronized(this) {
+                sending = false
+                pending?.let { pending = null; it() }
+            }
+        }
+        return r
+    }
+
+    fun wipe(release: () -> Unit) = synchronized(this) {
+        if (sending) {
+            val prev = pending
+            pending = { prev?.invoke(); release() }
+        } else release()
+    }
+}
+
+/**
+ * A send that returned after a wipe writes nothing to the wiped screen. A sweep that was broadcast went to the user's own
+ * receive address, so the ledger is still refreshed for the wallet it was made for and the coins show up where they landed.
+ */
+private fun afterWipe(r: SweepSender.Result, s: Services, wid: String) {
+    if (r is SweepSender.Result.Sent || r is SweepSender.Result.NotSeen) try { s.ledger.refresh(wid) } catch (e: Exception) { }
 }

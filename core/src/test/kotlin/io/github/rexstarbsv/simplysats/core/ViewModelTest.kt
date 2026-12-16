@@ -257,6 +257,31 @@ class ViewModelTest {
     }
 
     @Test
+    fun theBackupWordsGoWhenTheAppIsWipedNotOnlyWhenTheScreenIsLeft() {
+        val env = TestEnv(seeded = 1)
+        val b = BackupViewModel(env.services)
+        b.unlock(PASSWORD)
+        assertEquals(24, b.state.words!!.size)
+        (b as io.github.rexstarbsv.simplysats.core.vm.Wipeable).wipe()
+        assertNull(b.state.words)
+        assertFalse(b.state.unlocked)
+    }
+
+    @Test
+    fun theErasePasswordGoesOnAPhraseErrorAndOnAWipe() {
+        val env = TestEnv(seeded = 1)
+        val e = EraseViewModel(env.services, "ERASE")
+        e.setPhrase("erase"); e.setPassword("typed but unused"); e.confirm()
+        assertEquals(EraseError.PHRASE, e.state.error)
+        assertEquals("", e.state.password)
+        e.setPhrase("ERASE"); e.setPassword("still typing")
+        (e as io.github.rexstarbsv.simplysats.core.vm.Wipeable).wipe()
+        assertEquals("", e.state.phrase)
+        assertEquals("", e.state.password)
+        assertEquals(1, env.backend.wallets().size)
+    }
+
+    @Test
     fun backupLevelTwoShowsNoWords() {
         val env = TestEnv(seeded = 2)
         env.backend.select(env.backend.wallets()[1].id)

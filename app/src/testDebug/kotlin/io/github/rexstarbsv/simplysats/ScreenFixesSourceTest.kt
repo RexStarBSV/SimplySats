@@ -80,11 +80,21 @@ class ScreenFixesSourceTest {
         assertTrue(sweep.contains("if (st.phase in SWEEP_KEEP_ON) KeepScreenOn()"))
         assertTrue(sweep.contains("if (st.phase in IMPORT_KEEP_ON) KeepScreenOn()"))
         val sweepSet = sweep.substringAfter("SWEEP_KEEP_ON = setOf(").substringBefore(")\n")
-        for (p in listOf("DECRYPTING", "LOOKING", "SENDING", "UNSEEN")) assertTrue(p, sweepSet.contains("SweepPhase.$p"))
+        for (p in listOf("INPUT", "PASSPHRASE", "DECRYPTING", "LOOKING", "SENDING", "UNSEEN")) assertTrue(p, sweepSet.contains("SweepPhase.$p"))
         val importSet = sweep.substringAfter("IMPORT_KEEP_ON = setOf(").substringBefore(")\n")
-        for (p in listOf("SCANNING", "SENDING", "UNSEEN")) assertTrue(p, importSet.contains("ImportPhase.$p"))
+        for (p in listOf("INPUT", "CONFIRM", "SCANNING", "SENDING", "UNSEEN")) assertTrue(p, importSet.contains("ImportPhase.$p"))
         assertTrue(text("NetworkUi.kt").substringAfter("fun TorStartingPanel(").substringBefore("Column(").contains("KeepScreenOn()"))
         assertTrue(text("SendScreens.kt").contains("if (busy) KeepScreenOn()"))
+    }
+
+    @Test
+    fun theScreenStaysOnWhileWordsOrAPhraseAreCopiedByHand() {
+        assertTrue(text("ChangeLevelScreens.kt").contains("if (st.step == LevelStep.WORDS || st.working) KeepScreenOn()"))
+        val file = text("BackupFileScreens.kt")
+        assertTrue(file.contains("if (st.phase in EXPORT_KEEP_ON) KeepScreenOn()"))
+        val set = file.substringAfter("EXPORT_KEEP_ON = setOf(").substringBefore(")\n")
+        for (p in listOf("PHRASE", "PHRASE_CONFIRM", "WORKING")) assertTrue(p, set.contains("ExportPhase.$p"))
+        assertTrue(text("MoreScreens.kt").substringAfter("fun BackupScreen(").contains("if (st.words != null) KeepScreenOn()"))
     }
 
     @Test
@@ -142,5 +152,29 @@ class ScreenFixesSourceTest {
     fun theCheckerShowsTheLengthOfTheDataAndNotesAnInvisibleEdge() {
         val checker = text("InkanCheckerScreen.kt")
         assertTrue(checker.contains("R.string.checker_data_count") && checker.contains("CheckerText.hasInvisibleEdge(data)"))
+    }
+
+    @Test
+    fun aFieldThatWipesItselfWhenHiddenDoesNotReportTheWipeAndShowsTheValueAgain() {
+        val body = text("PrivateField.kt").substringAfter("override fun onWindowVisibilityChanged").substringBefore("override fun onTextContextMenuItem")
+        assertTrue(body.contains("tag = \"\"\n"))
+        assertTrue(body.indexOf("tag = \"\"") < body.indexOf("setText(\"\")"))
+        assertTrue(body.contains("setText(valueNow)"))
+    }
+
+    @Test
+    fun theOwnWalletPickIsClosedWhileTheRefreshRuns() {
+        val send = text("SendScreens.kt")
+        assertTrue(send.contains("{ pickingOwn = true }, enabled = !st.working)"))
+        assertTrue(send.contains("if (!st.working) d?.let { offMain { vm.chooseOwnWallet(it) } }"))
+    }
+
+    @Test
+    fun theLeftBehindClipLookEndsOnceADescriptionWasRead() {
+        val body = text("AddressClipboard.kt").substringAfter("private fun adoptLeftBehind(").substringBefore("private fun manager")
+        assertTrue(body.indexOf("looked = true") in 0 until body.indexOf("description.extras"))
+        val tried = body.substringAfter("try {").substringBefore("} catch (e: RuntimeException)")
+        for (read in listOf("primaryClipDescription", "description.extras", "getString(", "containsKey(", "getLong(")) assertTrue(read, tried.contains(read))
+        assertTrue(body.substringAfter("catch (e: RuntimeException)").contains("looked = true"))
     }
 }

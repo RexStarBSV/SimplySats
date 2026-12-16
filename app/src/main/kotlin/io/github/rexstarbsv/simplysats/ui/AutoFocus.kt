@@ -38,6 +38,13 @@ class FieldFocus {
     val requester = FocusRequester()
     internal var edit: EditText? = null
 
+    /**
+     * Run when this field takes focus. A list of word fields uses it to scroll the one being typed
+     * to the top of the screen, so the suggestions under it are not behind the keyboard and the
+     * reader is not typing into the last visible line (operator, 2026-12-15).
+     */
+    var onFocused: (() -> Unit)? = null
+
     /** Take focus. Returns true once the field is attached and took it. Does not touch the keyboard; that is [showKeyboard]. */
     fun request(): Boolean {
         val view = edit

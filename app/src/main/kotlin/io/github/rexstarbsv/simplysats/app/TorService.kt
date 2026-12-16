@@ -4,8 +4,12 @@ package io.github.rexstarbsv.simplysats.app
 
 import android.content.Context
 import java.security.SecureRandom
+import java.util.concurrent.atomic.AtomicInteger
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.NonCancellable
+import kotlinx.coroutines.async
+import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.withTimeoutOrNull
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -26,6 +30,25 @@ internal fun interface ExternalProxy {
     fun port(): Int?
 }
 
+/** The native calls [TorService] makes; a test supplies its own. */
+internal interface TorBackend {
+    fun load(): Boolean
+    fun nativeStart(stateDir: String): Int
+    fun nativeStop()
+    fun nativeIsRunning(): Boolean
+    fun nativePort(): Int
+    fun nativeSecret(): String?
+}
+
+internal object TorNativeBackend : TorBackend {
+    override fun load() = TorNative.load()
+    override fun nativeStart(stateDir: String) = TorNative.nativeStart(stateDir)
+    override fun nativeStop() = TorNative.nativeStop()
+    override fun nativeIsRunning() = TorNative.nativeIsRunning()
+    override fun nativePort() = TorNative.nativePort()
+    override fun nativeSecret() = TorNative.nativeSecret()
+}
+
 /**
  * Owns the bundled Tor. Boots Arti, exposes the loopback SOCKS port everything else routes through,
  * and reports readiness so [EgressPolicy] can decide what traffic is allowed right now.
@@ -40,6 +63,7 @@ internal fun interface ExternalProxy {
 class TorService internal constructor(
     private val stateDir: String,
     private val network: NetworkPresence = NetworkPresence.ASSUMED,
+    private val backend: TorBackend = TorNativeBackend,
 ) {
 
     sealed interface State {
@@ -77,7 +101,7 @@ class TorService internal constructor(
     fun proxy(): TorProxy? {
         val port = socksPort ?: return null
         val s = secret ?: return null
-        val listening = external || try { TorNative.nativeIsRunning() } catch (e: Throwable) { false }
+        val listening = external || try { backend.nativeIsRunning() } catch (e: Throwable) { false }
         if (!listening) {
             secret = null
             _state.value = State.Unavailable("Tor's local proxy stopped; start Tor again")
@@ -97,8 +121,12 @@ class TorService internal constructor(
      * outcome was once set after a return a cancelled caller lost, so the whole start is kept from
      * cancelling).
      */
-    suspend fun start(): State = withContext(NonCancellable) { lock.withLock {
+    suspend fun start(): State {
+        val asked = stopRequests.get()
+        return withContext(NonCancellable) { lock.withLock {
         (_state.value as? State.Ready)?.let { return@withLock it }
+        // A stop asked for while this start waited its turn is kept, not undone by it.
+        if (stopRequests.get() != asked) { _state.value = State.Stopped; return@withLock State.Stopped }
         _state.value = State.Starting
         val result = withContext(Dispatchers.IO) {
             val source = externalProxy
@@ -116,36 +144,43 @@ class TorService internal constructor(
                 WalletLog.warn("Tor", "no network connection: Tor is not started")
                 return@withContext State.Unavailable(NO_NETWORK_REASON, TorProblem.NO_NETWORK)
             }
-            if (!TorNative.load()) {
+            if (!backend.load()) {
                 WalletLog.error("Tor", "native library not loadable for this ABI")
                 return@withContext State.Unavailable("the Tor library is missing for this device's ABI")
             }
             // A listener already up (a start whose caller went away before it finished): taken over.
-            if (TorNative.nativeIsRunning()) {
-                val port = runCatching { TorNative.nativePort() }.getOrDefault(-1)
-                val credential = runCatching { TorNative.nativeSecret() }.getOrNull()
+            if (backend.nativeIsRunning()) {
+                val port = runCatching { backend.nativePort() }.getOrDefault(-1)
+                val credential = runCatching { backend.nativeSecret() }.getOrNull()
                 if (port > 0 && !credential.isNullOrEmpty()) {
                     secret = credential
                     WalletLog.info("Tor", "READY, the running proxy taken over")
                     return@withContext State.Ready(port)
                 }
-                runCatching { TorNative.nativeStop() }                  // up but unusable: start afresh
+                runCatching { backend.nativeStop() }                  // up but unusable: start afresh
             }
             WalletLog.info("Tor", "library loaded; bootstrapping (this can take a minute or two)")
             // A start whose listener has gone (see proxy) still holds the native side, which would
             // refuse this start as "already running": it is stopped first.
-            if (!TorNative.nativeIsRunning()) runCatching { TorNative.nativeStop() }
+            if (!backend.nativeIsRunning()) runCatching { backend.nativeStop() }
+            if (stopRequests.get() != asked) return@withContext State.Stopped
             val port = try {
-                TorNative.nativeStart(stateDir)
+                backend.nativeStart(stateDir)
             } catch (e: Throwable) {
                 WalletLog.error("Tor", "nativeStart threw", e)
                 return@withContext State.Unavailable("Tor failed to start")
             }
+            if (stopRequests.get() != asked) {
+                // A stop reached the native side while it started: nothing may be left running.
+                runCatching { backend.nativeStop() }
+                return@withContext State.Stopped
+            }
+            if (port == TorNative.ERR_CANCELLED) return@withContext State.Stopped
             if (port > 0) {
-                val credential = try { TorNative.nativeSecret() } catch (e: Throwable) { null }
+                val credential = try { backend.nativeSecret() } catch (e: Throwable) { null }
                 if (credential.isNullOrEmpty()) {
                     WalletLog.error("Tor", "the proxy gave no credential")
-                    runCatching { TorNative.nativeStop() }
+                    runCatching { backend.nativeStop() }
                     return@withContext State.Unavailable("Tor started without a credential, so it is not used")
                 }
                 secret = credential
@@ -161,8 +196,33 @@ class TorService internal constructor(
         _state.value = result
         result
     } }
+    }
 
-    suspend fun stop() = lock.withLock {
+    /** Counts stops, so a start can tell one was asked for while it ran. */
+    private val stopRequests = AtomicInteger()
+
+    /**
+     * Stops Tor. A stop that arrives while a start is bootstrapping signals the native side first, without the lock the
+     * start holds, so the bootstrap gives up at once; the lock is then taken to settle the state and stop whatever came up.
+     */
+    suspend fun stop() {
+        stopRequests.incrementAndGet()
+        if (_state.value is State.Starting && !external) {
+            withContext(NonCancellable + Dispatchers.IO) {
+                if (backend.load()) runCatching { backend.nativeStop() }
+            }
+        }
+        // A signal that landed before the native side cleared its cancel flag is lost, so a start still holding the lock is signalled again.
+        coroutineScope {
+            val settled = async { stopLocked() }
+            while (!settled.isCompleted) {
+                withTimeoutOrNull(STOP_RESIGNAL_MS) { settled.await() }
+                if (!settled.isCompleted && !external && _state.value is State.Starting) withContext(NonCancellable + Dispatchers.IO) { runCatching { backend.nativeStop() } }
+            }
+        }
+    }
+
+    private suspend fun stopLocked() = lock.withLock {
         // Not Ready first, then the port freed: nothing may be sent to a port another app could
         // bind once the listener has gone.
         _state.value = State.Stopped
@@ -170,8 +230,8 @@ class TorService internal constructor(
         val wasExternal = external
         external = false
         withContext(Dispatchers.IO) {
-            if (!wasExternal && TorNative.load()) {
-                runCatching { TorNative.nativeStop() }
+            if (!wasExternal && backend.load()) {
+                runCatching { backend.nativeStop() }
             }
         }
         WalletLog.info("Tor", "stopped")
@@ -198,6 +258,7 @@ class TorService internal constructor(
                 instance ?: TorService(context.filesDir.absolutePath, NetworkPresence(AndroidConnectivity(context.applicationContext))).also { instance = it }
             }
 
+        private const val STOP_RESIGNAL_MS = 200L
         private const val NO_NETWORK_REASON = "no network connection"
 
         /**

@@ -68,11 +68,14 @@ fun PrivateField(
     /** Words that are typed from paper (Spend from paper) also get the show/hide toggle, hidden by default. */
     hideable: Boolean = false,
     focus: FieldFocus? = null,
+    /** True only for the setup and restore word and 25th-word fields; every other private field reports the hide-wipe as empty text. */
+    keepWhenHidden: Boolean = false,
 ) {
     val rules = FieldPolicy.rules(kind)
     val toggle = rules.hidden || hideable
     val c = MaterialTheme.colorScheme
     val onChangeNow by rememberUpdatedState(onChange)
+    val valueNow by rememberUpdatedState(value)
     val density = LocalDensity.current.density
     val text = c.onSurface.toArgb()
     val muted = c.onSurfaceVariant.toArgb()
@@ -114,15 +117,57 @@ fun PrivateField(
         AndroidView(
             modifier = Modifier.fillMaxWidth().padding(top = 4.dp),
             factory = { ctx ->
-                EditText(ctx).apply {
+                // D7: the toolbar callbacks below stop the floating menu, and nothing stopped
+                // Ctrl+C from a hardware keyboard: onTextContextMenuItem was never overridden, and a
+                // word field uses the visible-password variation with no transformation, which
+                // satisfies the platform's own copy check. The word then reached the system clipboard
+                // without the sensitive flag this app's own copy helper sets.
+                object : EditText(ctx) {
+                    /**
+                     * D5: MainActivity.onStop calls super.onStop() before onBackground(), so the
+                     * recomposer has already paused and nothing recomposes until the next start. Every
+                     * EditText of the word list kept its text, strongly reachable, for as long as the
+                     * app sat in the background. The comment above abandonSetup, "let go of anything
+                     * shown or typed, words included", was true of the view model only. The view lets
+                     * go of its own text when its window goes away, which is the same moment.
+                     *
+                     * For the setup word fields the wipe is silent: it only clears what is on screen, and the view model keeps what
+                     * the user typed. Reporting it made a rotation, a step change or the level 2 cover
+                     * erase the typed words and the 25th word. When the window comes back the field shows
+                     * the current value again.
+                     */
+                    override fun onWindowVisibilityChanged(visibility: Int) {
+                        super.onWindowVisibilityChanged(visibility)
+                        if (!rules.wipeWhenHidden) return
+                        if (visibility != VISIBLE) {
+                            if (keepWhenHidden) tag = ""
+                            setText("")
+                        } else if (keepWhenHidden && getText().isEmpty() && valueNow.isNotEmpty()) {
+                            tag = valueNow
+                            setText(valueNow)
+                            setSelection(valueNow.length)
+                        }
+                    }
+
+                    override fun onTextContextMenuItem(id: Int): Boolean = when (id) {
+                        android.R.id.copy, android.R.id.cut, android.R.id.shareText, android.R.id.paste,
+                        android.R.id.pasteAsPlainText, android.R.id.replaceText,
+                        -> if (rules.noClipboardActions) true else super.onTextContextMenuItem(id)
+                        else -> super.onTextContextMenuItem(id)
+                    }
+                }.apply {
                     focus?.edit = this
                     applyPrivateRules(rules, hidden = applied.hidden)
                     typeface = if (mono) Typeface.MONOSPACE else Typeface.SANS_SERIF
                     textSize = 16f
                     val pad = (12 * density).toInt()
                     setPadding(pad, pad, pad, pad)
+                    val focusHolder = focus
                     if (toggle) {
-                        setOnFocusChangeListener { _, focus -> reveal.fieldFocusChanged(focus); shown = reveal.shown }
+                        setOnFocusChangeListener { _, focus ->
+                            reveal.fieldFocusChanged(focus); shown = reveal.shown
+                            if (focus) focusHolder?.onFocused?.invoke()
+                        }
                         val windowFocus = ViewTreeObserver.OnWindowFocusChangeListener { focus -> reveal.windowFocusChanged(focus); shown = reveal.shown }
                         addOnAttachStateChangeListener(object : View.OnAttachStateChangeListener {
                             override fun onViewAttachedToWindow(v: View) = v.viewTreeObserver.addOnWindowFocusChangeListener(windowFocus)
@@ -131,6 +176,10 @@ fun PrivateField(
                                 reveal.screenLeft(); shown = false
                             }
                         })
+                    } else {
+                        // A field with no reveal toggle set no focus listener at all, so without
+                        // this the scroll-to-top only worked on the fields that happen to have one.
+                        setOnFocusChangeListener { _, hasFocus -> if (hasFocus) focusHolder?.onFocused?.invoke() }
                     }
                     addTextChangedListener(object : TextWatcher {
                         override fun beforeTextChanged(s: CharSequence?, start: Int, count: Int, after: Int) = Unit
@@ -191,7 +240,25 @@ internal fun EditText.applyPrivateRules(rules: FieldRules, hidden: Boolean = rul
     inputType = when {
         rules.digitsOnly && hidden -> InputType.TYPE_CLASS_NUMBER or InputType.TYPE_NUMBER_VARIATION_PASSWORD
         rules.digitsOnly -> InputType.TYPE_CLASS_NUMBER
+        // D4, settled on the test phones rather than from the code.
+        //
+        // A password variation makes Samsung Keyboard and Gboard drop to a Latin layout with
+        // composition off, so a BIP39 passphrase in Korean, Chinese, Japanese or holding an emoji
+        // cannot be typed at all, and the paste menu is denied as well. The KDF is faithful to
+        // arbitrary UTF-8, so this field was the only thing narrowing it.
+        //
+        // The obvious fix, dropping the variation, is wrong below API 26. Measured 2026-12-15:
+        // SM-N920G reports sdk=24 and SM-N986U sdk=33, and minSdk here is 24. IME_FLAG_NO_PERSONALIZED
+        // _LEARNING arrived in API 26, so on 24 and 25 the visible-password variation is the ONLY
+        // do-not-learn signal a field has, and it is applied to the WORD fields too, where a learned
+        // seed word is far worse than an untypeable passphrase.
+        //
+        // So the variation goes only where the flag replaces it: a SHOWN field on API 26 or newer,
+        // which keeps NO_SUGGESTIONS and NO_PERSONALIZED_LEARNING and composes. Below 26 nothing
+        // changes. Words are read off paper in English and never needed composition.
         hidden -> InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_PASSWORD or InputType.TYPE_TEXT_FLAG_NO_SUGGESTIONS
+        rules.mayCompose && Build.VERSION.SDK_INT >= Build.VERSION_CODES.O ->
+            InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_FLAG_NO_SUGGESTIONS
         else -> InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_VISIBLE_PASSWORD or InputType.TYPE_TEXT_FLAG_NO_SUGGESTIONS
     }
     var ime = EditorInfo.IME_ACTION_DONE or EditorInfo.IME_FLAG_NO_EXTRACT_UI
