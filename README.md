@@ -373,7 +373,7 @@ shows what it found, and sweeps the BSV into your SimplySats wallet. See
 
 ## Screens
 
-Pictures are from a Galaxy Note20 Ultra in dark mode, with sample data. The app also has a light theme. Three of them show the printed paper pages (the backup sheet and the two cards).
+Pictures are from the 0.1.0-rc3 app on an emulator sized like a Galaxy Note20 Ultra (1080 by 2400 pixels), in dark mode, with sample data. The app also has a light theme. Three of them show the printed paper pages (the backup sheet and the two cards).
 
 <table>
 <tr><td valign="top" width="33%"><img src="docs/screens/01-home.png" width="220" alt="Home"><br><b>Home</b><br>The proven balance, the amount that is reported but not yet proven, and your receive address as a QR code. The seal under the code lets you compare the address with the one on paper. Press and hold to scan.</td><td valign="top" width="33%"><img src="docs/screens/02-set-up.png" width="220" alt="Set up a wallet"><br><b>Set up a wallet</b><br>Five ways to begin: a new wallet, restore from words, import from SimplyCash, restore from a backup file, or watch a wallet from its public key. Nothing can receive money until the backup is proven.</td><td valign="top" width="33%"><img src="docs/screens/03-your-words.png" width="220" alt="Your words"><br><b>Your words</b><br>The 24 words of a new wallet are shown once, with the path line and a seal. You write them on paper. On a real phone this screen blocks screenshots; this picture uses sample words.</td></tr>
