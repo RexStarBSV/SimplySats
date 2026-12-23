@@ -32,8 +32,9 @@ Read these in order the first time.
 10. [Pairing an offline signer (level 3)](guide/offline-signer.md) (switched off in this release)
 11. [Backups](guide/backups.md): the words, the paper sheet, the encrypted backup file, the decryption tool
 12. [Restore](guide/restore.md): from words, from a backup file, with an offline signer
+    - [Importing a wallet from its words](guide/importing-a-wallet.md): restoring never moves coins; every case, the path, the gap
 13. [Sweep a paper key](guide/sweep.md): WIF and BIP 38
-14. [Import from SimplyCash](guide/import-from-simplycash.md)
+14. [Import from another wallet](guide/import-from-another-wallet.md)
 15. [Network and privacy](guide/network.md): offline at start, Tor, servers, your own relay bridge and server
 16. [Languages](guide/languages.md)
 17. [Security model](guide/security-model.md): what SimplySats defends against, and what it cannot

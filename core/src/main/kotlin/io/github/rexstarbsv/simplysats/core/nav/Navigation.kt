@@ -30,6 +30,7 @@ sealed interface Route {
     data object ImportCash : Route
     data object InkanChecker : Route
     data object Guide : Route
+    data object Help : Route
     data object Disclaimer : Route
     data object About : Route
     data object Network : Route
@@ -41,7 +42,7 @@ sealed interface Route {
         val all: List<Route> = listOf(
             Boot, Setup, Unlock, Home, History, Send, More, Backup, Print, BackupFile, TestBackup, Addresses, AddressBook, Coins,
             Address(Chain.RECEIVE, 0), Address(Chain.CHANGE, 0),
-            Xpub, Sweep, ImportCash, InkanChecker, Guide, Disclaimer, About, Network, Signer, ChangeLevel, Erase,
+            Xpub, Sweep, ImportCash, InkanChecker, Guide, Help, Disclaimer, About, Network, Signer, ChangeLevel, Erase,
         )
     }
 }
@@ -61,7 +62,7 @@ class AccessPolicy(private val wallets: WalletRepository, private val lock: AppL
         Route.Boot, Route.Unlock -> true
         Route.Setup -> !lock.isSet || lock.isUnlocked
         Route.Home, Route.History, Route.Send, Route.More, Route.Backup, Route.Print, Route.BackupFile, Route.TestBackup, Route.Addresses, Route.AddressBook, Route.Coins,
-        is Route.Address, Route.Xpub, Route.Sweep, Route.ImportCash, Route.InkanChecker, Route.Guide, Route.Disclaimer,
+        is Route.Address, Route.Xpub, Route.Sweep, Route.ImportCash, Route.InkanChecker, Route.Guide, Route.Help, Route.Disclaimer,
         Route.About, Route.Network, Route.ChangeLevel, Route.Erase,
         -> walletReady()
         Route.Signer -> Level3.enabled && walletReady()

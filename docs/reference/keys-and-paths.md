@@ -8,7 +8,7 @@ Code: `core/Keygen.kt`, `core/Bip39.kt`, `core/Bip32.kt`, `core/ExtendedFormat.k
 
 | Item | Value |
 |---|---|
-| Words | BIP 39, English list (SHA-256 of the list pinned in a test), with checksum; the SimplyCash import also reads the nine other official lists (see The SimplyCash import) |
+| Words | BIP 39, English list (SHA-256 of the list pinned in a test), with checksum; the import from another wallet also reads the nine other official lists (see The import from another wallet) |
 | New wallets | 24 words (256 bits) by default, 12 words (128 bits) as a choice |
 | Restore from words | 12, 15, 18, 21 or 24 words; the checksum (ENT/32 bits of SHA-256) is checked for each (`RestoreWordCountsTest`) |
 | Seed | PBKDF2-HMAC-SHA512, 2048 rounds, password NFKD(words joined by one space), salt `"mnemonic"` + NFKD(25th word), 64 bytes |
@@ -156,20 +156,63 @@ is not a signature. Code: `print/PrintId.kt` (`PrintIds`, `PrintStamp`, `PageSea
 - The PDFs inside an encrypted backup file are not marked: they are stored copies, and the backup file format and its
   gold files stay as they were. A sheet printed from one of them has no Print ID or page seal.
 
-## The SimplyCash import
+## The import from another wallet
 
 Code: `ImportKeys`, `vm/SweepViewModels.kt` (`ImportViewModel`), `sweep/`. Vectors: `gold/g3-*.json`.
 
 ### Entry and next step
 
-- With no wallet, the first-run choice **Import from SimplyCash** calls `SetupViewModel.chooseImport()`: the usual new
+- With no wallet, the first-run choice **Import from another wallet** calls `SetupViewModel.chooseImport()`: the usual new
   wallet steps, with `SetupState.thenImport` set. When setup reaches `DONE` (backup gate passed, lock set) the app opens
   `Route.ImportCash`. Stepping back to the first choice, or abandoning setup, clears `thenImport`. `AccessPolicy` is
   unchanged: the import route still needs a ready wallet.
-- The import screen opens with the notice `import_new_words_notice`: the SimplyCash words are a different wallet path
-  (`m/44'/145'/0'`, not the SimplySats `m/44'/0'/0'`), not the new wallet's words.
-- `ImportState.showNextStep` (phase `DONE` and an output was swept) shows `import_next_title` and `import_next_body`.
+- The import screen opens with the notice `import_new_words_notice`: the old wallet's words are a different wallet path
+  (SimplyCash used `m/44'/145'/0'`, not the SimplySats `m/44'/0'/0'`), not the new wallet's words.
+- With no path typed `ImportKeys.branches` scans `ImportKeys.COMMON_PATHS` (`m/44'/145'/0'` with its handle key, `m/44'/0'/0'`,
+  `m/44'/236'/0'`); a typed path (`Recovery.Words.pathTyped`) is the only one scanned. `BranchResult.pathText` names the path.
+- Coins under a reading that was not picked count as left (`ImportState.otherReadingSats`, part of `leftSats`): `anythingLeft`
+  is true and `showNextStep` is false until they are swept.
+- `ImportState.showNextStep` (phase `DONE`, an output was swept and nothing is left) shows `import_next_title` and `import_next_body`.
   The old words are never saved; the screen wipes them as before.
+
+### Electrum and ElectrumSV words
+
+Code: `ElectrumWords`, `ImportKeys` (`electrumRead`, `electrumBranches`, `Recovery.Electrum`, `Group`). Tests: `ElectrumWordsTest`,
+`ElectrumImportSweepTest`. No stored format changes: nothing of it is kept, and the wallet's own path stays `m/44'/0'/0'`.
+
+- **Reading.** A phrase that is not BIP 39 (unknown word, wrong count or failing check) is tried as Electrum. A phrase that is
+  BIP 39 and also an Electrum phrase carries both readings (`Recovery.Words.electrum`); every reading is scanned, and
+  `ImportViewModel.pick` chooses which is swept when more than one holds proven coins (`ImportState.choices`, `picked`).
+- **Standard phrase (Electrum 2 and later, ElectrumSV).** The seed version is the HMAC-SHA512 of the normalised words under
+  the key "Seed version" (`SeedOrigin.electrumKind`): prefix `01` is read; `100` (segwit) and `101` (two-factor) are refused
+  (`Why.ELECTRUM_SEGWIT`, `Why.ELECTRUM_TWO_FACTOR`). The seed is PBKDF2-HMAC-SHA512 of the normalised words with the salt
+  `"electrum" + normalised passphrase`, 2048 rounds. The BIP 32 master key comes from it (`"Bitcoin seed"`), receive is `m/0/i`,
+  change `m/1/i`, unhardened, P2PKH of the compressed key. The master node is scanned like an account node.
+- **Old phrase (Electrum 1.x).** 12 words (24 words, or 32 or 64 hex characters, are read too) of the 1626-word list
+  `core/src/main/resources/electrum-old-words.txt` (SHA-256 `c8da327d...b599e`, pinned in `ElectrumWords`). Three words make
+  eight hex digits: `x = w1 + 1626 * ((w2 - w1) mod 1626) + 1626^2 * ((w3 - w2) mod 1626)`. The hex text (as ASCII) is
+  stretched: `x = SHA-256(x + seed)` 100000 times, starting from the seed. The master public key is the uncompressed key of that
+  number, without its `04`. The key of address `index` on chain `change` adds `SHA-256d("index:change:" + master key)` to the
+  secret, and the address is P2PKH of the **uncompressed** public key. Each chain is scanned in its own `scanKeys` call
+  (a fixed-key scan holds at most 100 keys, `ImportViewModel.MAX_FIXED`), starting at the gap of the import (30, 60, 100) and
+  moving the window out to `used + gap + 1` keys (at most 100) while the highest used index is near its end, as the account scan
+  does. The depth reached per chain is carried to the next, deeper scan.
+- **Normalisation** is Electrum's `normalize_text` (`ElectrumText`): NFKD; lower case; every character with a non-zero canonical
+  combining class removed (the class, not the category: Thai and Devanagari marks of class 0 stay); split on Python's white
+  space (including U+0085, U+1680, U+2000 to U+200A, U+2028, U+2029, U+202F, U+205F, U+3000 and U+001C to U+001F) and joined by
+  single spaces; then a space between two CJK code points (Electrum's interval table, by whole code point) removed. The
+  passphrase gets the same. `ElectrumNormalizeTest` pins it against seeds made with the Electrum 2.9 source.
+- **Restore screen.** `SeedOrigin.ElectrumOldWords` names a typed 12 or 24 word old Electrum phrase and the restore screen
+  points to More > Import from another wallet.
+- **Vectors.** Published by Electrum: the standard phrase `cycle rocket west magnet ...` (first receive
+  `1NNkttn1YvVGdqBW4PR6zvc3Zx3H5owKRf`, first change `1KSezYMhAJMWqFbVFB2JshYg69UpmEXR4D`), the BIP 32 seeds of the English
+  test case with and without a passphrase and of `foobar` / `none`, and the old phrase `powerful random nobody ...` (master
+  key `e9d4b786...`, first receive `1FJEEB8ihPMbzs2SkLmr37dHyRFzakqUmo`, first change `1KRW8pH6HFHZh889VDq6fEKvmrsmApwNfe`).
+  Generated offline with an independent implementation (bitcoinx, and a separate wallet's old-keystore code): more standard
+  phrases with and without an extension, a phrase valid under both BIP 39 and Electrum, and four old seeds (12 and 24 words).
+  Only addresses are stored in the tests.
+- **History notes.** `NoteKind.IMPORT_ELECTRUM` and `IMPORT_ELECTRUM_OLD` ("From Electrum import", "From old Electrum import");
+  `IMPORT` now reads "From wallet import". Notes already written are text and are not changed.
 
 ### Input (`ImportKeys.parse(box, path, passphrase)`)
 
@@ -215,9 +258,8 @@ Code: `ImportKeys`, `vm/SweepViewModels.kt` (`ImportViewModel`), `sweep/`. Vecto
 
 Each under **both** derivations, the old one skipped only where it gives the same key:
 
-- `m/44'/145'/0'` chains 0 and 1;
-- the handle key `m/44'/145'/0'/2/0`;
-- a custom path from the recovery string, when it names another account, with its own `/2/0`.
+- with no path typed: `m/44'/145'/0'` (with its handle key `m/44'/145'/0'/2/0`), `m/44'/0'/0'` and `m/44'/236'/0'`, chains 0 and 1 of each;
+- with a path typed (or named by a recovery string): only that path, with its own `/2/0`.
 
 ### The non-compliant derivation
 
@@ -238,8 +280,8 @@ independent implementations (see `gold/GOLD.md`).
 
 Gap 30 per chain (`ImportViewModel.GAPS` = 30, 60, 100; "Scan deeper" continues from the depth reached). Two operators
 per address (`Purpose.SWEEP_IMPORT`), on circuits of the sweep kind. Result per key set: found (proven, swept) and left
-behind (reported, immature, or 1 satoshi or less). One transaction sweeps every proven coin of every set to the wallet's
-current receive address. Outputs of 1 satoshi or less are never inputs and never fee. Nothing is written; the words,
+behind (reported, immature, or 1 satoshi or less). The sweep is Keep apart by default (one transaction for each old address, each to its own unused receive address, in one
+round) or, if chosen, One payment (every proven coin of every set in one transaction to the wallet's current receive address). Outputs of 1 satoshi or less are never inputs and never fee. Nothing is written; the words,
 seed and keys are wiped on leaving, on background and on success.
 
 ## Paper keys: WIF and BIP 38

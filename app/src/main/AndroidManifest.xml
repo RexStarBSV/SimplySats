@@ -6,7 +6,15 @@
     <uses-permission android:name="android.permission.INTERNET" />
     <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
     <uses-permission android:name="android.permission.CAMERA" />
+    <!-- A normal permission (no prompt): lets the app hide other apps' overlay windows while it is in front, on Android 12 and newer. -->
+    <uses-permission android:name="android.permission.HIDE_OVERLAY_WINDOWS" />
     <uses-feature android:name="android.hardware.camera" android:required="false" />
+
+    <!-- Lets the app see whether Tor Browser is installed, so the explorer link can be handed to it and to no other browser. -->
+    <queries>
+        <package android:name="org.torproject.torbrowser" />
+        <package android:name="org.torproject.torbrowser_alpha" />
+    </queries>
 
     <application
         android:allowAudioPlaybackCapture="false"
@@ -42,6 +50,17 @@
             <meta-data
                 android:name="androidx.emoji2.text.EmojiCompatInitializer"
                 tools:node="remove" />
+        </provider>
+
+        <!-- Hands one seal picture to the share sheet: only the private seal-share cache folder, read access for the chosen app only. -->
+        <provider
+            android:name="androidx.core.content.FileProvider"
+            android:authorities="${applicationId}.sealshare"
+            android:exported="false"
+            android:grantUriPermissions="true">
+            <meta-data
+                android:name="android.support.FILE_PROVIDER_PATHS"
+                android:resource="@xml/seal_share_paths" />
         </provider>
 
         <receiver

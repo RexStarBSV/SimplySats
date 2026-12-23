@@ -15,9 +15,22 @@ class PrintGuardWiringTest {
     fun printJobsHoldTheirOwnGuardReleasedWhenTheJobEnds() {
         val src = File(main, "ui/PrintScreen.kt").readText()
         assertFalse(src.contains("picker."))
-        assertTrue(src.contains("printJob.begin(secret = false)"))
-        assertTrue(src.contains("printJob.begin(secret = true)"))
+        assertTrue(src.contains("printJob.tryStart(secret = false)"))
+        assertTrue(src.contains("printJob.tryStart(secret = true"))
         assertTrue(src.contains("printJob.finish(); vm.finished()"))
+    }
+
+    @Test
+    fun theReceiveCardPrintHoldsThePrintGuardToo() {
+        val src = File(main, "ui/AppRoot.kt").readText()
+        val block = src.substringAfter("is Route.Address ->").substringBefore("Route.Xpub")
+        assertTrue(block.contains("holder.printJob.tryStart(secret = false)"))
+        assertTrue(block.contains("startPrint(context, job, printer.receiveJob(e)) { holder.printJob.finish() }"))
+        for (f in File(main, "ui").listFiles()!!.filter { it.extension == "kt" }) {
+            val t = f.readText()
+            val starts = Regex("\\bstartPrint\\(").findAll(t).count() - Regex("fun startPrint\\(").findAll(t).count()
+            assertTrue("${f.name}: every startPrint begins the guard", starts == Regex("printJob\\.tryStart\\(").findAll(t).count())
+        }
     }
 
     @Test

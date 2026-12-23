@@ -12,7 +12,7 @@ class SweepStringsTest {
     private val strings = File("src/main/res/values/strings.xml").readText()
 
     private fun text(name: String): String {
-        val m = Regex("<string name=\"$name\"[^>]*>(.*?)</string>", RegexOption.DOT_MATCHES_ALL).find(strings)
+        val m = Regex("<(?:string|plurals) name=\"$name\"[^>]*>(.*?)</(?:string|plurals)>", RegexOption.DOT_MATCHES_ALL).find(strings)
         assertTrue("no string $name", m != null)
         return m!!.groupValues[1]
     }
@@ -20,7 +20,7 @@ class SweepStringsTest {
     @Test
     fun theOnlinePhoneWarningIsPlain() {
         val t = text("sweep_online_warning")
-        assertTrue(t.contains("typed into an online phone") && t.contains("Do not reuse that paper wallet"))
+        assertTrue(t.contains("entered on an online phone") && t.contains("Do not reuse that paper wallet"))
     }
 
     @Test
@@ -56,7 +56,7 @@ class SweepStringsTest {
     @Test
     fun theImportScreenSaysTheOldWordsAreNotTheNewOnesAndWhenTheyAreRetired() {
         val n = text("import_new_words_notice")
-        assertEquals("Your SimplyCash words open a different wallet path. They are not your new SimplySats words. Write down the NEW words you are about to make.", n)
+        assertEquals("Words from another wallet open a different wallet path. They are not your new SimplySats words. Write down the NEW words you are about to make.", n)
         val next = text("import_next_body")
         assertTrue(next.contains("other chains") && next.contains("retired") && next.contains("Proven") && next.contains("Keep them until then") && next.contains("never saved"))
         assertTrue(text("setup_import_body").contains("Make a new wallet first"))

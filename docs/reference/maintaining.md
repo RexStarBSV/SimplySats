@@ -14,7 +14,14 @@ The upgrade and migration gate: these tests must pass and the on-device procedur
   left as it is; `UpgradeTruncationTest` cuts files at the end, at every byte (sampled for the network record and the backup file with paper pages, which cost a scrypt or are large), and requires a typed refusal or the exact original; it cuts one wallet's `wallet.json` and the first wallet's scan state;
   `VersionCodeOrderTest` requires `versionCode` to be strictly higher than the last line of `releases/version-codes.txt`
   for every new version. `StorageGoldTest` still opens every sample of `gold/g6-storage.json`.
-- The rc1 files are frozen, and labelled rc1 shape (pre-tag) until the tag exists. At the rc1 tag, confirm that the code at the tag writes this shape; if a writer changed, add new files beside these with a dated ledger entry.
+- The upgrade chain: `UpgradeChainTest` opens a phone and a backup file written by each earlier release (rc1 before its tag and at its tag, rc2, rc3) and by
+  rc4, and checks the rc4-only data (address book, notes, frozen coins, Keep apart records, backup version 2). Each pair is made by the writers of that
+  release, never by hand: check out the release's source commit in a scratch worktree, run `Rc1FixtureMakerTest` (rc1 to rc3 source) or
+  `Rc4FixtureMakerTest` with `UPGRADE_WRITE_GOLD=1` with the file absent, and add it with a dated ledger row. For every new release candidate, add its pair the
+  same way before its tag, and add it to `UpgradeChainTest`.
+- Hashes: `StorageGoldTest` fails when any file in `gold/` (except `g9-backup`, which has its own `SHA256SUMS`), any vendored Inkan vector or any file under
+  `releases/<version>/` has no ledger line or differs from its latest line. When a release's records are added to `releases/`, add one ledger row per file in
+  the same commit.
 - The rc1 files are frozen. A change to `gold/g12-upgrade` needs a dated entry in `gold/FORMAT-LEDGER.md`, and a format change
   needs a new version beside the old one, never a rewrite. When a new format version ships, add its frozen files beside the rc1 ones
   and keep the rc1 tests as they are.

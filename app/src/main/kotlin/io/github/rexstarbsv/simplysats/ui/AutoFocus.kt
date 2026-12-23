@@ -6,11 +6,13 @@ import android.content.Context
 import android.view.inputmethod.InputMethodManager
 import android.widget.EditText
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
+import androidx.compose.ui.platform.LocalView
 
 /**
  * A focus request that cannot crash. Call it where the field is shown (inside a dialog's content, so the field is attached),
@@ -87,6 +89,26 @@ fun AutoFocusEffect(focus: FieldFocus) {
                 return@LaunchedEffect
             }
             withFrameNanos {}
+        }
+    }
+}
+
+/**
+ * Put where a screen with a secret field is shown: when the screen leaves (a correct unlock, a finished restore, a sent
+ * sweep), focus is dropped and the keyboard hidden, so the next screen does not open under a keypad. A screen that wants
+ * the keyboard asks for it after this runs.
+ */
+@Composable
+fun HideKeyboardOnLeave() {
+    val view = LocalView.current
+    val keyboard = LocalSoftwareKeyboardController.current
+    DisposableEffect(view) {
+        onDispose {
+            runCatching { keyboard?.hide() }
+            runCatching {
+                view.clearFocus()
+                (view.context.getSystemService(Context.INPUT_METHOD_SERVICE) as? InputMethodManager)?.hideSoftInputFromWindow(view.windowToken, 0)
+            }
         }
     }
 }

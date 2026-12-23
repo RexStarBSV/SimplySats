@@ -31,7 +31,9 @@ class PdfSaveViewModel(
     private val fileName: (date: String) -> String,
     private val build: (Paper) -> PrintDocument?,
     defaultPaper: Paper = Paper.A4,
-) : Store<PdfSaveState>(PdfSaveState(paper = defaultPaper)) {
+) : Store<PdfSaveState>(PdfSaveState(paper = defaultPaper)), Busy {
+    override val busy: Boolean get() = state.phase == PdfPhase.WRITING
+
     fun begin() {
         if (state.phase == PdfPhase.IDLE || state.phase == PdfPhase.DONE || state.phase == PdfPhase.FAILED) {
             update { it.copy(phase = PdfPhase.NOTE, error = null) }

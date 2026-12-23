@@ -18,6 +18,7 @@ sample, if a ledger row has no sample, or if a gold file has no line or changed 
 | `signer.json` | 1 | 2026-12-01 | `Vault.signerOf` |
 | `seed_state.json wrapKey` | 3 | 2026-12-02 | `Vault.openSeed` |
 | `settings/fiat` | 1 | 2026-12-05 | `Vault.readFiat`, `Vault.writeFiat` with `FiatRecord` |
+| `settings/fiat` | 2 | 2026-12-21 | `Vault.readFiat`, `Vault.writeFiat`, `Vault.readFiatBook`, `Vault.writeFiatBook` with `FiatRecord` |
 | `settings/throttle` | 1 | 2026-12-05 | `SealedThrottleStore.load` with `DeviceSeal` |
 | `settings/network` | 1 | 2026-12-05 | `FileNetworkStore.load` with `DeviceSeal` |
 | `settings/addressbook` | 1 | 2026-12-09 | `VaultAddressBook.load` with `DeviceSeal` |
@@ -30,7 +31,7 @@ sample, if a ledger row has no sample, or if a gold file has no line or changed 
 What each one is (all under the app's private files folder, none in any backup):
 
 - `lock.json`, version 1 (no longer read, 2026-12-05). The app lock. `{"v","kind","salt","mem","iters","par","wrapIv","wrapped","fp"}`. `kind` is
-  `pin` (6 or more digits) or `password` (8 or more characters). A random 32-byte lock key is wrapped under the
+  `pin` (10 or more digits; older locks of 6 or more are still read) or `password` (8 or more characters). A random 32-byte lock key is wrapped under the
   PIN or password with Argon2id (`SeedPassphraseWrap`, cost in `mem`, `iters`, `par`, salt in `salt`; the version,
   cost and salt are the authenticated data, prefix `SimplySats-lock-v1`), and that blob is wrapped again under the
   AES-256-GCM Keystore key `simplysats.lock.v1` (`wrapIv`, `wrapped`). `fp` is the fingerprint add-on switch. The
@@ -96,6 +97,19 @@ What each one is (all under the app's private files folder, none in any backup):
   key stays the same when the PIN or password is changed (`Vault.changeLock` only re-wraps it), so a change keeps the record
   readable and needs no re-seal. Readable and changeable only with the typed secret; the app forgets it when it locks. Not in the
   backup file. Sample S6 in `g6-storage.json`.
+- `settings/fiat`, version 2 (2026-12-21: a typed rate for each of several currencies, and the one shown; display only). The
+  same file, the same seal (Base64 of `iv(12) || ct+tag`, AES-256-GCM of `SealedFile` with `fiat.rate` as authenticated data, under the
+  HKDF-SHA256 subkey of the lock key with info `simplysats settings/fiat v1`), now of 3,152 plain bytes and so 4,240 ASCII characters,
+  always that size. Plain bytes: byte 0 the version `2`, byte 1 the set flag `1`, bytes 2 and 3 the shown currency as its place in the list
+  (the slot number, big endian; `0xFFFF` none, `0xFFFE` the unit of the user's own), byte 4 the length of that unit's name and bytes 5 to 52 the name (UTF-8, 12 letters of any script fit),
+  zeros to byte 63; then 192 16-byte slots named by `FiatCurrency.SLOT_CODES` (157 used, the rest zero, room to append) and a last
+  slot for the unit of the user's own: byte 0 the set flag, byte 1 the scale of the rate, bytes 2 to 11 the unscaled rate (big endian), bytes
+  12 to 15 the day entered (days since 1970-01-01, big endian). The ORDER of `SLOT_CODES` is part of the format and pinned by a test: a currency is only ever APPENDED, never inserted, moved or sorted in; BGN, HRK and ANG
+  are retired from the picker but keep their slots and still read. A record of version 1 is written again at the full size at the first unlock of this version, so the growth at a later save shows nothing. A version 1 record (one rate, 156 bytes, 208 characters) is still read and becomes a book of that one rate: a
+  code of the list selects that currency, any other text becomes the unit of the user's own with that name. It is rewritten as a version 2
+  record at the next save, not before. A version 2 record read by a build that only knows version 1 reads as no rate (it is another
+  size): that build opens normally and shows no figure, and loses nothing until it saves its own, which a later build reads. A record of
+  another size, version, layout or key reads as no rate. Sample S7 in `g6-storage.json`.
 - `settings/throttle`, `settings/network` and `scan/<wallet id>/state`, version 1 of the sealed record (2026-12-05:
   seal what a person inspecting the phone could read about the wallet's history and use). One mechanism for all three
   (`DeviceSeal`): a text file of the standard Base64 of `iv(12) || ct+tag`, the AES-256-GCM seal of `SealedFile` (the record's
@@ -120,6 +134,12 @@ What each one is (all under the app's private files folder, none in any backup):
   are read once, written sealed (the same path is replaced whole, so no moment holds both; the counters are written first and the
   preferences removed after, so a stop between the two leaves both and the next read removes the old), and never written again.
   Not in the backup file. Samples R1 to R5 in `g6-storage.json` (`sealed_records`).
+- The Keystore key of the unlock counters. The released form of `settings/throttle` (every release from rc1) is sealed under its
+  own non-exportable HMAC key, alias `simplysats.seal.throttle.v1`, with ROOT computed from that key in place of
+  `simplysats.seal.mac.v1` (`DeviceSeal.THROTTLE_ALIAS`; everything else about the record is as above). The reason: setting the
+  counters aside never costs a wallet's scan state or holds. Sample R1 in `g6-storage.json` is the earlier form of the record, sealed
+  under the shared key `simplysats.seal.mac.v1` (`DeviceSeal.THROTTLE_SHARED`); it is read once to carry the count over. The released
+  own-key form is sampled by every `settings/throttle` file in `g12-upgrade` (the five `*-device.json` files).
 - `settings/addressbook` and `settings/txnotes`, version 1 of the same sealed record (2026-12-09): one sealed, padded record each,
   sizes 16 KiB, 128 KiB or 1 MiB (address book) and 16 KiB, 128 KiB or 2 MiB (transaction notes), the smallest that holds the
   payload. The payload is `{"v":1,"items":[...]}`: the non-secret payees (kind, value, label, note) or transaction notes (txid,
@@ -131,23 +151,16 @@ What each one is (all under the app's private files folder, none in any backup):
   payload is `{"v":1,"items":[{"txid","vout"},...]}`: the outpoints the wallet keeps out of its spends. Unlike the address book,
   a record that does not open reads as **Unreadable**, not empty, so a spend fails closed rather than offer a coin whose freeze
   cannot be confirmed; a Keystore that does not answer still refuses the save. Sample R8 in `g6-storage.json`.
-- `current.txt` holds the id of the wallet last shown. It is a random id and nothing else, and has no version.
-
-The restore constants (`m/44'/0'/0'`, chains 0 and 1, P2PKH, compressed keys, address version `0x00`, gap limit 20,
-the path line) cannot be changed by any entry here.
-
-## State that is rebuilt, never trusted
-
-These files are not formats a later release must open: each is thrown away and rebuilt by a fresh pass when it is missing,
-damaged or of another version. They sit in the same private files folder as the vault (so under the same backup exclusions,
-see `ManifestTest` and `ScanStorageTest`) and hold no key, no word and no xpub.
-
-- `scan/<wallet id>/state`: line 1 `simplysats-scan-v1`, line 2 the SHA-256 (hex) of line 3, line 3 a JSON object
-  `{"v":1,"kr","kc","cursor","seen","uc","done","viewed","secret","pend","coins","txs"}`: the highest receive and change index paid by a
+- `scan state` body, version 1 (additive; `scan/<wallet id>/state`; ledgered 2026-12-18, rc4): the sealed record is described above. Its plain text is line 1 `simplysats-scan-v1`, line 2 the SHA-256 (hex) of line 3, line 3 a JSON object
+  `{"v":1,"kr","kc","cursor","seen","uc","done","viewed","secret","rp","pend","rep","held","coins","txs"}` plus the optional `rsv`, `out` and `lap`: the highest receive and change index paid by a
   proven transaction (`kr`, `kc`), where "New address" was moved to (`cursor`), the highest receive index seen paid by any
   transaction (`seen`), the used change indices, when the last complete pass ended, when the history was last opened, the
   random 32-byte key of the spreader (`secret`, hex; it decides which operator is asked about which address and is not
   key material), the coins and the transactions of the last complete pass with their states (PROVEN, REPORTED, IMMATURE), and
+  (`rp`, always written, 1 or 0: the two-operator restore check has not completed since the wallet was kept, so the next pass runs it; a file without it reads as 0), and
+  (`rsv`, additive, absent in older files and read as none) the receive indices claimed for a Keep apart batch and not yet proven paid, and
+  (`out`, additive, absent in older files and read as none) the claimed indices whose sweep transaction went out, may have, or is being sent: rows of index, txid (or null while it is being sent), when it was handed over (milliseconds) and the old coins it takes (`txid:vout`); a held index is never offered to anyone until a proof pays it, a confirmed transaction takes those coins, or a day passes with no source listing it, and
+  (`lap`, additive, absent in older files and read as none) the reserved indices whose hold ran out by age while their sweep's old coins were still unspent: rows of index and the list of those coins (`txid:vout`), so a later batch that sweeps any of them pays the same address again and never links two old groups through one address pair; dropped when the address is proven paid or the coins are gone, and
   (`held`, additive, absent in older files and read as none) the coins an earlier pass proved at a place a later complete pass could not read: txid, vout, sats, chain, index, height, pin, when last proven, the reason, an immature flag; and
   (`pend`, absent in older files and read as none) the payments sent that no complete pass has reported yet: an id, the
   txid once signed, the coins they spend (txid and index), the change index and amount, the balance change, when they were sent
@@ -157,6 +170,23 @@ see `ManifestTest` and `ScanStorageTest`) and hold no key, no word and no xpub.
   recorded is "cannot check now". Nothing else changes in the file or its version. Losing them (a damaged file) costs only that hold: the second-operator check
   still refuses a coin an operator knows to be spent. A file that does not check is read as damaged: the wallet shows nothing from
   it, and a fresh pass proves everything again.
+  Rules of the record: a later release opens every earlier body; a new field is optional and absent reads as none; no field changes
+  meaning without a new version and a new row. A body that fails any rule (an `out` row not of 4 members, a `lap` row not of 2, a
+  `held` row not of 10, a bad `secret`, a hash that does not match) is read as damaged as a whole, the damaged notice shows, and a
+  fresh pass rebuilds the state. Sample: `g12-upgrade/rc4-device.json`, the first wallet's state, with a row in each of `rsv`, `out`,
+  `lap`, `held` and `pend`, made by the rc4 writer (`LedgerStore.save`); the rc1 to rc3 files hold the earlier bodies.
+- `current.txt` holds the id of the wallet last shown. It is a random id and nothing else, and has no version.
+
+The restore constants (`m/44'/0'/0'`, chains 0 and 1, P2PKH, compressed keys, address version `0x00`, gap limit 20,
+the path line) cannot be changed by any entry here.
+
+## State that is rebuilt, never trusted
+
+These files are not formats a later release must open: each is thrown away and re-fetched or rebuilt when it is missing,
+damaged or of another version. They sit in the same private files folder as the vault (so under the same backup exclusions,
+see `ManifestTest` and `ScanStorageTest`) and hold no key, no word and no xpub. The scan state is not here: it is a frozen,
+additive record, listed under "On-device formats" (2026-12-18).
+
 - `headers/<network>-older-<start>`: one segment of up to 1,000 headers below the checkpoint pack, 80 bytes each, kept so it is not fetched
   at every start; per network, not per wallet (an erased wallet leaves them). Read back through the same check against the shipped
   ladder as a fetched one; a file that fails it is fetched again. At most 64.
@@ -274,6 +304,7 @@ Removed 2026-12-05, because only the two test phones ever ran a build that wrote
 | `g6-storage.json` | `d917422adfe74f2d7826a9c86b19452dc01e7bf2ae1c0fec9c2d9b05f0b3e2cb` | 2026-12-05 | Changed (only the two test phones ever ran an earlier build, so the formats of those builds are no longer read): samples S1 to S3 (`lock.json` version 1, seeds with `wrapKey` v2) and the throttle counter sample P1 (version 1) were removed. S4 to S6 and P2 and the sealed record samples are byte for byte what they were. |
 | `g6-storage.json` | `c08b9e36ff4f21dcc2be04a03aa355881d4321a227f1882ac8475ee99b316894` | 2026-12-09 | Changed (the saved address book and transaction notes are sealed records): added samples R6 and R7 (`settings/addressbook`, `settings/txnotes`, version 1). Nothing before it changes, byte for byte. |
 | `g6-storage.json` | `bf84d85cd3550f8ba06ce3bb132b68e17a6fea36811db9a7e8f4905601820a20` | 2026-12-10 | Changed (the frozen coins are a sealed per-wallet record): added sample R8 (`frozen coins` version 1). Nothing before it changes, byte for byte. |
+| `g6-storage.json` | `f3771101e0d6c468cf2bbde0c4d2c28018417fa9924c864042f3003eb9790236` | 2026-12-21 | Changed (the typed rate of each of several currencies, so a new `settings/fiat` version): added sample S7 (`settings/fiat` version 2). Nothing before it changes, byte for byte. |
 | `g11-sheet-page.json` | `377e35fe629d28077b062a75ac247f544f9e3221f9ba7ad346dfc360b35e2e8e` | 2026-12-05 | Entered as frozen (2026-12-05: every paper backup page is individually marked, so copies and pages can be told apart and a swapped or altered page is spotted). The Print ID of a print job (SHA-256 of `simplysats/print-id/v1`, the wallet seal code or `none`, the UTC time to the second and 8 random bytes, 8 characters shown XXXX-XXXX) and the page seal of every page (Inkan kind `sheet page/v1`, data `print=XXXX-XXXX|page=n|of=m|wallet=ref`) for the 10 wallets of `g6-seals.json`, with fixed times and bytes. No word, key or secret is an input and nothing is stored. Made by `generators/gen_g11_sheet_page.py` with hashlib only; `PrintIdTest` reproduces every value through the app code. |
 | `g11-sheet-page.json` | `526cbfeeb80c0e0dd2cb593220a556a41e66d2445c70f723d9c2425ca1001f9e` | 2026-12-05 | Changed (2026-12-05, Print ID wording: every paper backup page is individually marked). A receive card prints no wallet seal and goes to payers, so its Print ID and page seal use `wallet=none` for every wallet: new list `receive_cards` (10 vectors). Every page seal vector now carries `pixels_sha256`, the SHA-256 of the 128x128x3 pixels the Inkan engine draws for kind `sheet page/v1`, because the picture depends on the kind; made by `gradle :core:writeG11Pixels` and the second step of `generators/gen_g11_sheet_page.py`. The header gained `print_id_text`, `receive_card` and `pixels`. Every `prints` and `extra_pages` vector is unchanged (same Print IDs, anchors and short codes). |
 | `g11-sheet-page.json` | `90b1a1eb86c5442745d700f02ddeedc150fef86872d8c5b39b218095477350af` | 2026-12-05 | Changed (2026-12-05: the paper page seal is not yet released, so it takes a short namespaced Inkan kind that follows the BRC-145 `namespace:name[@tier]` form and asks the least typing in the Inkan Checker). Kind `sheet page/v1` becomes `ss:page` (namespace `ss` is SimplySats, default tier, no suffix; a later change to the derivation gets a new kind such as `ss:page2`, never an in-place change). Data `print=XXXX-XXXX\|page=n\|of=m\|wallet=ref` becomes `ID\|n\|m\|ref`: the 8 Print ID characters without the hyphen, decimal page and count, and the 16 lower-case hex characters after `ik1` or `-` for none. The Print ID derivation, every Print ID and every printed label are unchanged; every page seal data string, anchor, short code and pixel hash changed. Made by `generators/gen_g11_sheet_page.py` and `gradle :core:writeG11Pixels`. |
@@ -289,3 +320,49 @@ Removed 2026-12-05, because only the two test phones ever ran a build that wrote
 | `g3-recovery-string-parsing.json` | `6530f45830eaa240b3bfd1c3e594062505a94fb933251850ac43033d88648798` | 2026-12-06 | Wording only: process wording removed from the notes; vectors unchanged. Every data field is byte-identical to the previous version (checked by comparing the parsed JSON of the old and new file with the prose fields removed). |
 | `g11-sheet-page.json` | `e6b31de12881e1a6255f43c6b62a00a4962e2fb20f6b7dbd482ebb507ef7a3b2` | 2026-12-06 | Wording only: process wording removed from the notes; vectors unchanged. Every data field is byte-identical to the previous version (checked by comparing the parsed JSON of the old and new file with the prose fields removed). |
 | `g1-simplysats-wallets.json` | `e4f5c5d59f469f0f9f351fd57b37584f298516c502b0a7f5dffb30a3f481455a` | 2026-12-06 | Wording only: the header `rule` says a wallet can be extended to 25 addresses per chain, since the file holds 5. Every data field is byte-identical to the previous version. |
+| `g12-upgrade/rc1-tag-device.json` | `c41a375e160c6b123e0834b79ce97d265f75a4cf0925cde7f52ee7949371f191` | 2026-12-18 | Entered as frozen (upgrade chain): the whole private files folder as rc1 at its tag (0.1.0-rc1) writes it, from the maker test of that source (`Rc1FixtureMakerTest`) run in a scratch worktree. Same contents as `rc1-device.json`; read by `UpgradeChainTest`. |
+| `g12-upgrade/rc1-tag-backup.age` | `3673a2959f65ee3a996eb9e18c4379651161d91bd3607945e2202e6c0654bad4` | 2026-12-18 | Entered as frozen (upgrade chain): the backup file of the same three wallets as rc1 at its tag (0.1.0-rc1) writes it. Read by `UpgradeChainTest`. |
+| `g12-upgrade/rc2-device.json` | `8fafafbf5a0104d9c428c8aa42d84b4f3e1906eba4c74c96e8abe1f1ba0f54b6` | 2026-12-18 | Entered as frozen (upgrade chain): the whole private files folder as rc2 (source commit 61d9daa8) writes it, from the maker test of that source (`Rc1FixtureMakerTest`) run in a scratch worktree. Same contents as `rc1-device.json`; read by `UpgradeChainTest`. |
+| `g12-upgrade/rc2-backup.age` | `f441c09b1f2a6a203d48c708cf7d675665e05210327cdd77d5385cbcf56faa68` | 2026-12-18 | Entered as frozen (upgrade chain): the backup file of the same three wallets as rc2 (source commit 61d9daa8) writes it. Read by `UpgradeChainTest`. |
+| `g12-upgrade/rc3-device.json` | `423904b69f62a666a303ff42c0cc8123599cd66be927ebf86f0414bd28b52466` | 2026-12-18 | Entered as frozen (upgrade chain): the whole private files folder as rc3 (source commit 345f311e) writes it, from the maker test of that source (`Rc1FixtureMakerTest`) run in a scratch worktree. Same contents as `rc1-device.json`; read by `UpgradeChainTest`. |
+| `g12-upgrade/rc3-backup.age` | `12b6de41f1dfd464c4a5a90e2fa41e3171c9f81fce2351ae41c92a5b09edd951` | 2026-12-18 | Entered as frozen (upgrade chain): the backup file of the same three wallets as rc3 (source commit 345f311e) writes it. Read by `UpgradeChainTest`. |
+| `g12-upgrade/rc4-device.json` | `765afd4f1566e747e83d9124c80aa03899a2b4ac78da95a1c2131dabb9ca5ab6` | 2026-12-18 | Entered as frozen (Q16, before the rc4 tag): the whole private files folder as the rc4 writers make it (`Rc4FixtureMakerTest`: the vault, the sealed stores and `LedgerStore.save`, nothing typed by hand). Beside the rc1 contents: the address book, the transaction notes, the frozen coins, and a scan state with a row in each of `rsv`, `out`, `lap`, `held` and `pend` and `rp` set. Read by `UpgradeChainTest`. |
+| `g12-upgrade/rc4-backup.age` | `27669126567b669485ed9a4dd8995f80905119f1d2c53d8b546b1cf96aa6614c` | 2026-12-18 | Entered as frozen (Q16): the encrypted backup file version 2 as the rc4 export writes it, carrying `address_book`, `tx_notes` and `frozen_coins`. Read by `UpgradeChainTest`. |
+
+## Vendored vectors and past release records
+
+Hashed since 2026-12-18 (sweep 1). `StorageGoldTest` fails if a file here changed, if a vendored Inkan vector or a file under `releases/<version>/` has no line, or if a line names a file that is gone. A change needs a dated decision, as for any gold file.
+
+| File | SHA-256 | Date | Decision |
+|---|---|---|---|
+| `inkan/src/test/resources/test-vectors/LICENSE` | `54bbd2e4ccf4906ec6b96a709e32e4d022e987221eeff27fd5fc3b862c992e33` | 2026-12-18 | Vendored Inkan test vector, entered as frozen. |
+| `inkan/src/test/resources/test-vectors/canary-vectors.json` | `9a0064615a4f56a9888f8c30cfa735da71bdb687da149d3ccd76ab822085cf02` | 2026-12-18 | Vendored Inkan test vector, entered as frozen. |
+| `inkan/src/test/resources/test-vectors/fingerprint-vectors.json` | `f32b6ad53cc6908a8c6d61fff4d27196699a6e303f99ad2e2eccaa8480d244f1` | 2026-12-18 | Vendored Inkan test vector, entered as frozen. |
+| `inkan/src/test/resources/test-vectors/normalization-vectors.json` | `3e9630946e2274a67d11fa52167eba13e0c34993a46458111640d4cc26503f67` | 2026-12-18 | Vendored Inkan test vector, entered as frozen. |
+| `inkan/src/test/resources/test-vectors/png-profile-vectors.json` | `e85e37ce6fecd7cac3d4a8466cddaf62243f28723f0914e0e643cced20822c91` | 2026-12-18 | Vendored Inkan test vector, entered as frozen. |
+| `inkan/src/test/resources/test-vectors/seal-v3-coverage-vectors.json` | `6a7304b25c1a7f27e3006627c6889f1660ceefeaaa82bca21d829e641a8c29a8` | 2026-12-18 | Vendored Inkan test vector, entered as frozen. |
+| `inkan/src/test/resources/test-vectors/seal-v3-tables.json` | `441881915ddf6c213dadac507d714b57068e0f6bb0a6f6070acd3fb924dcdf4b` | 2026-12-18 | Vendored Inkan test vector, entered as frozen. |
+| `inkan/src/test/resources/test-vectors/seal-v3-vectors.json` | `547829677a37104f62f3c1e6515d5dcc9d1b6e71a9a107715a8db3b81b4bffa0` | 2026-12-18 | Vendored Inkan test vector, entered as frozen. |
+| `inkan/src/test/resources/test-vectors/unicode-vectors.json` | `27804e11266dde04706c4be5edb6c12f8dd953bc08e6a2fc8c2afebdc2f759f5` | 2026-12-18 | Vendored Inkan test vector, entered as frozen. |
+| `inkan/src/test/resources/test-vectors/vectors.json` | `e3e0b171ade2dbf3330c916604fb7fbc5786b495fe3dc6556a5939656f82a5e0` | 2026-12-18 | Vendored Inkan test vector, entered as frozen. |
+| `releases/0.1.0-rc1/RELEASE.txt` | `d3babb161fa04ef5f7be1cbd2d89971af1f4d8d4552ea829171432745c760b0f` | 2026-12-18 | Past release record, entered as frozen. |
+| `releases/0.1.0-rc1/SHA256SUMS` | `88888242acc28410a6bd7fee2dd0312e39216228729df434c932d9436a0a3365` | 2026-12-18 | Past release record, entered as frozen. |
+| `releases/0.1.0-rc1/signing-certificate.sha256.txt` | `d38ea263bc2d56314dde196733f2958d5a9448b53c020c622b5ee57a661308af` | 2026-12-18 | Past release record, entered as frozen. |
+| `releases/0.1.0-rc1/simplysats-emulator-x86_64.apk.inkan.json` | `4999c19d3bb7d1272677af3503f6cf643f75ef2deef67e9de748301acf0f426a` | 2026-12-18 | Past release record, entered as frozen. |
+| `releases/0.1.0-rc1/simplysats-emulator-x86_64.apk.inkan.png` | `f87801b70a5047dd34a73984c7bdff716dfabde31ab9b6f08cf8edc455969820` | 2026-12-18 | Past release record, entered as frozen. |
+| `releases/0.1.0-rc1/simplysats-universal.apk.inkan.json` | `cdc3b5ebf144b56ff61f80d8c6db1c7904947c186e2732aa8be4677b02e28046` | 2026-12-18 | Past release record, entered as frozen. |
+| `releases/0.1.0-rc1/simplysats-universal.apk.inkan.png` | `f8b5bfb947575c011b228e00a0d46f1b9dce8f50a383da5893cc772914fc11f0` | 2026-12-18 | Past release record, entered as frozen. |
+| `releases/0.1.0-rc2/RELEASE.txt` | `40517cdd596e1ddf01aecd17ed4886521f1e4c268c458f534d02611fc4c35344` | 2026-12-18 | Past release record, entered as frozen. |
+| `releases/0.1.0-rc2/SHA256SUMS` | `dbb88fa60c6b0a7f4782dbd2789e48c6f672d0b363702c3f410b6a25188038d9` | 2026-12-18 | Past release record, entered as frozen. |
+| `releases/0.1.0-rc2/signing-certificate.sha256.txt` | `d38ea263bc2d56314dde196733f2958d5a9448b53c020c622b5ee57a661308af` | 2026-12-18 | Past release record, entered as frozen. |
+| `releases/0.1.0-rc2/simplysats-emulator-x86_64.apk.inkan.json` | `2ae97dd04e7de446b88876536742852c4d66b488c30eca054b904be68d839522` | 2026-12-18 | Past release record, entered as frozen. |
+| `releases/0.1.0-rc2/simplysats-emulator-x86_64.apk.inkan.png` | `c530245c05e045ab4b522917bf8075d78a765dc2f3fe913a3ef658eecc21b674` | 2026-12-18 | Past release record, entered as frozen. |
+| `releases/0.1.0-rc2/simplysats-universal.apk.inkan.json` | `a64b54a9dddebfd447b936c88456f2a0f4f259d49f9247480978c784db2ba66b` | 2026-12-18 | Past release record, entered as frozen. |
+| `releases/0.1.0-rc2/simplysats-universal.apk.inkan.png` | `7a736ce086161285578d4c58f9cdae34ac6b579c6f6fa8599cb9830961d74f6f` | 2026-12-18 | Past release record, entered as frozen. |
+| `releases/0.1.0-rc3/RELEASE.txt` | `93dded287ad75d459cb88e855401d086ef919d4b2bfb8005cda263b38818fa44` | 2026-12-18 | Past release record, entered as frozen. |
+| `releases/0.1.0-rc3/SHA256SUMS` | `1b1ccbb2ee333b5bac7f55b68e39737218025a87c2b14ed0582567bce91a8484` | 2026-12-18 | Past release record, entered as frozen. |
+| `releases/0.1.0-rc3/signing-certificate.sha256.txt` | `d38ea263bc2d56314dde196733f2958d5a9448b53c020c622b5ee57a661308af` | 2026-12-18 | Past release record, entered as frozen. |
+| `releases/0.1.0-rc3/simplysats-emulator-x86_64.apk.inkan.json` | `58d17f808f113c09a4adeeab687a9b8f6424f219bf8abe4618dc01f5bbb0351a` | 2026-12-18 | Past release record, entered as frozen. |
+| `releases/0.1.0-rc3/simplysats-emulator-x86_64.apk.inkan.png` | `47b3cf12d38790258734295ed424495367531756636a77157fb2dc72265ad702` | 2026-12-18 | Past release record, entered as frozen. |
+| `releases/0.1.0-rc3/simplysats-universal.apk.inkan.json` | `7a890835d482453e89bbfe3b0f2192ad9fe155eaca813cceb38e9c6235daaf9b` | 2026-12-18 | Past release record, entered as frozen. |
+| `releases/0.1.0-rc3/simplysats-universal.apk.inkan.png` | `3d351ab8d9efa85225328dd38d94904934bcaadcd3b1546ac5f714b37d9e996a` | 2026-12-18 | Past release record, entered as frozen. |

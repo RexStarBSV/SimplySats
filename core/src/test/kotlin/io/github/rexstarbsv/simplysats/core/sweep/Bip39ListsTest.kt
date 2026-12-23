@@ -155,7 +155,8 @@ class Bip39ListsTest {
                 assertTrue(rec.alsoReadAs.isEmpty())
                 assertEquals(if (e) en else fr, rec.list)
                 if (e && f) both++ else if (e) onlyEn++ else onlyFr++
-            } else {
+            } else if (io.github.rexstarbsv.simplysats.core.SeedOrigin.electrumKind(w.joinToString(" ")) == null) {
+                // a phrase that also carries an Electrum seed version is read as Electrum (or refused for its kind), not for its checksum
                 assertEquals(ImportKeys.Why.CHECKSUM, why(w.joinToString(" ")))
             }
         }
@@ -226,7 +227,7 @@ class Bip39ListsTest {
             assertEquals(1, r.alsoReadAs.size)
             assertEquals(italian.joinToString(" "), r.alsoReadAs[0].words)
             assertEquals(listOf(Bip39List.ITALIAN), r.alsoReadAs[0].lists)
-            val branches = ImportKeys.branches(r)
+            val branches = ImportKeys.branches(r).filter { it.group == ImportKeys.Group.BIP39 }
             assertTrue(branches.all { b -> b.list != null }, "every row is labelled when the input reads two ways")
             assertTrue(branches.any { b -> b.list == Bip39List.ENGLISH } && branches.any { b -> b.list == Bip39List.ITALIAN })
             assertEquals(branches.size, branches.map { it.label }.toSet().size, "labels are distinct")
@@ -257,6 +258,6 @@ class Bip39ListsTest {
         val rec = ImportKeys.parse(w) as ImportKeys.Recovery.Words
         assertEquals(Bip39List.ENGLISH, rec.list)
         assertTrue(rec.alsoReadAs.isEmpty())
-        assertTrue(ImportKeys.branches(rec).all { it.list == null && !it.label.contains("english") })
+        assertTrue(ImportKeys.branches(rec).filter { it.group == ImportKeys.Group.BIP39 }.all { it.list == null && !it.label.contains("english") })
     }
 }

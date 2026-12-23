@@ -1,0 +1,196 @@
+{
+ "about": "Custom fiat unit names. A name is accepted or refused whole. Rules: a currency code from the table (USD, eur, JPY) is refused in any case, with the hint to pick it from the list; 12 characters at most; visible letters of one left-to-right script plus single spaces, dots and hyphens; no digits; no invisible characters; at most two combining marks on a letter; after NFKC, case folding, look-alike folding and removing punctuation, spaces and digits it must not contain bsv, btc, bch, xbt or bitcoin, nor have sat, sats, satoshi or satoshis as the whole name or as a word.",
+ "accept": [
+  "gold oz",
+  "Kwacha",
+  "Gold",
+  "silver-oz",
+  "Dollar",
+  "Pesata",
+  "\u0417\u043e\u043b\u043e\u0442\u043e",
+  "\u30b4\u30fc\u30eb\u30c9",
+  "\u30e6\u30fc\u30ed",
+  "\u7c73\u30c9\u30eb",
+  "\u0930\u0941\u092a\u092f\u093e",
+  "Abchasien",
+  "g\u0301\u0302"
+ ],
+ "refuse": [
+  {
+   "name": "BTC",
+   "why": "coin word"
+  },
+  {
+   "name": "mBSV",
+   "why": "coin word inside"
+  },
+  {
+   "name": "B-SV",
+   "why": "coin word split by punctuation"
+  },
+  {
+   "name": "1000 BSV",
+   "why": "digits"
+  },
+  {
+   "name": "sats per",
+   "why": "satoshi word as a word"
+  },
+  {
+   "name": "bsv",
+   "why": "coin word"
+  },
+  {
+   "name": "Bitcoin",
+   "why": "coin word"
+  },
+  {
+   "name": "XBT",
+   "why": "coin word"
+  },
+  {
+   "name": "BCH",
+   "why": "coin word"
+  },
+  {
+   "name": "Sats",
+   "why": "satoshi word"
+  },
+  {
+   "name": "satoshi",
+   "why": "satoshi word"
+  },
+  {
+   "name": "\u0412\u0422\u0421",
+   "why": "Cyrillic look-alike of BTC"
+  },
+  {
+   "name": "\u0432\u0455\u0475",
+   "why": "Cyrillic look-alike that folds to a coin word"
+  },
+  {
+   "name": "\u05e9\u05e7\u05dc",
+   "why": "Hebrew: right to left"
+  },
+  {
+   "name": "\u0631\u064a\u0627\u0644",
+   "why": "Arabic: right to left"
+  },
+  {
+   "name": "\u3164",
+   "why": "Hangul filler, invisible"
+  },
+  {
+   "name": "gold\u200boz",
+   "why": "zero width space"
+  },
+  {
+   "name": "go\u3164ld",
+   "why": "invisible inside"
+  },
+  {
+   "name": "gold \u0430z",
+   "why": "mixed script (Latin and Cyrillic)"
+  },
+  {
+   "name": "",
+   "why": "empty"
+  },
+  {
+   "name": "   ",
+   "why": "blank"
+  },
+  {
+   "name": "abcdefghijklm",
+   "why": "13 characters"
+  },
+  {
+   "name": "-gold",
+   "why": "leading hyphen"
+  },
+  {
+   "name": "gold-",
+   "why": "trailing hyphen"
+  },
+  {
+   "name": "gold  oz",
+   "why": "double space"
+  },
+  {
+   "name": "gold2",
+   "why": "digit"
+  },
+  {
+   "name": "go_ld",
+   "why": "underscore"
+  },
+  {
+   "name": "\uff22\uff34\uff23",
+   "why": "fullwidth BTC"
+  },
+  {
+   "name": "B\u0160V",
+   "why": "accent folds to BSV"
+  },
+  {
+   "name": "\u0299s\u1d20",
+   "why": "small-capital letters"
+  },
+  {
+   "name": "\u0392\u03a4\u03f9",
+   "why": "Greek look-alike of BTC"
+  },
+  {
+   "name": "msat",
+   "why": "coin word with one extra letter"
+  },
+  {
+   "name": "\u0441\u0430\u0442\u043e\u0448\u0438",
+   "why": "satoshi in Cyrillic"
+  },
+  {
+   "name": "BSVs",
+   "why": "coin word with one extra letter"
+  },
+  {
+   "name": "\u30b5\u30c8\u30b7",
+   "why": "satoshi in katakana"
+  },
+  {
+   "name": "\u806a",
+   "why": "satoshi in Chinese"
+  },
+  {
+   "name": "\u0243tc",
+   "why": "stroke B folds to b"
+  },
+  {
+   "name": "\u00dfSV",
+   "why": "sharp s folds to b for this check"
+  },
+  {
+   "name": "\ua4d0\ua4e2\ua4e6",
+   "why": "Lisu look-alike of BSV"
+  },
+  {
+   "name": "g\u0301\u0301\u0301\u0301\u0301\u0301\u0301\u0301\u0301\u0301\u0301",
+   "why": "eleven combining marks"
+  },
+  {
+   "name": "g\u0301\u0302\u0303",
+   "why": "three combining marks"
+  },
+  {
+   "name": "USD",
+   "why": "a currency code in the table: pick it from the list"
+  },
+  {
+   "name": "eur",
+   "why": "a currency code in the table, in any case"
+  },
+  {
+   "name": " JPY ",
+   "why": "a currency code in the table, spaces trimmed"
+  }
+ ]
+}

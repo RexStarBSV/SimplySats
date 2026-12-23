@@ -66,6 +66,33 @@ class OwnWalletRefreshTest {
         } else check(s, release, t)
     }
 
+    @Test fun a_wipe_during_the_pass_wins_over_its_result_and_frees_the_form() {
+        val inPass = CountDownLatch(1)
+        val release = CountDownLatch(1)
+        val (s, _) = rig(Ledger(Notice.NONE, 0) { inPass.countDown(); release.await(10, TimeUnit.SECONDS) })
+        val d = s.ownDestinations().first()
+        val t = Thread { s.chooseOwnWallet(d); if (s.state.pendingOwnDestination != null) s.confirmOwnWallet() }
+        t.start()
+        if (!inPass.await(2, TimeUnit.SECONDS)) {
+            t.join()
+            val again = Thread { s.confirmOwnWallet() }
+            again.start()
+            assertTrue(inPass.await(5, TimeUnit.SECONDS))
+            wipeAndRelease(s, release, again)
+        } else wipeAndRelease(s, release, t)
+    }
+
+    private fun wipeAndRelease(s: SendViewModel, release: CountDownLatch, t: Thread) {
+        assertTrue(s.state.working)
+        s.wipe()
+        assertFalse(s.state.working, "the wipe frees the form")
+        release.countDown()
+        t.join(10_000)
+        assertEquals("", s.state.input, "the late pick wrote nothing after the wipe")
+        assertEquals(null, s.state.ownDestination)
+        assertFalse(s.state.working)
+    }
+
     private fun check(s: SendViewModel, release: CountDownLatch, t: Thread) {
         assertTrue(s.state.working, "Send is disabled while the pass runs")
         s.setInput("typed by hand")

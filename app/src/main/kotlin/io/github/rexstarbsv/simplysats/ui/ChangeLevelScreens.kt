@@ -11,6 +11,10 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
@@ -36,7 +40,7 @@ private fun levelError(e: LevelError?, waitSeconds: Int): String? = when (e) {
     LevelError.PASSPHRASE_EMPTY -> stringResource(R.string.error_passphrase_empty)
     LevelError.NEEDS_NEWER_ANDROID -> stringResource(R.string.cl_error_android)
     LevelError.SECRET_EMPTY, LevelError.WRONG_SECRET -> stringResource(R.string.error_password_wrong)
-    LevelError.THROTTLED -> stringResource(R.string.error_throttled, waitSeconds)
+    LevelError.THROTTLED -> pluralText(R.plurals.error_throttled, waitSeconds)
     LevelError.LOCK_WEAK -> stringResource(R.string.cl_error_lock_weak)
     LevelError.LOCK_MISMATCH -> stringResource(R.string.cl_error_lock_mismatch)
     LevelError.NOT_THIS_LEVEL -> stringResource(R.string.cl_error_not_this_level)
@@ -88,7 +92,7 @@ fun ChangeLevelScreen(vm: ChangeLevelViewModel, onFresh: () -> Unit, onDone: () 
     val offMain = rememberOffMain()
     val wallet = vm.wallet
     if (st.step == LevelStep.WORDS || st.working) KeepScreenOn()
-    ScreenScaffold(stringResource(R.string.cl_title), { if (!vm.back()) onBack() }, scroll = st.step != LevelStep.PAIR) {
+    ScreenScaffold(stringResource(R.string.cl_title), { if (!vm.back()) onBack() }, scroll = st.step != LevelStep.PAIR, cameraBar = st.step == LevelStep.PAIR && vm.pairing.observe().step == io.github.rexstarbsv.simplysats.core.vm.EnrolStep.SCAN) {
         when (st.step) {
             LevelStep.CHOOSE -> {
                 Body(stringResource(R.string.cl_choose_body, wallet.level.number))
@@ -108,10 +112,10 @@ fun ChangeLevelScreen(vm: ChangeLevelViewModel, onFresh: () -> Unit, onDone: () 
             }
             LevelStep.WORDS -> Words(vm, st)
             LevelStep.PAIR -> {
-                Body(stringResource(R.string.cl_pair_body))
+                if (vm.pairing.observe().step != io.github.rexstarbsv.simplysats.core.vm.EnrolStep.INVITE) Body(stringResource(R.string.cl_pair_body))
                 if (st.error == LevelError.WRONG_XPUB || st.error == LevelError.NOT_PROVEN) ErrorText(levelError(st.error, 0))
                 if (vm.pairing.observe().wrongWallet) ErrorText(stringResource(R.string.cl_error_wrong_wallet))
-                SignerEnrolScreen(vm.pairing)
+                SignerEnrolScreen(vm.pairing, showLabel = false, inviteNote = stringResource(R.string.cl_pair_short))
             }
             LevelStep.SECRET -> {
                 Body(stringResource(R.string.cl_secret_body))
@@ -130,14 +134,23 @@ fun ChangeLevelScreen(vm: ChangeLevelViewModel, onFresh: () -> Unit, onDone: () 
                     st.newSecretConfirm, { vm.setNewSecretConfirm(it) },
                     stringResource(if (pin) R.string.pin_again else R.string.password_again), password = !pin, numeric = pin,
                 )
-                Muted(stringResource(R.string.setup_password_hint_keys))
+                Muted(stringResource(R.string.setup_password_hint))
                 ErrorText(levelError(st.error, st.waitSeconds))
                 PinnedBottom { AppButton(stringResource(R.string.setup_strengthen_set), { offMain { vm.submitStronger() } }, Modifier.fillMaxWidth()) }
             }
             LevelStep.FRESH -> {
                 Body(stringResource(R.string.cl_fresh_body))
                 Body(stringResource(R.string.cl_fresh_steps))
-                PinnedBottom { AppButton(stringResource(R.string.cl_fresh_go), onFresh, Modifier.fillMaxWidth()) }
+                var unavailable by remember { mutableStateOf(false) }
+                val level3 = LocalLevel3.current
+                PinnedBottom { AppButton(stringResource(R.string.cl_fresh_go), { if (level3) onFresh() else unavailable = true }, Modifier.fillMaxWidth()) }
+                if (unavailable) {
+                    AlertDialog(
+                        onDismissRequest = { unavailable = false },
+                        text = { DialogColumn { Text(stringResource(R.string.not_available_here)) } },
+                        confirmButton = { QuietButton(stringResource(R.string.close), { unavailable = false }) },
+                    )
+                }
             }
             LevelStep.DONE -> {
                 val done = st.done
@@ -205,12 +218,11 @@ private fun Words(vm: ChangeLevelViewModel, st: LevelState) {
     st.typed.forEachIndexed { i, word ->
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             Text("${i + 1}.", Modifier.padding(end = 4.dp), color = MaterialTheme.colorScheme.onBackground)
-            AppField(word, { vm.setWord(i, it) }, stringResource(R.string.word_n, i + 1), modifier = Modifier.weight(1f), mono = true, kind = FieldKind.WORD)
+            AppField(word, { vm.setWord(i, it) }, stringResource(R.string.word_n, i + 1), modifier = Modifier.weight(1f), mono = true, kind = FieldKind.WORD, keepWhenHidden = true)
         }
-        val s = vm.suggestions(i)
-        if (s.isNotEmpty()) Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) { s.forEach { QuietButton(it, { vm.setWord(i, it) }) } }
+        WordSuggestions(vm.suggestions(i)) { vm.setWord(i, it) }
     }
-    if (st.usesPassphrase) AppField(st.typedPassphrase, { vm.setTypedPassphrase(it) }, stringResource(R.string.passphrase), password = true, kind = FieldKind.PASSPHRASE)
+    if (st.usesPassphrase) AppField(st.typedPassphrase, { vm.setTypedPassphrase(it) }, stringResource(R.string.passphrase), password = true, kind = FieldKind.PASSPHRASE, keepWhenHidden = true)
     ErrorText(levelError(st.error, st.waitSeconds))
     PinnedBottom { AppButton(stringResource(R.string.setup_gate_check), { vm.submitWords() }, Modifier.fillMaxWidth()) }
 }

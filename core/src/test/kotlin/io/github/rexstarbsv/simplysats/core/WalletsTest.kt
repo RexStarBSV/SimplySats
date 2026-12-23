@@ -198,6 +198,9 @@ class WalletsTest {
             val e = env(sdk)
             assertFalse(e.setup.keysAllowed)
             e.setup.chooseNew()
+            assertTrue(e.setup.state.keysRefusedHere, "said before anything is chosen")
+            assertEquals(ColdLevel.TWO, e.setup.state.level, "level 2 is already picked")
+            e.setup.setLevel(ColdLevel.ONE) // greyed out on screen; Next refuses it as well
             e.setup.nextFromOptions()
             assertEquals(SetupStep.NEW_OPTIONS, e.setup.state.step, "API $sdk")
             assertEquals(SetupError.KEYS_NEED_NEWER_ANDROID, e.setup.state.error)
@@ -216,6 +219,9 @@ class WalletsTest {
     fun onAndroid10AndOlderRestoreAtLevelOneIsRefused() {
         val e = env(29)
         e.setup.chooseRestore()
+        assertEquals(ColdLevel.TWO, e.setup.state.level, "level 2 is already picked")
+        assertTrue(e.setup.state.keysRefusedHere)
+        e.setup.setLevel(ColdLevel.ONE)
         e.setup.setWordCount(12)
         e.typeWords(PHRASE_12.split(" ")); e.setup.submitRestoreWords()
         assertEquals(SetupError.KEYS_NEED_NEWER_ANDROID, e.setup.state.error)
@@ -248,7 +254,10 @@ class WalletsTest {
         for (sdk in listOf(30, 34)) {
             val e = env(sdk)
             assertTrue(e.setup.keysAllowed)
-            e.setup.chooseNew(); e.setup.nextFromOptions()
+            e.setup.chooseNew()
+            assertFalse(e.setup.state.keysRefusedHere)
+            assertEquals(ColdLevel.ONE, e.setup.state.level)
+            e.setup.nextFromOptions()
             assertEquals(SetupStep.PASSPHRASE, e.setup.state.step, "API $sdk")
             assertNull(e.setup.state.error)
         }

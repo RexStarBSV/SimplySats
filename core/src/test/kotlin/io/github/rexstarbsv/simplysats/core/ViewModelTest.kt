@@ -132,6 +132,34 @@ class ViewModelTest {
     }
 
     @Test
+    fun anyAmountRequestIsThePlainAddressAndIsRemembered() {
+        val env = TestEnv(seeded = 1)
+        val store = io.github.rexstarbsv.simplysats.core.model.MemoryAnyAmountStore()
+        val settings = io.github.rexstarbsv.simplysats.core.vm.SettingsViewModel(env.services, anyAmountStore = store)
+        val home = HomeViewModel(env.services, settings)
+        val address = home.state.address!!.address
+        home.openRequest(); home.setRequestText("0.05")
+        home.setAnyAmount(true)
+        assertTrue(store.value)
+        assertEquals("", home.state.requestText); assertNull(home.state.requestSats)
+        home.confirmRequest()
+        assertTrue(home.state.presentOpen); assertTrue(home.state.requestAny); assertTrue(home.state.requesting)
+        assertEquals("bitcoin:$address", home.qrPayload)
+        home.closePresent(); home.openPresent()
+        assertTrue(home.state.presentOpen)
+        home.clearRequest()
+        assertFalse(home.state.requesting); assertFalse(home.state.presentOpen)
+        // Remembered: a fresh settings view model reads the choice back.
+        assertTrue(io.github.rexstarbsv.simplysats.core.vm.SettingsViewModel(env.services, anyAmountStore = store).state.anyAmount)
+        // Unticking brings the amount flow back.
+        home.openRequest(); home.setAnyAmount(false)
+        assertFalse(store.value); assertFalse(settings.state.anyAmount)
+        home.setRequestText("0.001"); home.confirmRequest()
+        assertTrue(home.state.presentOpen); assertFalse(home.state.requestAny)
+        assertTrue(home.qrPayload!!.endsWith("?amount=0.001"))
+    }
+
+    @Test
     fun homePickerSwitchesWallets() {
         val env = TestEnv(seeded = 2)
         val home = HomeViewModel(env.services, env.settings)

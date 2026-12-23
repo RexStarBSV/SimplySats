@@ -29,7 +29,7 @@ interface SealProvider {
 
 /** The word list used for autocomplete and validity checks while typing. */
 interface WordList {
-    fun suggest(prefix: String, limit: Int = 5): List<String>
+    fun suggest(prefix: String, limit: Int = 4): List<String>
     fun contains(word: String): Boolean
 }
 
@@ -48,6 +48,9 @@ sealed interface CommitResult {
     data object NeedsNewerAndroid : CommitResult
     data object NoLock : CommitResult
     data object Duplicate : CommitResult
+
+    /** The phone holds the most wallets it takes ([io.github.rexstarbsv.simplysats.core.vault.WalletLimit.MAX]); nothing was saved. */
+    data object WalletLimit : CommitResult
     data object WrongSecret : CommitResult
     data class Throttled(val waitSeconds: Int) : CommitResult
     data object Failed : CommitResult
@@ -67,18 +70,40 @@ enum class StorageProblem {
 
     /** The phone's secure storage did not answer. Nothing is lost; try again. */
     BUSY,
+
+    /** A wallet listed as damaged opens again, or could not be read just now: nothing was erased and the list was read again. */
+    CHANGED_NOW,
 }
 
 /** The network side of a wallet: the real network code implements it, a fixture stands in for it in tests. */
 interface WalletNetwork {
     /** The scan's figures, or null when the wallet's saved history cannot be read now: never a number then. */
     fun balance(id: String): Balance?
+
+    /** Whether [balance] of this wallet answers from memory now, so a screen may ask on its own thread without waiting for a read. */
+    fun balanceLoaded(id: String): Boolean = true
+
+    /** Runs [block] so that many wallets' saved histories are read with as few Keystore calls as possible. */
+    fun <T> batched(block: () -> T): T = block()
+
+    /** A wallet is about to be erased: what is held for it is dropped, a load under way finishes first, and none starts again. */
+    fun forget(id: String) {}
+
+    /** The erase of [id] did not go through: it may load again. */
+    fun unforget(id: String) {}
+
     fun route(): RouteState
     fun retryRoute()
 }
 
 interface WalletRepository : WalletNetwork {
     fun start(): StartResult
+
+    /** How many more wallets may be added (0 at or over the limit). Early notice only: the add itself is checked in the vault. */
+    fun walletRoom(): Int = Int.MAX_VALUE
+
+    /** Told how far the start check has got ([done] of [total] wallets), from the thread that runs [start]. Null stops it. */
+    fun startProgress(listener: ((done: Int, total: Int) -> Unit)?) {}
     fun wallets(): List<WalletInfo>
     fun currentId(): String?
     fun select(id: String)
@@ -224,11 +249,53 @@ sealed interface RevealResult {
     data class CannotOpen(val problem: StorageProblem) : RevealResult
 }
 
+/** A transaction of a batch that went out or may have: its place in the batch, its id, and the old coins it takes (`txid:vout`). */
+class BatchOut(val place: Int, val txid: String, val spends: List<String> = emptyList()) {
+    override fun toString(): String = "BatchOut($place)"
+}
+
+/**
+ * The destinations of one sweep batch: [entries] in address order, the first [holes] of them reserved addresses a former batch left unpaid.
+ * [usedBefore] are the receive indices already used, which the sender's order rule counts from.
+ */
+class ReceiveBatch(val entries: List<AddressEntry>, val holes: Int, val usedBefore: Set<Long> = emptySet(), val prefer: Set<Int> = emptySet()) {
+    val fresh: List<AddressEntry> get() = entries.drop(holes)
+    override fun toString(): String = "ReceiveBatch(${entries.size} addresses)"
+}
+
 interface AddressBook {
     fun receiveAddress(walletId: String): AddressEntry?
 
+    /** "Check again": lets the wallet's unfinished restore check run once more, now. Nothing else moves. */
+    fun checkAgain(walletId: String) {}
+
     /** Moves on by one inside the gap limit, or null when the limit is reached (or no address can be given). */
     fun nextAddress(walletId: String): AddressEntry?
+
+    /**
+     * The receive addresses a batch of [count] sweep transactions would pay, one each, in address order: the reserved ones nobody has paid
+     * yet first (lowest first), then new ones in a row. [count] may be any size, even past the gap limit, because every address of the
+     * batch is the destination of a transaction of that batch ([ReceiveBatch]); null when the wallet cannot give that many safely. Moves nothing.
+     */
+    fun peekReceive(walletId: String, count: Int, prefer: Set<Int> = emptySet()): ReceiveBatch? =
+        if (count == 1) receiveAddress(walletId)?.let { ReceiveBatch(listOf(it), 0) } else null
+
+    /** Reserved addresses whose hold ran out, each with the old coins (`txid:vout`) its sweep was to take: a batch sweeping any of them [peekReceive]s that address first, so the same group is paid to the same address. */
+    fun lapsedHolds(walletId: String): Map<Int, List<String>> = emptyMap()
+
+    /** Claims [batch] in one step; false (and nothing moved) when the wallet no longer gives the same addresses. The claim stays until a proven payment uses each address. */
+    fun reserveReceive(walletId: String, batch: ReceiveBatch): Boolean =
+        batch.entries.size == 1 && receiveAddress(walletId)?.index == batch.entries[0].index
+
+    /**
+     * What became of the transactions of [batch]: [sent] went out or may have (an answer was lost); their addresses are held back from every use
+     * until a proof settles them. [notOut] (places in its entries) certainly did not and will not be sent: their addresses are free to be paid
+     * by anyone or by the next batch. A place in neither stays held, as a Send again may still reach it.
+     */
+    fun batchSent(walletId: String, batch: ReceiveBatch, sent: List<BatchOut>, notOut: List<Int> = emptyList()) {}
+
+    /** Gives back the new addresses of a claim none of whose transactions went out, if the receive screen has not moved since. */
+    fun releaseReceive(walletId: String, batch: ReceiveBatch) {}
 
     /** The receive addresses given out and not yet proven paid, oldest first. At the limit these are the ones to reuse. */
     fun outstanding(walletId: String): List<AddressEntry> = emptyList()
@@ -393,7 +460,7 @@ sealed interface UnlockResult {
 }
 
 /**
- * The one lock of the app: a PIN (6 or more digits) or a password (8 or more characters), always set.
+ * The one lock of the app: a PIN (10 or more digits) or a password (8 or more characters), always set.
  * The fingerprint is an add-on that opens the screens and nothing else: the typed secret is needed after
  * a restart, after 5 failed fingerprint tries, and for showing words, erasing and changing the lock.
  */
@@ -406,14 +473,20 @@ interface AppLock {
     val hasSecureHardware: Boolean
     val fingerprintOn: Boolean
 
+    /** Counts the secrets and fingerprints accepted this run, so a late opening can tell that a newer one owns the session. */
+    val acceptances: Int get() = 0
+
     /** Whether the fingerprint button may be shown now (on, secret typed this run, fewer than 5 failures). */
     val fingerprintUsable: Boolean
 
     /**
-     * First setup only. Null when set, otherwise what is wrong with the secret. [forKeys]: the first wallet holds keys
-     * on the phone (level 1), so a PIN needs 10 digits, not 6.
+     * The secret typed last was right but falls short of [LockRules] (a lock made by an older version). The fingerprint is
+     * not offered, and the lock screen asks for a new secret, until the lock is changed.
      */
-    fun setSecret(kind: LockKind, secret: String, forKeys: Boolean = false): LockError?
+    val mustChange: Boolean
+
+    /** First setup only. Null when set, otherwise what is wrong with the secret (see [LockRules]). */
+    fun setSecret(kind: LockKind, secret: String): LockError?
     fun setPassword(password: String): Boolean = setSecret(LockKind.PASSWORD, password) == null
 
     /** Checks a typed secret. Wrong ones cost growing delays and nothing else. */
@@ -646,6 +719,12 @@ class Services(
     /** Signing and sending refuse through [copyGate]. */
     val send: SendPlanner = GuardedSend(send, copyGate)
     private val rawSend = send
+
+    /**
+     * Writes the automatic History note of a sweep transaction that went out, keyed by txid: [kind] says where it came from, [part] of
+     * [total] is 0 when the sweep was one transaction. Never overwrites a note the user wrote. The app sets it. Notes are kept on the phone and go into the encrypted backup file.
+     */
+    var autoNote: (txid: String, kind: io.github.rexstarbsv.simplysats.core.vm.NoteKind, part: Int, total: Int) -> Unit = { _, _, _, _ -> }
 
     /** The scan's notes and refresh. Set with [withLedger]; [NoLedger] (nothing to say) otherwise. */
     var ledger: LedgerView = NoLedger

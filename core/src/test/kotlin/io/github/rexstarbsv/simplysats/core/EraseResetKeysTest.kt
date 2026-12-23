@@ -39,7 +39,7 @@ class EraseResetKeysTest {
     }
 
     private fun newLockWithWallet(r: VaultRig): String {
-        assertIs<VaultOutcome.Done<Unit>>(r.vault.setLock(LockKind.PIN, pin, true))
+        assertIs<VaultOutcome.Done<Unit>>(r.vault.setLock(LockKind.PIN, pin))
         return add(r, "two")
     }
 

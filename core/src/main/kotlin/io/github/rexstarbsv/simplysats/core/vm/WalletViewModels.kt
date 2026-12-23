@@ -40,7 +40,7 @@ class BackupViewModel(private val s: Services) :
     val wordCount: Int get() = wallet.wordCount
 
     /** The words come out of the vault only for a typed PIN or password; the fingerprint is never enough here. */
-    fun unlock(secret: String) {
+    fun unlock(secret: String): Unit = work {
         when (val r = s.backup.reveal(wallet.id, secret)) {
             is RevealResult.Words -> update { it.copy(unlocked = true, words = r.words, error = null) }
             RevealResult.Wrong -> update { it.copy(error = UnlockError.WRONG) }
@@ -54,7 +54,10 @@ class BackupViewModel(private val s: Services) :
     fun hide() = update { BackupState(unlocked = !wallet.holdsWords) }
 
     /** The screen went off or the app left: the words go at once, not when the screen is next drawn. */
-    override fun wipe() = update { BackupState(unlocked = s.wallets.current()?.holdsWords != true) }
+    override fun wipe() {
+        markWiped()
+        reset(BackupState(unlocked = s.wallets.current()?.holdsWords != true))
+    }
 }
 
 enum class AddressTab { RECEIVE, CHANGE, UNSPENT }

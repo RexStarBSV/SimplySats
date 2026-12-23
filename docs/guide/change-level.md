@@ -135,6 +135,11 @@ this phone can spend.**
    digits); a weaker lock goes through the same Strengthen step as 2 to 1.
 4. The phone stores the words under the lock, removes the enrolment, and the wallet becomes level 1.
 
+### If you press Lock again during a change
+
+"Lock again" pressed while a lock change is already being applied does not stop it: the change still completes, because the
+new secret was typed twice and checked. The app stays locked either way.
+
 ### If something fails half way
 
 The words are deleted only after the new state is sealed in memory, and the phone repairs an unfinished move when the app

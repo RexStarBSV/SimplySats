@@ -156,12 +156,50 @@ class StorageGoldTest {
         file.writeText(pretty(out) + "\n")
     }
 
+    /**
+     * Adds the sample of the fiat record of several currencies (`settings/fiat` version 2, 2026-12-21): a vault whose lock key seals a
+     * rate for the US dollar, the yen and a unit of the user's own, with the yen shown. Nothing before it changes: the file as read is
+     * written back byte for byte first.
+     */
+    @Test
+    fun appendTheFiatBookSampleWhenAsked() {
+        if (System.getenv("SIMPLYSATS_WRITE_GOLD") != "1") return
+        val file = File(GoldFiles.dir(), "g6-storage.json")
+        val text = file.readText(Charsets.UTF_8)
+        val doc = JsonReader.parseObject(text)
+        assertEquals(text, pretty(doc) + "\n", "the writer must reproduce the existing file exactly before anything is added")
+        @Suppress("UNCHECKED_CAST")
+        val old = doc["snapshots"] as List<Map<String, Any?>>
+        if (old.any { (it["name"] as String).startsWith("S7 ") }) return
+        val day = java.time.LocalDate.of(2026, 12, 21)
+        val book = io.github.rexstarbsv.simplysats.core.model.FiatBook(
+            linkedMapOf(
+                "USD" to FiatRate("USD", java.math.BigDecimal("48.12345678"), day),
+                "JPY" to FiatRate("JPY", java.math.BigDecimal("7250.5"), day),
+                "CUSTOM" to FiatRate("gold oz", java.math.BigDecimal("0.004"), day),
+            ),
+            "JPY",
+        )
+        val s7 = snapshotOf(
+            "S7 settings/fiat version 2 (a rate for each of several currencies, sealed under the lock key), PIN of 10 digits, level 2 and watch-only", LockKind.PIN, "4829150731",
+            listOf(
+                Spec(PHRASE_24, "", "Paper", ColdLevel.TWO),
+                Spec(null, "", "Watch", ColdLevel.THREE, Keygen.account(PHRASE_12_B).xpub()),
+            ),
+            currentIndex = 0,
+            fiatBook = book,
+        )
+        val out = LinkedHashMap<String, Any?>(doc)
+        out["snapshots"] = old + s7
+        file.writeText(pretty(out) + "\n")
+    }
+
     private class Spec(
         val words: String?, val passphrase: String, val name: String, val level: ColdLevel, val xpub: String? = null,
         val signer: SignerEnrolment? = null,
     )
 
-    private fun snapshotOf(name: String, kind: LockKind, secret: String, specs: List<Spec>, currentIndex: Int, fiat: FiatRate? = null): Map<String, Any?> {
+    private fun snapshotOf(name: String, kind: LockKind, secret: String, specs: List<Spec>, currentIndex: Int, fiat: FiatRate? = null, fiatBook: io.github.rexstarbsv.simplysats.core.model.FiatBook? = null): Map<String, Any?> {
         val rig = VaultRig(kdf = SeedPassphraseWrap.Params())
         assertIs<VaultOutcome.Done<Unit>>(rig.vault.setLock(kind, secret))
         val wallets = specs.map { s ->
@@ -185,6 +223,7 @@ class StorageGoldTest {
         }
         rig.vault.setCurrentId(wallets[currentIndex]["id"] as String)
         if (fiat != null) assertIs<VaultOutcome.Done<Unit>>(rig.vault.writeFiat(secret, fiat))
+        if (fiatBook != null) assertIs<VaultOutcome.Done<Unit>>(rig.vault.writeFiatBook(secret, fiatBook))
         return linkedMapOf(
             "name" to name,
             "formats" to linkedMapOf(
@@ -192,7 +231,8 @@ class StorageGoldTest {
                 "wallet.json envelope" to SealedFile.VERSION, "wallet.json contents" to Vault.META_VERSION,
             ).also { f ->
                 if (specs.any { it.signer != null }) f["signer.json"] = Vault.SIGNER_VERSION
-                if (fiat != null) f["settings/fiat"] = FiatRecord.VERSION
+                if (fiat != null) f["settings/fiat"] = 1
+                if (fiatBook != null) f["settings/fiat"] = FiatRecord.VERSION
             },
             "lock_kind" to kind.id,
             "secret" to secret,
@@ -200,7 +240,10 @@ class StorageGoldTest {
             "files" to rig.files.map.toSortedMap().mapValues { String(it.value, Charsets.UTF_8) },
             "current" to wallets[currentIndex]["id"],
             "wallets" to wallets,
-        ).also { m -> fiat?.let { m["fiat"] = linkedMapOf("code" to it.code, "rate" to it.ratePerBsv.toPlainString(), "date" to it.enteredOn.toString()) } }
+        ).also { m ->
+            fiat?.let { m["fiat"] = linkedMapOf("code" to it.code, "rate" to it.ratePerBsv.toPlainString(), "date" to it.enteredOn.toString()) }
+            fiatBook?.let { b -> m["fiat_book"] = linkedMapOf("selected" to b.selected, "rates" to b.rates.map { (k, r) -> linkedMapOf("key" to k, "code" to r.code, "rate" to r.ratePerBsv.toPlainString(), "date" to r.enteredOn.toString()) }) }
+        }
     }
 
     private fun pretty(v: Any?, indent: String = ""): String = when (v) {
@@ -275,16 +318,40 @@ class StorageGoldTest {
             val secret = snap["secret"] as String
             val got = (o.vault.readFiat(secret) as VaultOutcome.Done).value
             val want = snap["fiat"] as Map<*, *>?
+            val wantBook = snap["fiat_book"] as Map<*, *>?
+            if (wantBook != null) {
+                withRate++
+                val book = (o.vault.readFiatBook(secret) as VaultOutcome.Done).value
+                assertEquals(wantBook["selected"], book.selected)
+                @Suppress("UNCHECKED_CAST")
+                val rates = wantBook["rates"] as List<Map<String, Any?>>
+                assertEquals(rates.map { it["key"] }.toSet(), book.rates.keys)
+                for (r in rates) {
+                    val kept = book.rates.getValue(r["key"] as String)
+                    assertEquals(listOf(r["code"], r["rate"], r["date"]), listOf(kept.code, kept.ratePerBsv.toPlainString(), kept.enteredOn.toString()))
+                }
+                assertEquals(VaultOutcome.WrongSecret, o.vault.readFiatBook(secret + "x"))
+                assertEquals(FiatRecord.FILE_BYTES, o.files.read(FiatRecord.FILE)!!.size, snap["name"] as String)
+                continue
+            }
             if (want == null) {
                 assertNull(got, snap["name"] as String)
             } else {
                 withRate++
+                // a version 1 record is still read: its one rate becomes the book
+                val book = (o.vault.readFiatBook(secret) as VaultOutcome.Done).value
+                assertEquals(got, book.current)
+                assertEquals(1, book.rates.size)
+                // it was written again at the full size by that read, and still holds the rate
+                assertEquals(FiatRecord.FILE_BYTES, o.files.read(FiatRecord.FILE)!!.size, snap["name"] as String)
+                assertEquals(book, (o.vault.readFiatBook(secret) as VaultOutcome.Done).value)
+                continue
                 assertEquals(listOf(want["code"], want["rate"], want["date"]), listOf(got!!.code, got.ratePerBsv.toPlainString(), got.enteredOn.toString()))
                 assertEquals(VaultOutcome.WrongSecret, o.vault.readFiat(secret + "x"))
             }
             assertEquals(FiatRecord.FILE_BYTES, o.files.read(FiatRecord.FILE)!!.size, snap["name"] as String)
         }
-        assertEquals(1, withRate)
+        assertEquals(2, withRate)
     }
 
     @Test
@@ -425,16 +492,41 @@ class StorageGoldTest {
     private fun ledgerFormatRows(): Set<Pair<String, Int>> =
         tableRows("On-device formats").map { it[0] to it[1].toInt() }.toSet()
 
+    private fun sha256(f: java.io.File) = Hex.encode(MessageDigest.getInstance("SHA-256").digest(f.readBytes()))
+
+    /** Every frozen file of gold/ that no other check hashes: the top-level sets, the signer vectors and the upgrade samples. g9-backup has its own SHA256SUMS, held by BackupGoldTest. */
+    private fun goldFilesToHash(): List<java.io.File> {
+        val dir = GoldFiles.dir()
+        return dir.walkTopDown().filter { f ->
+            val rel = f.relativeTo(dir).path
+            f.isFile && !rel.startsWith("g9-backup") && !rel.startsWith("generators") && rel != "FORMAT-LEDGER.md" && rel != "GOLD.md" && !rel.endsWith("README.md")
+        }.sortedBy { it.relativeTo(dir).path }.toList()
+    }
+
     @Test
     fun everyGoldFileHasALedgerLineAndItsHashMatches() {
         val rows = tableRows("Gold files").groupBy { it[0] }
-        val files = GoldFiles.dir().listFiles { f -> f.name.endsWith(".json") }!!
-        assertTrue(files.size >= 14)
+        val files = goldFilesToHash()
+        assertTrue(files.size >= 20)
+        assertTrue(files.any { it.parentFile.name == "g10-signer" } && files.any { it.parentFile.name == "g12-upgrade" && it.extension == "age" })
         for (f in files) {
-            val latest = rows[f.name]?.last() ?: kotlin.test.fail("gold/${f.name} has no line in gold/FORMAT-LEDGER.md")
-            val sha = Hex.encode(MessageDigest.getInstance("SHA-256").digest(f.readBytes()))
-            assertEquals(sha, latest[1], "gold/${f.name} changed since its latest ledger line; a change needs a dated decision")
+            val rel = f.relativeTo(GoldFiles.dir()).path
+            val latest = rows[rel]?.last() ?: kotlin.test.fail("gold/$rel has no line in gold/FORMAT-LEDGER.md")
+            assertEquals(sha256(f), latest[1], "gold/$rel changed since its latest ledger line; a change needs a dated decision")
         }
+    }
+
+    @Test
+    fun theVendoredInkanVectorsAndThePastReleaseRecordsAreHashedInTheLedger() {
+        val root = GoldFiles.dir().parentFile
+        val rows = tableRows("Vendored vectors and past release records").associate { it[0] to it[1] }
+        val covered = listOf(java.io.File(root, "inkan/src/test/resources/test-vectors"), java.io.File(root, "releases"))
+        val files = covered.flatMap { d ->
+            d.walkTopDown().filter { f -> f.isFile && (d.name == "test-vectors" || f.relativeTo(d).path.contains('/')) }.toList()
+        }.map { it.relativeTo(root).path }.sorted()
+        assertTrue(files.any { it.startsWith("inkan/") } && files.any { it.startsWith("releases/0.1.0-rc1/") })
+        assertEquals(files, rows.keys.sorted(), "a vendored vector or a release record has no ledger line, or a line names a file that is gone")
+        for ((path, sha) in rows) assertEquals(sha, sha256(java.io.File(root, path)), "$path changed since its ledger line; a change needs a dated decision")
     }
 
     @Test

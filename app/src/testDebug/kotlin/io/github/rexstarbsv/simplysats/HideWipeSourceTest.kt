@@ -29,13 +29,22 @@ class HideWipeSourceTest {
     fun onlyTheSetupWordAndPassphraseFieldsOptIn() {
         val optedIn = ui.listFiles()!!.filter { it.name.endsWith(".kt") && it.name != "Components.kt" && it.name != "PrivateField.kt" }
             .filter { it.readText().contains("keepWhenHidden = true") }.map { it.name }
-        assertEquals(listOf("SetupScreens.kt"), optedIn)
-        val lines = text("SetupScreens.kt").lines().filter { it.contains("keepWhenHidden = true") }
+        assertEquals(listOf("ChangeLevelScreens.kt", "SetupScreens.kt"), optedIn.sorted())
+        val lines = (text("SetupScreens.kt").lines() + text("ChangeLevelScreens.kt").lines()).filter { it.contains("keepWhenHidden = true") }
         assertTrue(lines.isNotEmpty())
         assertTrue(lines.all { it.contains("FieldKind.WORD") || it.contains("FieldKind.PASSPHRASE") })
         val setup = text("SetupScreens.kt")
         assertEquals("every passphrase field opts in", 0, Regex("FieldKind\\.PASSPHRASE\\)").findAll(setup).count())
         assertEquals(0, Regex("password = !pin, numeric = pin[^\\n]*keepWhenHidden").findAll(setup).count())
+    }
+
+    @Test
+    fun theChangeLevelWordsAndTwentyFifthWordSurviveARotation() {
+        val src = text("ChangeLevelScreens.kt")
+        val word = src.lines().single { it.contains("vm.setWord(i, it)") && it.contains("AppField(") }
+        assertTrue(word.contains("keepWhenHidden = true"))
+        val pass = src.lines().single { it.contains("vm.setTypedPassphrase(it)") && it.contains("AppField(") }
+        assertTrue(pass.contains("keepWhenHidden = true"))
     }
 
     @Test

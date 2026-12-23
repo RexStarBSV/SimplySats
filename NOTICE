@@ -90,6 +90,11 @@ copied from python-mnemonic (the Trezor project):
 
     Copyright (c) 2013 Pavol Rusnak, MIT licence
 
+core/src/main/resources/electrum-old-words.txt is the 1626-word list of Electrum 1.x, copied from Electrum's
+old_mnemonic.py (the same list is in ElectrumSV), used only to read an old Electrum phrase when importing:
+
+    Copyright (C) 2011 thomasv@gitorious, MIT licence
+
 The gold vectors in gold/ include test data used under their own licences:
 
   - python-mnemonic test vectors: MIT, Copyright (c) 2013-2016 Pavol Rusnak.

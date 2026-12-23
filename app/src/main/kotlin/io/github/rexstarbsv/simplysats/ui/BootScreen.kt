@@ -124,11 +124,16 @@ fun StartupIcon(frame: StartupFrame, colors: StartupColors.Set, modifier: Modifi
 @Composable
 fun BootScreen(holder: AppSession, animate: Boolean = rememberAnimationsOn()) {
     val st = holder.boot.observe()
+    // Retry and the erase run the start check again: off the main thread, one at a time
+    val offMain = rememberOffMain()
     val dark = MaterialTheme.colorScheme.background.luminance() < 0.5f
     val colors = StartupColors.of(dark)
     val cause = st.failed
     if (cause == null && !st.torStarting && !st.sharedKeysLeft) {
-        StartupPanel(rememberStartupFrame(animate), colors)
+        StartupPanel(
+            rememberStartupFrame(animate), colors,
+            if (st.showOpening && st.openingTotal > 0) stringResource(R.string.boot_opening_wallets, st.openingDone, st.openingTotal) else null,
+        )
     } else {
         Box(Modifier.fillMaxSize().background(colors.ground.opaque())) {
             CenteredScroll {
@@ -148,15 +153,15 @@ fun BootScreen(holder: AppSession, animate: Boolean = rememberAnimationsOn()) {
                     ),
                 )
                 if (st.sharedKeysLeft) PinnedBottom { AppButton(stringResource(R.string.erase_keys_continue), { holder.boot.continueAfterReset() }, Modifier.fillMaxWidth()) }
-                if (cause != null && st.unreadable != UnreadableKind.LOCK_RETRY) PinnedBottom { AppButton(stringResource(R.string.retry), { holder.boot.start() }, Modifier.fillMaxWidth()) }
+                if (cause != null && st.unreadable != UnreadableKind.LOCK_RETRY) PinnedBottom { AppButton(stringResource(R.string.retry), { offMain { holder.boot.start() } }, Modifier.fillMaxWidth()) }
                 if (cause == StartFailureCause.DATA_DAMAGED && st.unreadable != UnreadableKind.NONE && st.unreadable != UnreadableKind.LOCK_RETRY) {
                     val error = when (st.eraseError) {
                         UnlockError.WRONG -> stringResource(R.string.error_password_wrong)
-                        UnlockError.THROTTLED -> stringResource(R.string.error_throttled, st.waitSeconds)
+                        UnlockError.THROTTLED -> pluralText(R.plurals.error_throttled, st.waitSeconds)
                         UnlockError.STORAGE, UnlockError.UNAVAILABLE -> stringResource(R.string.error_storage_lost)
                         null -> null
                     }
-                    EraseUnreadable(st.unreadable == UnreadableKind.WALLETS_DAMAGED, error) { holder.boot.eraseUnreadable(it) }
+                    EraseUnreadable(st.unreadable == UnreadableKind.WALLETS_DAMAGED, error) { secret -> offMain { holder.boot.eraseUnreadable(secret) } }
                 }
             }
         }
@@ -164,7 +169,7 @@ fun BootScreen(holder: AppSession, animate: Boolean = rememberAnimationsOn()) {
 }
 
 @Composable
-internal fun StartupPanel(frame: StartupFrame, colors: StartupColors.Set) {
+internal fun StartupPanel(frame: StartupFrame, colors: StartupColors.Set, note: String? = null) {
     BoxWithConstraints(Modifier.fillMaxSize().background(colors.ground.opaque())) {
         val tile = 150.dp
         StartupIcon(frame, colors, Modifier.size(tile).align(Alignment.Center))
@@ -179,6 +184,7 @@ internal fun StartupPanel(frame: StartupFrame, colors: StartupColors.Set) {
         ) {
             Text(stringResource(R.string.app_name), style = MaterialTheme.typography.headlineLarge, color = MaterialTheme.colorScheme.onBackground)
             Muted(stringResource(R.string.tagline))
+            if (note != null) Muted(note)
         }
     }
 }

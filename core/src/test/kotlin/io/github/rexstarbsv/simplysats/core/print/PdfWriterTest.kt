@@ -107,6 +107,13 @@ class PdfWriterTest {
     }
 
     @Test
+    fun a_saved_pdf_carries_no_metadata_at_all() {
+        val text = String(PdfWriter.write(PrintSheets.standard(plain.input(), Paper.A4)), Charsets.ISO_8859_1)
+        listOf("/Info", "/Metadata", "/CreationDate", "/ModDate", "/Producer", "/Creator", "/Author", "/Title", "/Subject", "/Keywords", "/ID", "xpacket")
+            .forEach { assertFalse(text.contains(it), it) }
+    }
+
+    @Test
     fun the_same_model_gives_the_same_bytes_and_the_file_is_small() {
         val a = PdfWriter.write(PrintSheets.standard(plain.input(), Paper.A4))
         val b = PdfWriter.write(PrintSheets.standard(plain.input(), Paper.A4))

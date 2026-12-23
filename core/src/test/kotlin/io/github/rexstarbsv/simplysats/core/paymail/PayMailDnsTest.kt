@@ -227,14 +227,14 @@ class PayMailDnsTest {
     }
 
     @Test
-    fun `the built-in resolvers are Cloudflare, then Quad9, over https, all asked through Tor`() = NetRecorder.during { rec ->
-        assertEquals(listOf("https://cloudflare-dns.com", "https://dns.quad9.net"), DohSrvResolver.BUILT_IN.map { it.origin })
+    fun `the built-in resolvers are Quad9, then Cloudflare, over https, all asked through Tor`() = NetRecorder.during { rec ->
+        assertEquals(listOf("https://dns.quad9.net", "https://cloudflare-dns.com"), DohSrvResolver.BUILT_IN.map { it.origin })
         assertTrue(DohSrvResolver.BUILT_IN.all { it.path == "/dns-query" })
         PayMailRig(socksReplyForHost = noName, handler = host()).use { rig ->
             val client = PayMailClient(rig.transport, Random(3), srv = DohSrvResolver(rig.transport, Random(4)))
             // the fake relays every name to its one TLS host: no name here can pass for these, so both fail, in order
             assertEquals(PayMailProblem.DNS_LOOKUP_FAILED, problem(rig, client = client))
-            assertEquals(listOf(sub to 443, "cloudflare-dns.com" to 443, "dns.quad9.net" to 443), rig.socks.targets.map { it.second to it.third })
+            assertEquals(listOf(sub to 443, "dns.quad9.net" to 443, "cloudflare-dns.com" to 443), rig.socks.targets.map { it.second to it.third })
             assertTrue(rec.lookups.isEmpty(), "names looked up here: ${rec.lookups}")
         }
     }

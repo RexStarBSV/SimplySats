@@ -6,9 +6,13 @@ depends on where the keys are.
 ## Fill in the payment
 
 - **Where the money goes:** a BSV address, a `bitcoin:` link, or a PayMail name such as `name@example.com`. Paste or
-  type it.
-- **Amount:** in BSV or sats (switch with the unit). Type a dot for decimals, for example 0.5. Any comma is refused
-  ("Use a dot for decimals, for example 0.5. Do not use commas."), so an amount is never misread. **Send max** sends every
+  type it. To pay another of your own SimplySats wallets, tap **My wallets** instead: the app works out that wallet's
+  next receive address itself, so the address never passes through the clipboard, and the review names the
+  destination by its wallet name and seal. The app warns first that paying one of your wallets from another ties the
+  two together on the public record, for good.
+- **Amount:** in BSV or sats (switch with the unit). Type a point for decimals, for example 0.5. A comma is never a
+  decimal point; it is a thousands mark and is taken only when well formed (1,000 or 12,345,678.5). Any other comma
+  ("Use a point for decimals, for example 0.5. A comma can only group thousands, as in 1,000.") is refused, so an amount is never misread. **Send max** sends every
   proven coin, minus the fee.
 - Only **proven** coins are spent. Reported and immature amounts are never used, and neither are coins of 1 satoshi.
 - A payment smaller than 546 satoshis is refused: the network does not carry it.
@@ -127,8 +131,8 @@ instead: `handcash.io` points to `cloud.handcash.io` that way, and its own addre
 - SimplySats first asks the domain's own address, as for any PayMail name. Only when that gives no PayMail document (a
   404 or 410, a web page, an answer that is not JSON, an answer over the size limit, or a name Tor cannot resolve) does
   it look up the SRV record `_bsvalias._tcp.<domain>`. A domain that answers with a PayMail document is never looked up.
-- The lookup goes only through Tor, by DNS over HTTPS, to `cloudflare-dns.com` first, then to
-  `dns.quad9.net`; the second is asked only when the first could not be reached, was too slow, or gave an answer that
+- The lookup goes only through Tor, by DNS over HTTPS, to `dns.quad9.net` first, then to
+  `cloudflare-dns.com`; the second is asked only when the first could not be reached, was too slow, or gave an answer that
   was not valid. A resolver whose reply states no length (Quad9's does not) is read to the end of its connection, within the same size and time limits; a reply cut short is not valid. The system's resolver is never used and nothing goes out on the
   DNS port. With Tor off or in the mode that connects without Tor, no lookup is made and you are told so. A payment asked
   without Tor this once makes no lookup either, and gets the ordinary answer for the domain's own address.

@@ -121,20 +121,17 @@ class SetupTest {
         words.indices.forEach { s.setWord(it, words[it]) }
         s.submitGate()
         assertEquals(LockKind.PIN, s.state.lockKind)
-        // This wallet keeps keys on the phone, so the floor that applies is 10 and the answer says so
-        // at the first press. It used to answer "at least 6", contradicting the body text on the same
-        // screen, and 6 digits then drew the real refusal: two presses to learn one number (C10).
+        // One floor for every wallet: 10 digits. The answer says so at the first press.
         s.setPassword("12345"); s.setPasswordConfirm("12345"); s.submitPassword()
-        assertEquals(SetupError.PIN_SHORT_KEYS, s.state.error)
+        assertEquals(SetupError.PIN_SHORT, s.state.error)
         s.setPassword("12345a"); s.setPasswordConfirm("12345a"); s.submitPassword()
         assertEquals(SetupError.PIN_NOT_DIGITS, s.state.error)
         s.setPassword("123456"); s.setPasswordConfirm("123456"); s.submitPassword()
-        assertEquals(SetupError.PIN_SHORT_KEYS, s.state.error)
-        // the 6-digit floor is still the rule for a lock that guards no keys
-        assertEquals(LockError.PIN_TOO_SHORT, LockRules.check(LockKind.PIN, "12345", forKeys = false))
-        assertNull(LockRules.check(LockKind.PIN, "135790", forKeys = false))
+        assertEquals(SetupError.PIN_SHORT, s.state.error)
+        assertEquals(LockError.PIN_TOO_SHORT, LockRules.check(LockKind.PIN, "12345"))
+        assertEquals(LockError.PIN_TOO_SHORT, LockRules.check(LockKind.PIN, "135790"))
         s.setPassword("123456789"); s.setPasswordConfirm("123456789"); s.submitPassword()
-        assertEquals(SetupError.PIN_SHORT_KEYS, s.state.error)
+        assertEquals(SetupError.PIN_SHORT, s.state.error)
         s.setPassword("1357902468"); s.setPasswordConfirm("1357902469"); s.submitPassword()
         assertEquals(SetupError.PASSWORD_MISMATCH, s.state.error)
         s.setPasswordConfirm("1357902468"); s.submitPassword()
@@ -143,22 +140,25 @@ class SetupTest {
     }
 
     @Test
-    fun aSixDigitPinStillServesAWatchOnlyFirstRunButNotAKeyHoldingOne() {
+    fun aSixDigitPinIsRefusedForAWatchOnlyFirstRunToo() {
         val watch = TestEnv()
         watch.setup.chooseWatch()
         watch.setup.setXpub("xpub" + "A".repeat(40)); watch.setup.submitWatch()
         watch.setup.setPassword("135790"); watch.setup.setPasswordConfirm("135790"); watch.setup.submitPassword()
+        assertEquals(SetupError.PIN_SHORT, watch.setup.state.error)
+        assertTrue(!watch.setup.finished)
+        watch.setup.setPassword("1357902468"); watch.setup.setPasswordConfirm("1357902468"); watch.setup.submitPassword()
         assertTrue(watch.setup.finished)
         assertEquals(ColdLevel.THREE, watch.backend.wallets().single().level)
-        assertEquals(LockRules.check(LockKind.PIN, "123456", forKeys = true), LockError.PIN_TOO_SHORT_FOR_KEYS)
-        assertNull(LockRules.check(LockKind.PIN, "1357902468", forKeys = true))
-        assertNull(LockRules.check(LockKind.PASSWORD, "tulip harbour 7", forKeys = true))
+        assertEquals(LockRules.check(LockKind.PIN, "123456"), LockError.PIN_TOO_SHORT)
+        assertNull(LockRules.check(LockKind.PIN, "1357902468"))
+        assertNull(LockRules.check(LockKind.PASSWORD, "tulip harbour 7"))
     }
 
     @Test
     fun aLevelOneWalletAfterAWeakLockAsksForAStrongerOneAndThenSaves() {
         val env = TestEnv()
-        env.lock.setSecret(LockKind.PIN, "135790")
+        env.lock.seedOlder(LockKind.PIN, "135790")
         val s = env.setup
         s.chooseNew(); s.nextFromOptions(); s.nextFromPassphrase(); s.nextFromWords()
         env.backend.words(s.state.walletId!!)!!.let { w -> w.indices.forEach { s.setWord(it, w[it]) } }
@@ -174,7 +174,7 @@ class SetupTest {
         assertEquals(SetupStep.STRENGTHEN, s.state.step)
         s.setPassword("1234567"); s.setPasswordConfirm("1234567"); s.setLockKind(LockKind.PIN)
         s.setPassword("1234567"); s.setPasswordConfirm("1234567"); s.submitStronger()
-        assertEquals(SetupError.PIN_SHORT_KEYS, s.state.error)
+        assertEquals(SetupError.PIN_SHORT, s.state.error)
         s.setLockKind(LockKind.PASSWORD)
         s.setPassword("a strong password"); s.setPasswordConfirm("a strong password"); s.submitStronger()
         assertTrue(s.finished, "ended at ${s.state.step} with ${s.state.error}")
@@ -192,7 +192,7 @@ class SetupTest {
         words.indices.forEach { s.setWord(it, words[it]) }
         s.submitGate()
         assertEquals(SetupStep.PASSWORD, s.state.step)
-        s.setPassword("135790"); s.setPasswordConfirm("135790"); s.submitPassword()
+        s.setPassword("1357902468"); s.setPasswordConfirm("1357902468"); s.submitPassword()
         assertTrue(s.finished)
         assertNull(env.backend.words(id))
     }
@@ -254,7 +254,7 @@ class SetupTest {
         assertEquals(SetupError.XPUB_INVALID, s.state.error)
         s.setXpub("xpub" + "A".repeat(40)); s.submitWatch()
         assertEquals(SetupStep.PASSWORD, s.state.step)
-        s.setPassword("135790"); s.setPasswordConfirm("135790"); s.submitPassword()
+        s.setPassword("1357902468"); s.setPasswordConfirm("1357902468"); s.submitPassword()
         assertTrue(s.finished)
         assertEquals(ColdLevel.THREE, env.backend.wallets().single().level)
     }

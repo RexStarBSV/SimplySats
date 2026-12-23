@@ -189,7 +189,7 @@ class ImportKeysTest {
                 assertEquals(listOf(std), xpubs(PathKind.DEFAULT, true), id)
                 assertEquals(if (std != old) listOf(old) else emptyList(), xpubs(PathKind.DEFAULT, false), "$id: the old branch only where it differs")
             } else {
-                assertEquals(1, xpubs(PathKind.DEFAULT, true).size, "$id: the default account is scanned as well")
+                assertEquals(0, xpubs(PathKind.DEFAULT, true).size, "$id: a typed path is the only one scanned")
                 assertEquals(std, xpubs(PathKind.CUSTOM, true).single(), id)
                 if (std != old) assertEquals(old, xpubs(PathKind.CUSTOM, false).single(), id)
             }
@@ -198,11 +198,13 @@ class ImportKeysTest {
             val root = Bip32.fromSeed(seed)
             val handleSteps = ImportKeys.pathSteps("m/44'/145'/0'/2/0")
             val handles = branches.filter { it.path == PathKind.HANDLE }
-            assertEquals(Hex.encode(ImportKeys.derive(root, handleSteps, true).pubKey), Hex.encode(handles.first { it.standard }.node.pubKey), id)
             val oldHandle = ImportKeys.derive(root, handleSteps, false)
-            // Changed with N4: a custom path adds its own handle key (<custom>/2/0), so there can be two old handle keys.
+            // A typed path is the only one scanned, with its own handle key (<custom>/2/0); the default account's handle key is scanned with no path typed.
             val oldHandles = handles.filter { !it.standard }.map { Hex.encode(it.node.pubKey) }
-            if (Hex.encode(oldHandle.pubKey) != Hex.encode(handles.first { it.standard }.node.pubKey)) assertTrue(Hex.encode(oldHandle.pubKey) in oldHandles, "$id: the old handle key")
+            if (!customPath) {
+                assertEquals(Hex.encode(ImportKeys.derive(root, handleSteps, true).pubKey), Hex.encode(handles.first { it.standard }.node.pubKey), id)
+                if (Hex.encode(oldHandle.pubKey) != Hex.encode(handles.first { it.standard }.node.pubKey)) assertTrue(Hex.encode(oldHandle.pubKey) in oldHandles, "$id: the old handle key")
+            }
             if (customPath) {
                 for (standard in listOf(true, false)) {
                     val customHandle = Hex.encode(ImportKeys.account(rec, standard).child(2).child(0).pubKey)
@@ -231,9 +233,14 @@ class ImportKeysTest {
     }
 
     @Test
-    fun `a custom path adds its own account to the default one`() {
+    fun `a typed path is the only one scanned, and no path typed scans the three common ones`() {
         val branches = ImportKeys.branches(ImportKeys.parse("$words:m/44'/145'/5':"))
-        assertEquals(setOf(PathKind.DEFAULT, PathKind.HANDLE, PathKind.CUSTOM), branches.map { it.path }.toSet())
+        assertEquals(setOf(PathKind.HANDLE, PathKind.CUSTOM), branches.map { it.path }.toSet())
+        val all = ImportKeys.branches(ImportKeys.parse(words)).filter { it.standard }
+        assertEquals(listOf("m/44'/145'/0'", "m/44'/145'/0'", "m/44'/0'/0'", "m/44'/236'/0'"), all.map { it.pathText })
+        assertEquals(listOf(PathKind.DEFAULT, PathKind.HANDLE, PathKind.COMMON, PathKind.COMMON), all.map { it.path })
+        assertEquals(setOf("m/44'/0'/0'"), ImportKeys.branches(ImportKeys.parse("$words:m/44'/0'/0':")).filter { it.standard }.map { it.pathText }.toSet())
+        assertEquals(1, ImportKeys.branches(ImportKeys.parse(words)).map { it.label }.groupingBy { it }.eachCount().values.max())
         assertEquals(ImportKeys.account(ImportKeys.parse("$words:m/44'/145'/5':"), true).xpub(), branches.first { it.path == PathKind.CUSTOM && it.standard }.node.xpub())
         // m alone is the root key, and the default path as the custom one adds nothing
         assertTrue(ImportKeys.branches(ImportKeys.parse("$words:m:")).any { it.path == PathKind.CUSTOM })

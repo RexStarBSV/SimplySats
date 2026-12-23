@@ -33,8 +33,9 @@ seal     = HMAC-SHA256(Keystore key, "SimplySats-lock-seal-v2" || AAD || kind ||
 - Every guess needs this phone's Keystore (the HMAC), so a copy of the file cannot be attacked elsewhere.
 - `seal` needs no secret, so a lost Keystore key or a changed file is reported as damage (`KEY_UNAVAILABLE`, `DAMAGED`),
   never as a wrong secret, never counted, never delayed.
-- `kind` is `pin` or `password`. Floors (`LockRules`): PIN 6 digits or password 8 characters for watch-only wallets;
-  PIN 10 digits or password 8 characters once any level 1 wallet exists. At most 128 characters.
+- `kind` is `pin` or `password`. Floor (`LockRules`): PIN 10 digits or password 8 characters, for every wallet including watch-only. At most 128
+  characters. A lock written by an older version below that floor still opens the app; the lock screen then asks for a
+  new one before going on.
 - `fp` is the fingerprint add-on switch. The fingerprint opens screens only and never a key.
 
 Version 1 (Argon2id wrapping the lock key under the Keystore AES key `simplysats.lock.v1`) is no longer read: a file of that
@@ -89,7 +90,10 @@ whole vault for any phrase, seed, entropy, private key, xprv or 25th word in raw
 
 ## The fiat rate: `settings/fiat`
 
-Version 1 (2026-12-05). The user's own fiat rate, kept so it can be shown beside amounts (display only; nothing is fetched).
+Version 2 (2026-12-21) keeps a typed rate for each of several currencies (a frozen list of currencies, plus one unit of the user's own) and
+the one shown: a fixed size whatever it holds, the same seal, 16-byte slots in a frozen, append-only order (layout in
+`gold/FORMAT-LEDGER.md`, sample S7). A version 1 record is still read and carries over as one rate; a build that only knows version 1
+reads a version 2 record as no rate and opens normally. Version 1 (2026-12-05). The user's own fiat rate, kept so it can be shown beside amounts (display only; nothing is fetched).
 It is sealed under an HKDF-SHA256 subkey of the lock key (the 32 random bytes the PIN or password opens), with the same `SealedFile` AES-256-GCM seal
 the wallet files use. The file is a fixed 208 characters of Base64 (156 bytes: IV, 128 plain bytes, tag), written when the
 lock is set and always there after, so neither its presence nor its size shows whether a rate is kept. With no rate (never
@@ -97,14 +101,14 @@ set, or removed) it holds random bytes of the same length. A record that is miss
 under another key reads as no rate: never an error, never damage, never an erase offer. The lock key does not change when the
 PIN or password is changed, so a change keeps the record readable. The app can read or change it only with the typed PIN or
 password, and forgets it when it locks; after a fingerprint unlock it stays hidden until the secret is typed. It is not in the
-backup file. Details in `gold/FORMAT-LEDGER.md`, sample S6 in `gold/g6-storage.json`. Code: `core/vault/FiatRecord.kt`,
-`Vault.readFiat`, `Vault.writeFiat`. Tests: `FiatRecordTest`, `StorageGoldTest`.
+backup file. Details in `gold/FORMAT-LEDGER.md`, samples S6 and S7 in `gold/g6-storage.json`. Code: `core/vault/FiatRecord.kt`,
+`Vault.readFiat`, `Vault.writeFiat`, `Vault.readFiatBook`, `Vault.writeFiatBook`. Tests: `FiatRecordTest`, `StorageGoldTest`.
 
 ## Sealed records of use and history: `settings/throttle`, `settings/network`, `scan/<wallet id>/state`
 
 Version 1 (2026-12-05). What a person inspecting the phone could read about the wallet's history and use is sealed, with the
 mechanism of `settings/fiat` (`SealedFile` AES-256-GCM under an HKDF-SHA256 subkey) and a different root: a non-exportable Keystore
-HMAC key of this phone (`simplysats.seal.mac.v1`) instead of the lock key, because the app reads these before and while it is
+HMAC key of this phone (`simplysats.seal.mac.v1`; the unlock counters use their own, `simplysats.seal.throttle.v1`, released since rc1) instead of the lock key, because the app reads these before and while it is
 locked and a PIN is not available then. Each record has its own subkey (its path, with the wallet id for a scan state, is the
 HKDF info), a fixed plain size (throttle 128 bytes, network 16 KiB; scan state the smallest of 64 KiB and four times each step
 up to 16 MiB that holds it; a larger state is refused) and zero padding, so the file shows its size step and nothing else. A copy of the files is useless on another
@@ -113,18 +117,35 @@ Details, the migration order and the failure rules are in `gold/FORMAT-LEDGER.md
 (`sealed_records`). Code: `core/vault/DeviceSeal.kt`, `SealedThrottleStore.kt`, `net/NetworkStore.kt`, `ledger/LedgerState.kt`.
 Tests: `SealedTracesTest`, `StorageGoldTest`.
 
+## Scan state: a frozen, additive record
+
+**`scan/<wallet id>/state`** (sealed, see above) is a format every release opens. Line 1 `simplysats-scan-v1`, line 2 the SHA-256 of
+line 3, line 3 JSON `{"v":1,"kr","kc","cursor","seen","uc","done","viewed","secret","rp","pend","rep","held","coins","txs"}` and the
+optional `rsv`, `out` and `lap`:
+
+- `kr`, `kc`: the highest receive and change index paid by a proven transaction. `cursor`: where "New address" was moved to.
+  `seen`: the highest receive index seen paid by any transaction. `uc`: the used change indices. `done`: when the last complete
+  pass ended. `viewed`: when the history was last opened. `secret`: the spreader's random 32-byte key (not key material).
+- `rp`: 1 or 0, the restore-pending flag (the two-operator restore check has not completed since the wallet was kept). Absent reads as 0.
+- `pend`: payments sent that no complete pass has reported yet. `rep`: for each coin, the operators that listed its transaction.
+- `held`: coins proven earlier that the last complete pass could not re-check (txid, vout, sats, place, height, pin, when last
+  proven, why, immature flag).
+- `coins`, `txs`: the coins and transactions of the last complete pass, with their states and pins.
+- `rsv`: the receive indices claimed for a Keep apart batch and not yet proven paid.
+- `out`: the claimed indices whose sweep went out, may have, or is being sent. Rows of index, txid (null while it is being sent),
+  when it was handed over, and the old coins it takes (`txid:vout`). Such an index is held back from every use.
+- `lap`: the claimed indices whose hold ran out by age while their sweep's old coins were still unspent. Rows of index and those
+  coins. A later batch that sweeps any of them pays the same address again, so two old groups are never linked through one
+  address pair. Dropped when the address is proven paid or the coins are gone.
+
+`held`, `rep`, `rsv`, `out` and `lap` are additive: absent in older files, read as none. A body that breaks any rule (an `out`
+row not of 4 members, a `lap` row not of 2, a `held` row not of 10) is read as damaged as a whole; the damaged notice shows and a fresh
+pass rebuilds it. No xpub, no word. Samples: `gold/g12-upgrade/` (rc4 has a row in each of `rsv`, `out`, `lap`, `held` and `pend`).
+
 ## Rebuilt, never trusted
 
-Not formats a later release must open as plain files: the scan state is rebuilt by a fresh pass when it does not open or check,
-and the headers are re-checked on load.
+Not formats a later release must open as plain files: the headers are re-checked on load and the network choices fall back to defaults.
 
-- **`scan/<wallet id>/state`** (sealed, see above): line 1 `simplysats-scan-v1`, line 2 the SHA-256 of line 3, line 3 JSON
-  `{"v":1,"kr","kc","cursor","seen","uc","done","viewed","secret","pend","coins","txs","rp"}`: proven depths, the receive
-  cursor, the highest seen index, used change indices, the last complete pass, the spreader's random 32-byte key (not
-  key material), pending spends, the coins and transactions of the last complete pass with their states and pins, and the
-  restore-pending flag, and `"held"`: coins proven earlier that the last complete pass could not re-check (txid, vout, sats,
-  place, height, pin, when last proven, why, immature flag). `held` is absent in older files, which read as none. No xpub,
-  no word.
 - **`headers/<network>`**: accepted headers above the pack, 80 bytes each; re-checked on load. Public chain data, not sealed.
 - **`settings/network`** (sealed, see above): `{"v":1,"bridge":...}`, the minimum independent sources, the user's servers and
   "only mine". A record that does not open reads as the defaults and is kept beside before the next save.

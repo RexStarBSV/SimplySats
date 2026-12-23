@@ -21,45 +21,51 @@ enum class LockAction(val needsTypedSecret: Boolean) {
 class SessionLock(fingerprintOn: Boolean = false) {
     enum class Level { LOCKED, FINGERPRINT, SECRET }
 
-    var level: Level = Level.LOCKED
+    @Volatile var level: Level = Level.LOCKED
         private set
-    var fingerprintOn: Boolean = fingerprintOn
+    @Volatile var fingerprintOn: Boolean = fingerprintOn
         private set
-    private var secretTypedThisRun = false
-    private var fingerprintFails = 0
+    @Volatile private var secretTypedThisRun = false
+    @Volatile private var fingerprintFails = 0
+
+    /** How many times this run has accepted a secret or a fingerprint. A late opening relocks only when no newer acceptance happened. */
+    @Volatile var acceptances: Int = 0
+        private set
 
     val unlocked: Boolean get() = level != Level.LOCKED
 
     /** Whether the fingerprint button may be offered now. */
-    fun fingerprintUsable(): Boolean = fingerprintOn && secretTypedThisRun && fingerprintFails < MAX_FINGERPRINT_FAILS
+    @Synchronized fun fingerprintUsable(): Boolean = fingerprintOn && secretTypedThisRun && fingerprintFails < MAX_FINGERPRINT_FAILS
 
-    fun setFingerprintOn(on: Boolean) {
+    @Synchronized fun setFingerprintOn(on: Boolean) {
         fingerprintOn = on
         fingerprintFails = 0
     }
 
     /** The typed secret was right (checked by the vault). */
-    fun secretAccepted() {
+    @Synchronized fun secretAccepted() {
+        acceptances++
         level = Level.SECRET
         secretTypedThisRun = true
         fingerprintFails = 0
     }
 
     /** The fingerprint check passed. Returns false, and changes nothing, when it may not be used now. */
-    fun fingerprintAccepted(): Boolean {
+    @Synchronized fun fingerprintAccepted(): Boolean {
         if (!fingerprintUsable()) return false
+        acceptances++
         if (level == Level.LOCKED) level = Level.FINGERPRINT
         return true
     }
 
     /** A failed fingerprint try. Returns true when the fingerprint is now off until the secret is typed. */
-    fun fingerprintRejected(): Boolean {
+    @Synchronized fun fingerprintRejected(): Boolean {
         if (fingerprintFails < MAX_FINGERPRINT_FAILS) fingerprintFails++
         return fingerprintFails >= MAX_FINGERPRINT_FAILS
     }
 
     /** Back to the lock screen (the app went to the background). That the secret was typed this run stays true. */
-    fun relock() {
+    @Synchronized fun relock() {
         level = Level.LOCKED
     }
 

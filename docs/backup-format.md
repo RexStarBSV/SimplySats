@@ -113,8 +113,8 @@ and will not open the file. `gold/g9-backup/writer/w2-passphrase-unicode-n10.age
   A level 2 record also carries its word shape (next section) and restores as **level 2, able to spend from paper**. A level 3
   record, and a level 2 record from a file that has no word shape, restore **watching only, not spending**.
 - **Limits a writer stays inside.** A reader refuses the whole file (`BAD_JSON`) when the JSON nests deeper than 8 levels or holds
-  more than 58,500 values in total (sized to hold the largest valid record — the frozen-coins, notes and address-book
-  sections at their limits — so any file the app writes always decodes), unknown fields included. Names are at most 100 characters on read; the app keeps the first 40
+  more than 58,500 values in total (sized to hold the largest valid record, the frozen-coins, notes and address-book
+  sections at their limits, so any file the app writes always decodes), unknown fields included. Names are at most 100 characters on read; the app keeps the first 40
   (its own limit) when it restores a longer name. Attachment Base64 must be canonical (the unused trailing bits are zero).
 - **Versioning.** A reader ignores fields it does not know, within the limits above. A higher `version` is refused with a plain message ("made by a newer
   version of SimplySats"). A version is never redefined; a change is a new version.

@@ -26,9 +26,9 @@ import java.io.File
  *
  * What this does NOT do: it does not stop someone who can run code as the app (root, malware with root, a forensic exploit).
  * Such an attacker can read the lock file, and the delay does not apply to what they do next. The lock's check needs this phone's
- * Keystore HMAC key for every guess, which keeps that work on this phone and at the speed of its hardware, and a 6 digit PIN
- * (10^6 guesses) still gives that attacker hours to days, not cold-storage protection. That is why a wallet that keeps its words
- * on the phone asks for a password of 8 or more characters or a PIN of 10 or more digits. The counters are on this device only, sealed under a Keystore key that stays on it; a
+ * Keystore HMAC key for every guess, which keeps that work on this phone and at the speed of its hardware, and a short PIN
+ * (10^6 guesses for 6 digits) would still give that attacker hours to days, not cold-storage protection. That is why every wallet
+ * asks for a password of 8 or more characters or a PIN of 10 or more digits. The counters are on this device only, sealed under a Keystore key that stays on it; a
  * copy of the files taken off the phone cannot check a guess at all without the Keystore key.
  */
 object UnlockThrottle {

@@ -66,6 +66,11 @@ class WatchOnlyScan(
     /** The highest used index on each chain (receiving, change) from the last pass before a restart. */
     knownUsed: Pair<Long, Long> = -1L to -1L,
     private val nanoTime: () -> Long = System::nanoTime,
+    /**
+     * The highest receive index the wallet has claimed for a sweep batch (-1 for none): the search reaches [gap] past it too, so a
+     * payment after a stretch of unpaid claimed addresses is still found. The proven depth never moves for it.
+     */
+    private val searchFloor: () -> Long = { -1L },
     /** True when the pass should stop where it is (the app left the front): it then ends [Incomplete]. */
     private val cancelled: () -> Boolean = { false },
     /** Public keys to scan instead of an account (a paper key, a handle key): chain 0, index by position, all asked at once. */
@@ -230,6 +235,7 @@ class WatchOnlyScan(
         val limits = Limits()
         val usedAt = mapOf(WatchOnly.RECEIVE_CHAIN to HashSet<Long>(), WatchOnly.CHANGE_CHAIN to HashSet<Long>())
         val used = known.toMutableMap()                                // this pass's search: the indexer's word
+        used[WatchOnly.RECEIVE_CHAIN] = maxOf(used.getValue(WatchOnly.RECEIVE_CHAIN), searchFloor().coerceAtMost(MAX_INDEX))
         val asked = mutableMapOf(WatchOnly.RECEIVE_CHAIN to -1L, WatchOnly.CHANGE_CHAIN to -1L)
         val heights = LinkedHashMap<String, Int>()                     // txid -> the highest height a history gives it
         claims.clear()
@@ -575,7 +581,7 @@ class WatchOnlyScan(
         // dishonest or faulty indexer could keep a legitimate below-checkpoint transaction
         // unproven for the whole pass (review finding 5, 2026-12-15). It now does what the loop
         // above does with a header already held: mark that source and ask another, up to
-        // MAX_PROOF_TRIES in total. It still cannot accept a bad proof — every answer goes through
+        // MAX_PROOF_TRIES in total. It still cannot accept a bad proof, every answer goes through
         // Tsc.verify against the same header.
         while (!Tsc.verify(txid, proof!!, header)) {
             proofs.remove(txid); proofAsked.remove(txid); source.rejectProof(txid)

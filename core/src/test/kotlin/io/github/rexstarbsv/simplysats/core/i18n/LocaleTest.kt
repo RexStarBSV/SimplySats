@@ -120,7 +120,7 @@ class LocaleTest {
 
     @Test
     fun anyCommaInATypedAmountIsRefusedInEveryLocale() {
-        val typed = listOf("0,5", "1,000.25", "21,000,000", ",", "5,", ",5", "1,0")
+        val typed = listOf("0,5", ",", "5,", ",5", "1,0", "1,00,000", "1,5")
         inEveryLocale {
             for (t in typed) {
                 assertNull(Amounts.parse(t, AmountUnit.BSV), t)
@@ -141,7 +141,7 @@ class LocaleTest {
             Locale.setDefault(locale)
             val vm = SendViewModel(services, env.settings)
             vm.setInput("not an address")
-            vm.setAmount("0,5")
+            vm.setAmount("1,5")
             assertEquals(SendError.AMOUNT_COMMA, vm.state.error)
             vm.send()
             assertEquals(SendError.AMOUNT_COMMA, vm.state.error)
@@ -157,9 +157,13 @@ class LocaleTest {
     fun theRequestAmountFieldRefusesAComma() {
         val env = TestEnv(seeded = 1)
         val home = HomeViewModel(env.services, env.settings)
-        home.setRequestText("0,001")
+        home.setRequestText("1,001")
+        assertEquals(1_001L * Amounts.SATS_PER_BSV, home.state.requestSats)
+        home.setRequestText("1,5")
         assertTrue(home.state.requestComma)
         assertNull(home.state.requestSats)
+        home.setRequestText("0,001")
+        assertEquals(io.github.rexstarbsv.simplysats.core.model.AmountProblem.COMMA_USE, home.state.requestProblem)
         home.setRequestText("0.001")
         assertFalse(home.state.requestComma)
         assertEquals(100_000L, home.state.requestSats)
@@ -205,20 +209,15 @@ class LocaleTest {
     }
 
     @Test
-    fun amountsShownToPeopleFollowTheLocale() {
+    fun amountsAreWrittenTheSameWayInEveryLanguage() {
         val n = 123_456_789L
-        assertEquals("1.23456789", Amounts.formatShown(n, AmountUnit.BSV, Locale.forLanguageTag("en")))
-        assertEquals("1,23456789", Amounts.formatShown(n, AmountUnit.BSV, Locale.forLanguageTag("de")))
-        assertEquals("123.456.789", Amounts.formatShown(n, AmountUnit.SATS, Locale.forLanguageTag("de")))
-        assertEquals("123,456,789", Amounts.formatShown(n, AmountUnit.SATS, Locale.forLanguageTag("ja")))
-        assertEquals("123,456,789", Amounts.formatShown(n, AmountUnit.SATS, Locale.forLanguageTag("zh-CN")))
-        assertEquals("123.456.789", Amounts.formatShown(n, AmountUnit.SATS, Locale.forLanguageTag("pt-BR")))
-        assertEquals("-1,00000000", Amounts.formatShown(-100_000_000L, AmountUnit.BSV, Locale.forLanguageTag("es")))
-        val fr = Amounts.formatShown(n, AmountUnit.SATS, Locale.forLanguageTag("fr"))
-        assertEquals(listOf("123", "456", "789"), fr.split(Regex("\\s|\u202f|\u00a0")))
-        val ru = Amounts.formatShown(n, AmountUnit.BSV, Locale.forLanguageTag("ru"))
-        assertTrue(ru.endsWith(",23456789"), ru)
-        assertNotEquals(Amounts.format(n, AmountUnit.SATS), Amounts.formatShown(n, AmountUnit.SATS, Locale.forLanguageTag("de")))
+        for (tag in listOf("en", "de", "es", "fr", "ja", "pt-BR", "ru", "zh-CN")) {
+            val l = Locale.forLanguageTag(tag)
+            assertEquals("1.23456789", Amounts.formatShown(n, AmountUnit.BSV, l), tag)
+            assertEquals("123,456,789", Amounts.formatShown(n, AmountUnit.SATS, l), tag)
+            assertEquals("-1.00000000", Amounts.formatShown(-100_000_000L, AmountUnit.BSV, l), tag)
+            assertEquals("1,234,567", Amounts.groupShown(1_234_567L, l), tag)
+        }
     }
 
     @Test
@@ -391,5 +390,25 @@ class LocaleTest {
                 PdfWriter.write(doc)
             }
         }
+    }
+
+    @Test
+    fun aRequestTextFollowsTheUnitExactly() {
+        val env = TestEnv(seeded = 1)
+        val home = HomeViewModel(env.services, env.settings)
+        home.unitChanged(env.settings.state.unit)
+        home.setRequestText("1.5")
+        assertEquals(150_000_000L, home.state.requestSats)
+        env.settings.setUnit(AmountUnit.SATS)
+        home.unitChanged(AmountUnit.SATS)
+        assertEquals("150000000", home.state.requestText)
+        assertEquals(150_000_000L, home.state.requestSats)
+        env.settings.setUnit(AmountUnit.BSV)
+        home.unitChanged(AmountUnit.BSV)
+        assertEquals("1.50000000", home.state.requestText)
+        home.setRequestText("1,5")
+        env.settings.setUnit(AmountUnit.SATS)
+        home.unitChanged(AmountUnit.SATS)
+        assertEquals("", home.state.requestText)
     }
 }

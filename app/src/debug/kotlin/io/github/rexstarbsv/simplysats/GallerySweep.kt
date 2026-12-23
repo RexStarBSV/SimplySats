@@ -11,7 +11,13 @@ import io.github.rexstarbsv.simplysats.core.vm.ImportPhase
 import io.github.rexstarbsv.simplysats.core.vm.ImportState
 import io.github.rexstarbsv.simplysats.core.vm.LeftCoin
 import io.github.rexstarbsv.simplysats.core.vm.LeftWhy
+import io.github.rexstarbsv.simplysats.core.sweep.SweepBuilder
+import io.github.rexstarbsv.simplysats.core.vm.SweepChoice
 import io.github.rexstarbsv.simplysats.core.vm.SweepError
+import io.github.rexstarbsv.simplysats.core.vm.SweepLine
+import io.github.rexstarbsv.simplysats.core.vm.SweepReview
+import io.github.rexstarbsv.simplysats.core.vm.Unsent
+import io.github.rexstarbsv.simplysats.core.vm.UnsentWhy
 import io.github.rexstarbsv.simplysats.core.vm.SweepPhase
 import io.github.rexstarbsv.simplysats.core.vm.SweepState
 import io.github.rexstarbsv.simplysats.ui.ImportActions
@@ -27,11 +33,12 @@ object GallerySweep {
     private const val RECEIVE = "14PXoKd325b13Q8hH9MQqHhCEjtV9xjtHR"
     private const val PAPER = "1LqBGSKuX5yYUonjxT5qGfpUsXKYYWeabA"
     private const val PAPER_UNCOMPRESSED = "1EHNa6Q4Jz2uvNExL497mE43ikXhwF6kZm"
+    private const val SECOND = "1BvBMSEYstWetqTFn5Au4m4GFg7xJaNVN2"
     private const val TXID = "4a5e1e4baab89f3a32518a88c31bc87f618f76673e2cc77ab2127b7afdeda33b"
 
     val sweepStates = listOf(
         null, "passphrase", "wrong-passphrase", "damaged", "network", "decrypting", "looking", "no-coins", "only-reported",
-        "too-small", "review", "review-two", "review-warning", "sending", "unseen", "rejected", "done", "scan-permission",
+        "too-small", "review", "review-apart", "unsent", "review-two", "review-warning", "sending", "unseen", "rejected", "done", "scan-permission",
     )
     val importStates = listOf(
         null, "error-words", "error-count", "error-checksum", "error-path", "error-both", "read", "read-prefixes", "read-trimmed",
@@ -53,6 +60,32 @@ object GallerySweep {
         left = left, receiveAddress = RECEIVE, receiveSeal = seals.address(RECEIVE),
     )
 
+    /** The review with the Keep apart choice: two old addresses, one transaction each, the fee of both choices and a fresh address for each. */
+    private fun reviewApart(seals: SealProvider): SweepState {
+        val lines = listOf(
+            SweepLine(150_000, 110, 149_890, 1, RECEIVE, seals.address(RECEIVE)),
+            SweepLine(100_000, 110, 99_890, 1, SECOND, seals.address(SECOND)),
+        )
+        val rv = SweepReview(
+            SweepBuilder.Mode.KEEP_APART, lines,
+            listOf(
+                SweepChoice(SweepBuilder.Mode.KEEP_APART, true, 2, 220, 249_780),
+                SweepChoice(SweepBuilder.Mode.ONE_PAYMENT, true, 1, 150, 249_850),
+            ),
+            emptyList(), 2,
+        )
+        return review(seals).copy(sweptSats = 250_000, feeSats = rv.totalFeeSats, outputSats = rv.totalOutSats, inputCount = 2, left = emptyList(), review = rv)
+    }
+
+    /** A batch of five of which one went out: one refused, one answer lost (Send again helps), two blocked behind them. */
+    private fun unsent(seals: SealProvider): SweepState = reviewApart(seals).copy(
+        phase = SweepPhase.UNSEEN, txid = TXID, txids = listOf(TXID),
+        unsent = listOf(
+            Unsent(2, 5, UnsentWhy.REFUSED), Unsent(3, 5, UnsentWhy.ANSWER_LOST),
+            Unsent(4, 5, UnsentWhy.BLOCKED), Unsent(5, 5, UnsentWhy.BLOCKED),
+        ),
+    )
+
     @Composable
     fun Sweep(state: String?, seals: SealProvider) {
         val key = "KwDiBf89QgGbjEhKnhXJuH7LrciVrZi3qYjgd9M7rFU73sVHnoWn"
@@ -68,6 +101,8 @@ object GallerySweep {
             "only-reported" -> SweepState(key = key, error = SweepError.ONLY_REPORTED, sourcesAsked = 3, sourcesAnswered = 3, left = left)
             "too-small" -> SweepState(key = key, error = SweepError.TOO_SMALL, provenSats = 60, feeSats = 110)
             "review" -> review(seals)
+            "review-apart" -> reviewApart(seals)
+            "unsent" -> unsent(seals)
             "review-two" -> review(seals, two = true)
             "review-warning" -> review(seals, fee = 40_000).copy(feeWarningPercent = 16)
             "sending" -> review(seals).copy(phase = SweepPhase.SENDING)
@@ -127,7 +162,7 @@ object GallerySweep {
             "done" -> found(seals).copy(phase = ImportPhase.DONE, txid = TXID)
             else -> ImportState()
         }
-        ScreenScaffold("Import from SimplyCash", {}) {
+        ScreenScaffold("Import from another wallet", {}) {
             ImportBody(st, AmountUnit.BSV, importActions(scan = true, sweep = st.phase == ImportPhase.RESULT))
         }
     }

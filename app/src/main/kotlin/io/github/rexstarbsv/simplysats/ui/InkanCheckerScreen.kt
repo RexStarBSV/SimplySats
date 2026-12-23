@@ -99,8 +99,8 @@ private fun CheckResultCard(result: CheckResult, mode: CheckMode) {
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.Top) {
                 SealView(result.seal, 128.dp, generic = true)
                 Column(Modifier.weight(1f).padding(top = 2.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                    Fact(stringResource(R.string.checker_short), result.seal.code, mono = true)
-                    Fact(stringResource(R.string.checker_full), result.seal.fullCode, mono = true)
+                    Fact(stringResource(R.string.checker_short), result.seal.code, mono = true, copyText = result.seal.fullCode, copyLabel = stringResource(R.string.copy_seal_label), copyKind = CopyKind.PRIVATE)
+                    Fact(stringResource(R.string.checker_full), result.seal.fullCode, mono = true, copyText = result.seal.fullCode, copyLabel = stringResource(R.string.copy_seal_label), copyKind = CopyKind.PRIVATE)
                     Muted(stringResource(R.string.checker_cells, result.cells))
                 }
             }

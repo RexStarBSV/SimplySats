@@ -17,7 +17,7 @@ for every payment. What you see on Home tells you how far each amount has been c
 - Only proven coins are offered when you send.
 - Tap the balance to hide it.
 
-History shows the same states per payment. Tap a payment to see its transaction id (with Copy), its block height and
+History shows the same states per payment. Tap a payment to see its transaction id (with **Copy full ID**, and **Open in explorer** if you turned it on, see [Block explorer](network.md#block-explorer-off-by-default)), its block height and
 its proof state. A payment that left no coin in your wallet (sending everything, or an old payment after a
 restore) is proven too, up to 20 per refresh, newest first, so after a restore the older rows read Reported for a few
 refreshes.
@@ -31,21 +31,32 @@ correct behaviour, not a fault.
 ## Your own rate
 
 SimplySats does not look up a price. If you want a second figure in dollars, euros or any other currency, you can type
-your own rate. Open the menu and tap **Your rate**, type a currency name or code (1 to 6 letters or digits, and at most
-one symbol such as $ or €) and what 1 BSV is worth to you in it, then type your PIN or password and tap **Save**.
+your own rate. Open the menu and tap **Your rate**, pick a currency from the list (154 currencies, each with its
+own number of decimals: the yen none, the Kuwaiti dinar three) or **Custom unit** to name your own, and type what 1 BSV
+is worth to you in it. Then type your PIN or password and tap **Save**.
 
+- Each currency keeps its own rate and the date you typed it. One shows at a time: saving a rate shows that currency.
+  **Remove the rate** removes the one on the screen.
+- A custom unit has a name of up to 12 letters of one script (spaces, dots and hyphens inside, no digits). A name that
+  could pass for BSV, Bitcoin or satoshis is refused. Renaming a unit clears its rate and date, so the new name has a
+  number of its own.
 - The figure appears as small grey text beside amounts: the balance and the wallet list, the request amount, History
   rows, unspent addresses, and the amount, fee and total on the send review. It never replaces the satoshi or BSV figure.
-- It always says "at your rate" and the date you entered it. It is your own number: it is not a market price.
+- It reads with the symbol ($12.50) or, where a symbol is shared or is not the US dollar's, with the code and a space
+  (SEK 12.50). A custom unit reads "12.50 gold oz". A unit with no name shows no label.
+- It always says "at your rate" and the date you entered it. A rate older than 30 days, or dated in the future, says
+  "old rate". It is your own number: it is not a market price.
 - Nothing is fetched. No amount is typed in or converted from it, and it is not used for a send, a fee or the choice of coins.
-- Type the rate with the decimal sign of your language and no thousands separators. A number that could be read as
-  thousands (such as 60.000) is refused rather than guessed, and where the dot groups thousands (German, Spanish,
-  Portuguese) a dot is refused; type 60,5 there.
-- A figure under the smallest unit shows as "less than 0.01", never as 0.00.
+- One number format in every language: "." is the decimal point and "," only groups thousands, in groups of three
+  (60,000.50). Any other comma, such as 60,5, is refused rather than guessed. Before you save, the screen reads the rate
+  back exactly ("1 BSV = 60,000.00 USD"); it is never rounded to the currency's decimals.
+- A figure under the smallest step of its currency shows as "< 0.01" (or "< 1" for the yen), never as zero.
 - It is kept on this phone only, sealed with your lock, and is not in your backup file. It is hidden whenever the app is
   locked, and after a fingerprint unlock until you type your PIN or password in **Your rate** and tap **Show the rate**.
   Changing your PIN or password keeps it. If it cannot be read it is simply hidden: nothing else is affected.
-- To change it, open **Your rate** again and save a new one. **Remove the rate** hides every fiat figure.
+- A rate typed in an earlier build carries over: a code that is in the list selects that currency, and any other text
+  becomes your own unit with that name. A name that breaks today's rule keeps its rate but shows no value until you name
+  the unit again. If you go back to an earlier build, it opens as usual and shows no figure.
 - Without a rate set, nothing on any screen changes.
 
 ## Offline
@@ -70,7 +81,7 @@ Receiving still works. To refresh, tap **Go online** (or Retry under a notice).
 | Sent, not yet seen by a source. | A payment you made has been handed to the network and is waiting to be reported. |
 | A payment may have gone out. | An answer was lost while sending, a source that refused it has seen it, or the servers only said they knew it. Its coins count as spent until a check settles it. See [My coins are held](held-coins.md). |
 | Balance unavailable | The saved history of this wallet cannot be read right now (for example the phone's secure storage is busy). No balance, no history rows, no receive address and no amount derived from them is shown, and a send is refused with the same reason, so nothing is ever computed from a history that is missing. The backup, the recovery words and the xpub stay available. Retry reads it again. The screen says why in plain words and shows a Retry button. |
-| Found beyond the restore window: move it, by sending it to your own address. | A proven coin sits more than 20 addresses past the last proven payment. |
+| Proven coins found beyond the restore window: *3*. | That many proven coins sit more than 20 addresses past the last proven payment. The notice ends: move each one by sending it to your own address. |
 | This wallet was kept before its restore could be checked by two sources. | A restore check runs the next time the app is online, once in each session. If one source lists many more used addresses than the other (40 or more addresses beyond where both agree), the check stays unfinished and neither source is blamed; it is tried again next time the app is opened. |
 | Single source | Shown while the minimum number of independent sources is set to 1. See [Network](network.md#minimum-independent-sources). |
 

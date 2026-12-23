@@ -57,7 +57,9 @@ class ChangeLevelTest {
     }
 
     private fun VaultRig.ready(secret: String = pin, kind: LockKind = LockKind.PIN): VaultRig {
-        assertIs<VaultOutcome.Done<Unit>>(vault.setLock(kind, secret))
+        // a lock below the rule can only come from an older version
+        val made = if (io.github.rexstarbsv.simplysats.core.lock.LockRules.meets(kind, secret)) vault.setLock(kind, secret) else vault.setLockOlderRules(kind, secret)
+        assertIs<VaultOutcome.Done<Unit>>(made)
         return this
     }
 

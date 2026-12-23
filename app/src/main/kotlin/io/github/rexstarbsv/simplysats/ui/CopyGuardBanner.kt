@@ -7,7 +7,6 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.statusBarsPadding
-import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
@@ -37,7 +36,7 @@ fun copyWhyText(why: CopyWhy): String = stringResource(
 fun CopyGuardBanner(verdict: CopyVerdict, modifier: Modifier = Modifier) {
     Surface(modifier.fillMaxWidth(), color = MaterialTheme.colorScheme.errorContainer) {
         Column(
-            Modifier.statusBarsPadding().heightIn(max = 240.dp).verticalScroll(rememberScrollState()).padding(horizontal = 12.dp, vertical = 8.dp),
+            Modifier.statusBarsPadding().heightIn(max = 240.dp).verticalScroll(rememberProbedScroll("CopyGuardBanner1")).padding(horizontal = 12.dp, vertical = 8.dp),
         ) {
             Text(stringResource(R.string.copy_guard_banner), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onErrorContainer)
             for (why in CopyWhy.values()) if (why in verdict.reasons) {
@@ -51,7 +50,7 @@ fun CopyGuardBanner(verdict: CopyVerdict, modifier: Modifier = Modifier) {
 @Composable
 fun CopyNoticeBanner(modifier: Modifier = Modifier) {
     Surface(modifier.fillMaxWidth(), color = MaterialTheme.colorScheme.surfaceVariant) {
-        Column(Modifier.statusBarsPadding().heightIn(max = 200.dp).verticalScroll(rememberScrollState()).padding(horizontal = 12.dp, vertical = 8.dp)) {
+        Column(Modifier.statusBarsPadding().heightIn(max = 200.dp).verticalScroll(rememberProbedScroll("CopyGuardBanner2")).padding(horizontal = 12.dp, vertical = 8.dp)) {
             Text(stringResource(R.string.copy_guard_notice), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
     }

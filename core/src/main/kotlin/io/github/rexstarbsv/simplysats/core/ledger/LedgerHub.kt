@@ -4,9 +4,11 @@ package io.github.rexstarbsv.simplysats.core.ledger
 
 import io.github.rexstarbsv.simplysats.core.WatchOnlyScan
 import io.github.rexstarbsv.simplysats.core.data.AddressBook
+import io.github.rexstarbsv.simplysats.core.data.BatchOut
 import io.github.rexstarbsv.simplysats.core.data.HistorySource
 import io.github.rexstarbsv.simplysats.core.data.LedgerStatus
 import io.github.rexstarbsv.simplysats.core.data.LedgerView
+import io.github.rexstarbsv.simplysats.core.data.ReceiveBatch
 import io.github.rexstarbsv.simplysats.core.data.SealProvider
 import io.github.rexstarbsv.simplysats.core.data.SecondSourceOutcome
 import io.github.rexstarbsv.simplysats.core.data.WalletNetwork
@@ -32,11 +34,13 @@ class LedgerHub(
     private val seals: SealProvider,
     private val store: LedgerStore,
     private val clock: () -> Long = System::currentTimeMillis,
+    /** One wallet's line, without building the whole list. */
+    private val walletOf: (String) -> WalletInfo? = { id -> wallets().firstOrNull { it.id == id } },
     private val create: (id: String, xpub: String) -> WalletLedger,
 ) : AddressBook, HistorySource, LedgerView {
     private companion object { const val RETRY_AFTER_MILLIS = 5_000L }
 
-    private val ledgers = HashMap<String, WalletLedger>()
+    private val ledgers = java.util.concurrent.ConcurrentHashMap<String, WalletLedger>()
     private val viewedAtOpen = HashMap<String, Long>()
     private val restoring = HashSet<String>()
     private val unavailableAt = HashMap<String, Long>()
@@ -48,13 +52,50 @@ class LedgerHub(
         data object Unreadable : Opened
     }
 
-    @Synchronized
+    /** Wallets whose saved history has been asked for at least once: their figure is known now (or known to be unreadable). */
+    private val tried: MutableSet<String> = java.util.concurrent.ConcurrentHashMap.newKeySet()
+
+    /** Whether [balance] of this wallet answers from memory now. Never waits for a load in progress. */
+    fun loaded(id: String): Boolean = id in tried
+
+    fun <T> batched(block: () -> T): T = store.batch(block)
+
+    /** Debug builds and tests set this to fail when a wallet's saved history is opened where it must not be (the main thread). */
+    @Volatile var loadGuard: ((String) -> Unit)? = null
+
+    /** Wallets that are being erased: nothing is loaded or saved for them again. */
+    private val erased: MutableSet<String> = java.util.concurrent.ConcurrentHashMap.newKeySet()
+
+    /**
+     * Called before a wallet's folders are deleted. It waits for a load of this wallet that is under way (so its save
+     * cannot come after the delete), drops what is held, and refuses every later load of the id.
+     */
+    fun forget(id: String) {
+        synchronized(this) {
+            erased += id
+            ledgers.remove(id)?.close()
+            tried.remove(id)
+            unavailableAt.remove(id)
+        }
+    }
+
+    /** The erase did not happen (a wrong secret, a refusal): the wallet loads again as before. */
+    fun unforget(id: String) { erased -= id }
+
+    /** A wallet already loaded answers at once, whatever another wallet's load is doing; only a load waits for the hub. */
     private fun open(id: String): Opened {
+        ledgers[id]?.let { if (id !in erased) return Opened.Have(it) }
+        return synchronized(this) { openLocked(id).also { tried += id } }
+    }
+
+    private fun openLocked(id: String): Opened {
+        if (id in erased) return Opened.Unreadable   // while an erase is under way the wallet reads unreadable, never 0
         ledgers[id]?.let { return Opened.Have(it) }
-        val info = wallets().firstOrNull { it.id == id } ?: return Opened.None
+        val info = walletOf(id) ?: return Opened.None
         if (!info.backupPassed && id !in restoring) return Opened.None
         val xpub = xpubOf(id) ?: return Opened.None
         unavailableAt[id]?.let { if (clock() - it < RETRY_AFTER_MILLIS) return Opened.Unreadable }
+        loadGuard?.invoke(id)
         val made = try { create(id, xpub) }
         catch (e: StateUnavailable) { return unavailable(id) }
         catch (e: DeviceSeal.SealFault) { return unavailable(id) }
@@ -85,6 +126,7 @@ class LedgerHub(
     fun prune(keep: Set<String>) {
         if (keep.isEmpty()) return
         ledgers.keys.retainAll(keep)
+        tried.retainAll(keep)
         store.prune(keep)
     }
 
@@ -112,22 +154,65 @@ class LedgerHub(
         return AddressEntry(chain, index.toInt(), address, state, coins.sumOf { it.sats }, seals.address(address), isGap)
     }
 
+    /** The highest receive index the screens handed out as the receive address, per wallet. Kept in memory only: it decides whether a reservation may be given back. */
+    private val shownUpTo = java.util.concurrent.ConcurrentHashMap<String, Long>()
+
     override fun receiveAddress(walletId: String): AddressEntry? {
         val l = ledger(walletId) ?: return null
         val snap = l.snapshot()
+        if (snap.receive.waiting || snap.state.restorePending) return null
+        shownUpTo.merge(walletId, snap.receive.index, ::maxOf)
         return entry(l, snap, Chain.RECEIVE, snap.receive.index, false)
+    }
+
+    override fun peekReceive(walletId: String, count: Int, prefer: Set<Int>): ReceiveBatch? {
+        val l = ledger(walletId) ?: return null
+        if (held(l)) return null
+        val want = prefer.map { it.toLong() }.toSet()
+        val indices = l.peekBatch(count, want) ?: return null
+        val snap = l.snapshot()
+        val holes = l.heldIn(indices)
+        return ReceiveBatch(indices.map { entry(l, snap, Chain.RECEIVE, it, false) }, holes, l.reachableUsed(), prefer)
+    }
+
+    override fun checkAgain(walletId: String) { ledger(walletId)?.forceRestoreCheck() }
+
+    private fun held(l: WalletLedger) = l.snapshot().state.restorePending
+
+    override fun lapsedHolds(walletId: String): Map<Int, List<String>> = ledger(walletId)?.lapsedHolds()?.mapKeys { it.key.toInt() } ?: emptyMap()
+
+    override fun reserveReceive(walletId: String, batch: ReceiveBatch): Boolean =
+        ledger(walletId)?.takeIf { !held(it) }?.reserveBatch(batch.entries.map { it.index.toLong() }, batch.holes, batch.prefer.map { it.toLong() }.toSet()) == true
+
+    /** Hands the ledger what became of each transaction of the batch (see [AddressBook.batchSent]). */
+    override fun batchSent(walletId: String, batch: ReceiveBatch, sent: List<BatchOut>, notOut: List<Int>) {
+        ledger(walletId)?.batchSent(
+            sent.mapNotNull { o -> batch.entries.getOrNull(o.place)?.let { it.index.toLong() to OutRec(o.txid, 0L, o.spends) } }.toMap(),
+            notOut.mapNotNull { batch.entries.getOrNull(it)?.index?.toLong() },
+        )
+    }
+
+    /**
+     * Gives a reservation back only when the receive address after it was never handed out meanwhile. If the screen showed it, the
+     * cursor stays where it is: a payer may hold that address, and a spent address costs only gap, never a missed payment.
+     */
+    override fun releaseReceive(walletId: String, batch: ReceiveBatch) {
+        val fresh = batch.fresh.map { it.index.toLong() }
+        if (fresh.isEmpty() || (shownUpTo[walletId] ?: -1L) > fresh.last()) return
+        ledger(walletId)?.releaseBatch(fresh)
     }
 
     override fun nextAddress(walletId: String): AddressEntry? {
         val l = ledger(walletId) ?: return null
-        if (!l.newAddress()) return null
+        if (held(l) || !l.newAddress()) return null
         return receiveAddress(walletId)
     }
 
     override fun outstanding(walletId: String): List<AddressEntry> {
         val l = ledger(walletId) ?: return emptyList()
         val snap = l.snapshot()
-        return snap.receive.outstandingIndices.map { entry(l, snap, Chain.RECEIVE, it, false) }
+        val shown = if (snap.state.restorePending) snap.receive.outstandingIndices.filter { it < snap.receive.index } else snap.receive.outstandingIndices
+        return shown.map { entry(l, snap, Chain.RECEIVE, it, false) }
     }
 
     override fun list(walletId: String, chain: Chain): List<AddressEntry> {
@@ -137,8 +222,10 @@ class LedgerHub(
             Chain.RECEIVE -> {
                 val v = snap.receive
                 val maxPaid = snap.state.txs.flatMap { it.paid }.filter { it.first == 0L }.maxOfOrNull { it.second } ?: -1L
-                val last = minOf(maxOf(v.index + 4, maxPaid), ReceiveGuard.maxIndex(v.provenUsed))
-                (0..last).map { entry(l, snap, Chain.RECEIVE, it, it > v.index) }
+                val last = minOf(maxOf(v.index + 4, maxPaid), maxOf(ReceiveGuard.maxIndex(v.provenUsed), snap.state.reserved.maxOrNull() ?: -1L))
+                // while a restore check is unfinished the receive address is withheld, so it and every one after it are not listed
+                val shown = if (snap.state.restorePending) minOf(last, v.index - 1) else last
+                (0..shown).map { entry(l, snap, Chain.RECEIVE, it, it > v.index) }
             }
             Chain.CHANGE -> {
                 val lowest = ReceiveGuard.lowestUnusedChange(snap.state.usedChange)
@@ -150,7 +237,7 @@ class LedgerHub(
 
     override fun gap(walletId: String): GapStatus {
         val v = view(walletId)?.receive ?: return GapStatus(0, ReceiveGuard.LIMIT, ReceiveGuard.LIMIT)
-        return GapStatus(v.outstanding, v.remaining, ReceiveGuard.LIMIT, v.warn, v.stopped, v.mayHaveBeenUsed)
+        return GapStatus(v.outstanding, maxOf(v.remaining, 0), ReceiveGuard.LIMIT, v.warn, v.stopped, v.mayHaveBeenUsed, v.holes, v.gapRisk, v.waiting, scanWait = ledger(walletId)?.snapshot()?.state?.restorePending == true)
     }
 
     override fun xpub(walletId: String): String = xpubOf(walletId).orEmpty()
@@ -264,6 +351,10 @@ class LedgerHub(
 /** The wallet network of the app: the scan's balance, null when the saved history cannot be read, and the route as the inner one says. */
 class LedgerNetwork(private val inner: WalletNetwork, private val hub: LedgerHub) : WalletNetwork {
     override fun balance(id: String): Balance? = hub.balance(id)
+    override fun balanceLoaded(id: String): Boolean = hub.loaded(id)
+    override fun <T> batched(block: () -> T): T = hub.batched(block)
+    override fun forget(id: String) = hub.forget(id)
+    override fun unforget(id: String) = hub.unforget(id)
     override fun route(): RouteState = inner.route()
     override fun retryRoute() = inner.retryRoute()
 }

@@ -30,7 +30,7 @@ The words are stored on the phone, locked with your PIN or password and the phon
 - **Good for:** spending money, small amounts, everyday use.
 - **The honest truth:** this is not cold. Anyone who takes over this phone can spend.
 - **What it needs:** Android 11 or newer, and a strong lock: a password of 8 or more characters, or a PIN of 10 or
-  more digits. A 6-digit PIN stops a thief at the screen, not someone who can break into the phone's software.
+  more digits. On an older phone the app says so and greys level 1 out. A short PIN stops a thief at the screen, not someone who can break into the phone's software.
 
 ### Level 2: paper
 
@@ -45,8 +45,8 @@ cannot spend.
   level** to make it level 2. The phone has you type the words once, with every radio off, to prove they give that xpub.
   Compare the first receive address with the one on the other device and make one small paper spend before you put
   savings there. See [Changing a wallet's level](change-level.md).
-- **What it needs:** Android 7.0 or newer. On Android 10 or older the app warns you that the phone no longer gets
-  security updates before you type words into it.
+- **What it needs:** Android 7.0 or newer. On Android 10 or older the app warns you that the phone lacks the stronger
+  key protection of newer versions before you type words into it.
 
 ### Level 3: offline signer
 
@@ -57,7 +57,7 @@ payment and shows it to the signer as a moving QR code. The signer shows you the
 the phone scans the answer and sends it.
 
 - **Good for:** larger savings.
-- **The honest truth:** spends are signed on your offline device. An old phone in flight mode is not a hardware wallet.
+- **The honest truth:** spends are signed on your offline device. A phone kept offline keeps your words away from the internet, but it has no secure chip like a dedicated hardware wallet.
 - **What it needs:** a second device with a compatible offline signer.
 
 ### Which one?
@@ -92,13 +92,15 @@ the app erases every wallet and the PIN or password.** Only the words, or a back
 
 ## The Home screen
 
+After you unlock, the app opens on Home.
+
 - **Title bar:** the wallet's name and seal, a History button and the menu.
 - **Balance:** the large number is the **proven** balance. Smaller lines beneath show amounts reported but not yet
   proven. Tap the balance to hide it. See [Your balance](balance.md).
 - **The honest line**, always under the balance, says what this wallet can do:
   - level 1: "Not cold. Anyone who takes over this phone can spend."
   - level 2: "This phone cannot spend. To spend you type your words."
-  - level 3: "Spends are signed on your offline device. An old phone in flight mode is not a hardware wallet."
+  - level 3: "Spends are signed on your offline device. A phone kept offline keeps your words away from the internet, but it has no secure chip like a dedicated hardware wallet."
   - a wallet added by xpub, or a level 3 wallet with no signer paired: "This phone cannot spend."
   - a level 3 wallet on a release build, where level 3 is switched off: the title says "Level 3: watch only" and a note says
     that pairing with an offline signer is not available in this version and that the wallet is open to watch only.
@@ -111,8 +113,8 @@ the app erases every wallet and the PIN or password.** Only the words, or a back
   an amount or get a new address. See [Receiving](receiving.md).
 - **Footer:** the network state ("Offline", "Tor", "Direct, without Tor") with **Go online** or **Go offline**.
 
-The menu holds Send, Unit (BSV or sats), Protection, Theme, Language, Your rate (optional) and **More**. More holds Backup wallet, Print
-backup sheet, Backup file, Test backup file, Addresses, XPUB, Sweep, Import from SimplyCash, the Inkan Checker, the cold wallet guide, the
+The menu holds Send, Unit (BSV or sats), Protection, Theme, Language, Your rate (optional) and **More**. Every install starts in Dark; Theme offers Follow the phone, Light and Dark, and the app remembers the choice. Android has a phone-wide dark theme only from Android 10, so on Android 7, 8 and 9 Follow the phone always shows the light theme. Clearing the app's data resets the choice to Dark. More holds Backup wallet, Print
+backup sheet, Backup file, Test backup file, Addresses, XPUB, Sweep, Import from another wallet, the Inkan Checker, the cold wallet guide, the
 disclaimer, Network, Change cold level (when the wallet can move), About and licences, and Erase this wallet. The Offline
 signer row (level 3) is not shown in this release.
 

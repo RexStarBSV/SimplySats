@@ -58,7 +58,7 @@ class VaultReviewTest {
     private val pin = "4829150731"
 
     private fun VaultRig.ready(): VaultRig {
-        assertIs<VaultOutcome.Done<Unit>>(vault.setLock(LockKind.PIN, pin, forKeys = true))
+        assertIs<VaultOutcome.Done<Unit>>(vault.setLock(LockKind.PIN, pin))
         return this
     }
 
@@ -129,7 +129,7 @@ class VaultReviewTest {
         assertFalse(e.rig.vault.lockIsSet)
         assertTrue(e.rig.files.map.isEmpty())
         assertTrue(e.rig.keys.keys.isEmpty())
-        assertIs<VaultOutcome.Done<Unit>>(e.rig.vault.setLock(LockKind.PIN, pin, true))
+        assertIs<VaultOutcome.Done<Unit>>(e.rig.vault.setLock(LockKind.PIN, pin))
     }
 
     @Test
@@ -237,8 +237,8 @@ class VaultReviewTest {
     fun aKeystoreFaultWhileSettingTheLockOrAddingAWalletIsAnAnswerNotACrash() {
         val rig = VaultRig()
         rig.keys.fault = java.security.ProviderException("strongbox")
-        assertEquals(VaultOutcome.Refused(Refusal.KEYSTORE_BUSY), rig.vault.setLock(LockKind.PIN, pin, true))
-        assertEquals(LockError.STORAGE_FAILED, rig.lock.setSecret(LockKind.PIN, pin, true))
+        assertEquals(VaultOutcome.Refused(Refusal.KEYSTORE_BUSY), rig.vault.setLock(LockKind.PIN, pin))
+        assertEquals(LockError.STORAGE_FAILED, rig.lock.setSecret(LockKind.PIN, pin))
         assertFalse(rig.vault.lockIsSet)
         rig.keys.fault = null
         rig.ready()
@@ -302,6 +302,9 @@ class VaultReviewTest {
         val rig = VaultRig().ready()
         val a = rig.addOne()
         rig.files.map.remove("wallets/${a.id}/wallet.json")
+        // a folder that holds sealed words is never swept (see VaultSweepTest); one with nothing in it goes
+        rig.files.names("wallets/${a.id}").forEach { rig.files.deleteFile("wallets/${a.id}/$it") }
+        rig.files.map["wallets/${a.id}/signer.json.tmp"] = ByteArray(1)
         assertTrue(rig.keys.keys.containsKey(Vault.WALLET_ALIAS_PREFIX + a.id))
         assertEquals(StartResult.FirstRun, rig.wallets.start())
         assertTrue(rig.files.map.keys.none { it.startsWith("wallets/") })
@@ -437,20 +440,15 @@ class VaultReviewTest {
     @Test
     fun aLevelOneWalletRefusesAWeakLockAndAWeakLockCannotBeSetBackLater() {
         val rig = VaultRig()
-        assertIs<VaultOutcome.Done<Unit>>(rig.vault.setLock(LockKind.PIN, "135790"))
-        assertEquals(
-            VaultOutcome.Refused(Refusal.LOCK_TOO_WEAK_FOR_KEYS),
-            rig.vault.addWithSeed(rig.vault.newId(), PHRASE_24, "", "x", "135790"),
-        )
-        assertTrue(rig.files.map.keys.none { it.startsWith("wallets/") }, "nothing is written")
-        // a watch-only wallet is fine on the 6 digit PIN
+        // a 6-digit PIN is refused for every wallet, watch-only included
+        assertEquals(VaultOutcome.Invalid(LockError.PIN_TOO_SHORT), rig.vault.setLock(LockKind.PIN, "135790"))
+        assertIs<VaultOutcome.Done<Unit>>(rig.vault.setLock(LockKind.PIN, "1357902468"))
         assertIs<VaultOutcome.Done<*>>(rig.vault.addWatch(rig.vault.newId(), Keygen.account(PHRASE_12_B).xpub(), "Watch"))
-        // the lock is made stronger, then the level 1 wallet goes in
-        assertIs<VaultOutcome.Done<Unit>>(rig.vault.changeLock("135790", LockKind.PASSWORD, "a longer password"))
+        assertIs<VaultOutcome.Done<Unit>>(rig.vault.changeLock("1357902468", LockKind.PASSWORD, "a longer password"))
         assertIs<VaultOutcome.Done<*>>(rig.vault.addWithSeed(rig.vault.newId(), PHRASE_24, "", "x", "a longer password"))
-        // now that a wallet holds keys, the lock cannot go back to 6 digits or to 9
-        assertEquals(VaultOutcome.Invalid(LockError.PIN_TOO_SHORT_FOR_KEYS), rig.vault.changeLock("a longer password", LockKind.PIN, "135790"))
-        assertEquals(VaultOutcome.Invalid(LockError.PIN_TOO_SHORT_FOR_KEYS), rig.vault.changeLock("a longer password", LockKind.PIN, "135790246"))
+        // the lock cannot go back to 6 digits or to 9
+        assertEquals(VaultOutcome.Invalid(LockError.PIN_TOO_SHORT), rig.vault.changeLock("a longer password", LockKind.PIN, "135790"))
+        assertEquals(VaultOutcome.Invalid(LockError.PIN_TOO_SHORT), rig.vault.changeLock("a longer password", LockKind.PIN, "135790246"))
         assertIs<VaultOutcome.Done<Unit>>(rig.vault.changeLock("a longer password", LockKind.PIN, "1357902468"))
     }
 

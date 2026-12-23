@@ -2,6 +2,20 @@
 
 package io.github.rexstarbsv.simplysats.core.vault
 
+/** Process-wide: whether this run of the app has already been counted for the two-starts rules (the lost-lock note and both busy streaks). */
+object ProcessStarts {
+    private val counted = java.util.concurrent.atomic.AtomicBoolean()
+
+    /** True only for the first start of this process. */
+    fun takeFirst(): Boolean = counted.compareAndSet(false, true)
+
+    /** The lost-lock verdict this run reached when it counted; a later look in the same run adopts it. Null: nothing lost seen. */
+    @Volatile var lostVerdict: LockLostVerdict? = null
+
+    /** An erase, or a test standing for a new run of the app. */
+    fun reset() { counted.set(false); lostVerdict = null }
+}
+
 /**
  * Counts app starts in a row where the Keystore could not say whether the lock key is there. A key that is really
  * gone can look like a passing fault on some phones, and would otherwise show "busy" for ever. After [STARTS] such

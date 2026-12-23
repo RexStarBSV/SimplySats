@@ -56,7 +56,7 @@ class Rc1FixtureMakerTest {
             rig.wallets, rig.wallets, rig.wallets, rig.wallets.addressBook(fixtures), fixtures, fixtures,
             rig.lock, Bip39WordList(), rig.seals,
         ) { rig.now }.also { it.backupVault = VaultBackup(rig.vault, rig.seals) }
-        assertNull(services.lock.setSecret(LockKind.PIN, Rc1Fixture.PIN, forKeys = true))
+        assertNull(services.lock.setSecret(LockKind.PIN, Rc1Fixture.PIN))
 
         fun add(name: String, words: String, level: ColdLevel): String {
             val w = services.wallets.commitRestore(words.split(" "), null, level)

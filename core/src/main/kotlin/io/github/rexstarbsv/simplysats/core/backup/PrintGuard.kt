@@ -18,6 +18,20 @@ class PrintGuard(private val now: () -> Long) {
     fun end() { since = -1L; secret = false }
 
     /**
+     * Opens the print dialog under the guard. A second tap while a job holds the guard is ignored, so two dialogs never
+     * run on one guard (the first one's end would release it under the second). When [launch] answers false or throws,
+     * the guard is let go at once: no job exists to end it, and the app would otherwise stay unlocked in the background
+     * for the whole cap. Returns true only when a job was started.
+     */
+    fun tryStart(secret: Boolean, onFail: () -> Unit = {}, launch: () -> Boolean): Boolean {
+        if (holding()) return false
+        begin(secret)
+        val started = try { launch() } catch (e: Exception) { false }
+        if (!started) { end(); onFail() }
+        return started
+    }
+
+    /**
      * The print job ended. A job that outlived the cap leaves the guard expired, so the app, coming back from the dialog,
      * still locks as promised and the reminder for a secret print is kept; a job inside the cap just lets go.
      */

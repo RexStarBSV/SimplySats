@@ -31,6 +31,7 @@ import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.unit.dp
 import io.github.rexstarbsv.simplysats.R
 import io.github.rexstarbsv.simplysats.app.DocumentTreeToolFolder
+import io.github.rexstarbsv.simplysats.core.backup.BackupFormat
 import io.github.rexstarbsv.simplysats.core.backup.Age
 import io.github.rexstarbsv.simplysats.core.backup.AttachmentKind
 import io.github.rexstarbsv.simplysats.core.backup.DecryptTool
@@ -123,17 +124,19 @@ private val EXPORT_KEEP_ON = setOf(ExportPhase.PHRASE, ExportPhase.PHRASE_CONFIR
 
 @Composable
 fun BackupFileScreen(vm: BackupExportViewModel, picker: PickerGuard, onBack: () -> Unit) {
+    HideKeyboardOnLeave()
     val st = vm.observe()
     val context = LocalContext.current
     val offMain = rememberOffMain()
-    DisposableEffect(vm) { onDispose { vm.reset() } }
+    val activity = remember(context) { generateSequence(context) { (it as? android.content.ContextWrapper)?.baseContext }.filterIsInstance<android.app.Activity>().firstOrNull() }
+    DisposableEffect(vm) { onDispose { vm.screenGone(rotating = activity?.isChangingConfigurations == true) } }
     if (st.phase in EXPORT_KEEP_ON) KeepScreenOn()
     var pin by remember { mutableStateOf("") }
     var typed by remember { mutableStateOf("") }
     var again by remember { mutableStateOf("") }
     var phraseTyped by remember { mutableStateOf("") }
-    var target by remember { mutableStateOf<Uri?>(null) }
-    var toolTarget by remember { mutableStateOf<Uri?>(null) }
+    var target by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf<Uri?>(null) }
+    var toolTarget by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf<Uri?>(null) }
 
     val chooseTool = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocumentTree()) { uri ->
         picker.end()
@@ -199,6 +202,8 @@ fun BackupFileScreen(vm: BackupExportViewModel, picker: PickerGuard, onBack: () 
             }
             ExportPhase.SELECT -> {
                 Heading(stringResource(R.string.bf_choose_wallets))
+                if (st.selected.size > BackupFormat.MAX_WALLETS) WarningCard(stringResource(R.string.bf_too_many_wallets))
+                if (st.unreadable > 0) WarningCard(stringResource(R.string.bf_unreadable_note, st.unreadable))
                 st.candidates.forEach { c ->
                     InfoCard {
                         Row(
@@ -206,7 +211,7 @@ fun BackupFileScreen(vm: BackupExportViewModel, picker: PickerGuard, onBack: () 
                             verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp),
                         ) {
                             Checkbox(checked = c.id in st.selected, onCheckedChange = { vm.toggle(c.id) })
-                            androidx.compose.foundation.layout.Column {
+                            androidx.compose.foundation.layout.Column(Modifier.weight(1f)) {
                                 Text(c.name, style = MaterialTheme.typography.bodyLarge, color = MaterialTheme.colorScheme.onSurface)
                                 Muted(
                                     stringResource(
@@ -214,9 +219,10 @@ fun BackupFileScreen(vm: BackupExportViewModel, picker: PickerGuard, onBack: () 
                                         stringResource(if (c.kind == BackupKind.WORDS) R.string.bf_kind_words else R.string.bf_kind_watch),
                                     ),
                                 )
+                                Text(c.seal.code, Modifier.copySealCode(c.seal), fontFamily = androidx.compose.ui.text.font.FontFamily.Monospace, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurface)
                             }
+                            SealView(c.seal, SealSizes.ADDRESS)
                         }
-                        SealLine(c.seal, 32.dp)
                     }
                 }
                 if (st.watchOnlySelected) WarningCard(stringResource(R.string.bf_watch_note))
@@ -225,16 +231,22 @@ fun BackupFileScreen(vm: BackupExportViewModel, picker: PickerGuard, onBack: () 
                 PaperLanguageNote()
                 PaperChoice(st.paper) { vm.setPaper(it) }
                 if (st.wordsSheetPossible) {
-                    InfoCard {
-                        Row(
-                            Modifier.fillMaxWidth().clickable { vm.setIncludeWords(!st.includeWords) },
-                            verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp),
-                        ) {
-                            Checkbox(checked = st.includeWords, onCheckedChange = { vm.setIncludeWords(it) })
-                            Text(stringResource(R.string.bf_words_sheet), style = MaterialTheme.typography.bodyLarge, color = MaterialTheme.colorScheme.onSurface)
+                    FoldSection(
+                        stringResource(R.string.bf_words_sheet),
+                        stringResource(if (st.includeWords) R.string.fold_on else R.string.fold_off),
+                        startOpen = st.includeWords, alert = st.includeWords,
+                    ) {
+                        InfoCard {
+                            Row(
+                                Modifier.fillMaxWidth().clickable { vm.setIncludeWords(!st.includeWords) },
+                                verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp),
+                            ) {
+                                Checkbox(checked = st.includeWords, onCheckedChange = { vm.setIncludeWords(it) })
+                                Text(stringResource(R.string.bf_words_sheet), style = MaterialTheme.typography.bodyLarge, color = MaterialTheme.colorScheme.onSurface)
+                            }
+                            Muted(stringResource(R.string.bf_words_sheet_note))
+                            if (st.candidates.any { it.id in st.selected && it.hasPassphrase }) Muted(stringResource(R.string.bf_words_sheet_passphrase))
                         }
-                        Muted(stringResource(R.string.bf_words_sheet_note))
-                        if (st.candidates.any { it.id in st.selected && it.hasPassphrase }) Muted(stringResource(R.string.bf_words_sheet_passphrase))
                     }
                 }
                 InfoCard {
@@ -333,6 +345,7 @@ fun BackupFileScreen(vm: BackupExportViewModel, picker: PickerGuard, onBack: () 
                 Heading(stringResource(R.string.bf_done))
                 Body(stringResource(R.string.bf_done_note))
                 Muted(stringResource(R.string.bf_done_sheets))
+                if (st.partial) WarningCard(stringResource(R.string.bf_done_partial))
                 if (st.frozenUnread) ErrorText(stringResource(R.string.bf_frozen_unread))
                 when (st.tool) {
                     ToolOutcome.SAVED -> Body(stringResource(R.string.bf_tool_saved))
@@ -355,10 +368,12 @@ fun BackupFileScreen(vm: BackupExportViewModel, picker: PickerGuard, onBack: () 
 @Composable
 private fun exportError(e: ExportError?, wait: Int, problem: PasswordProblem? = null): String? = when (e) {
     ExportError.PIN_WRONG -> stringResource(R.string.error_password_wrong)
-    ExportError.THROTTLED -> stringResource(R.string.error_throttled, wait)
+    ExportError.THROTTLED -> pluralText(R.plurals.error_throttled, wait)
     ExportError.STORAGE -> stringResource(R.string.error_storage_lost)
     ExportError.NOT_AVAILABLE -> stringResource(R.string.bf_unavailable)
     ExportError.NONE_SELECTED -> stringResource(R.string.bf_none_selected)
+    ExportError.TOO_MANY_WALLETS -> stringResource(R.string.bf_too_many_wallets)
+    ExportError.FILE_TOO_LARGE -> stringResource(R.string.bf_file_too_large)
     ExportError.PASSWORD_WEAK -> stringResource(
         when (problem) {
             PasswordProblem.ALL_SAME -> R.string.bf_problem_same
@@ -381,6 +396,7 @@ private fun exportError(e: ExportError?, wait: Int, problem: PasswordProblem? = 
 
 @Composable
 fun TestBackupScreen(vm: BackupOpenViewModel, picker: PickerGuard, onBack: () -> Unit) {
+    HideKeyboardOnLeave()
     DisposableEffect(vm) { onDispose { vm.reset() } }
     ScreenScaffold(stringResource(R.string.tb_title), onBack) {
         Body(stringResource(R.string.tb_intro))
@@ -422,8 +438,9 @@ fun OpenFlow(vm: BackupOpenViewModel, picker: PickerGuard, selectable: Boolean, 
         OpenPhase.SHOWN -> {
             Body(stringResource(R.string.tb_shown))
             Muted(stringResource(R.string.tb_created, st.created))
-            if (st.attachmentsDamaged > 0) ErrorText(stringResource(R.string.tb_sheets_damaged, st.attachmentsDamaged))
-            st.views.forEach { v -> WalletCard(v, selectable, v.index in st.selected) { vm.toggle(v.index) } }
+            if (st.attachmentsDamaged > 0) ErrorText(pluralText(R.plurals.tb_sheets_damaged, st.attachmentsDamaged, st.attachmentsDamaged))
+            if (selectable && st.views.any { it.restorable && it.onPhone == null && vm.needsNewerAndroid(it) }) WarningCard(stringResource(R.string.bf_level_one_refused))
+            st.views.forEach { v -> WalletCard(v, selectable, v.index in st.selected, vm.needsNewerAndroid(v)) { vm.toggle(v.index) } }
             PinnedBottom {
                 below(st)
                 QuietButton(stringResource(R.string.tb_again), { vm.reset() }, Modifier.fillMaxWidth())
@@ -437,14 +454,15 @@ fun OpenFlow(vm: BackupOpenViewModel, picker: PickerGuard, selectable: Boolean, 
 }
 
 @Composable
-private fun WalletCard(v: BackupWalletView, selectable: Boolean, checked: Boolean, onToggle: () -> Unit) {
+private fun WalletCard(v: BackupWalletView, selectable: Boolean, checked: Boolean, refused: Boolean, onToggle: () -> Unit) {
+    val tickable = v.restorable && !refused
     val level = ColdLevel.values().first { it.number == v.coldLevel }
     InfoCard {
         Row(
-            Modifier.fillMaxWidth().then(if (selectable && v.restorable) Modifier.clickable(onClick = onToggle) else Modifier),
+            Modifier.fillMaxWidth().then(if (selectable && tickable) Modifier.clickable(onClick = onToggle) else Modifier),
             verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp),
         ) {
-            if (selectable) Checkbox(checked = checked && v.restorable, onCheckedChange = { onToggle() }, enabled = v.restorable)
+            if (selectable) Checkbox(checked = checked && tickable, onCheckedChange = { onToggle() }, enabled = tickable)
             androidx.compose.foundation.layout.Column {
                 Text(v.name, style = MaterialTheme.typography.bodyLarge, color = MaterialTheme.colorScheme.onSurface)
                 Muted(
@@ -457,7 +475,7 @@ private fun WalletCard(v: BackupWalletView, selectable: Boolean, checked: Boolea
             }
         }
         val seal = v.seal
-        if (seal != null) SealLine(seal, 40.dp)
+        if (seal != null) SealLine(seal, SealSizes.ADDRESS)
         if (v.sealState == SealState.HIDDEN_25TH) Text(stringResource(R.string.tb_seal_hidden), color = MaterialTheme.colorScheme.onSurface)
         if (v.kind == BackupKind.WATCH) {
             val shape = v.paper
@@ -504,7 +522,7 @@ private fun BackupFreshnessCard(f: BackupFreshnessState) {
         Body(status)
         val height = f.whenHeight
         if (height != null) {
-            val blk = String.format(locale, "%,d", height)
+            val blk = String.format(java.util.Locale.ROOT, "%,d", height)
             val stamp = f.whenStamp
             if (stamp != null) {
                 val date = formatDate(

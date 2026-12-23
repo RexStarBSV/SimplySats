@@ -6,11 +6,14 @@ import io.github.rexstarbsv.simplysats.core.data.Prepared
 import io.github.rexstarbsv.simplysats.core.data.SendResult
 import io.github.rexstarbsv.simplysats.core.data.Services
 import io.github.rexstarbsv.simplysats.core.data.current
+import io.github.rexstarbsv.simplysats.core.model.AmountInput
+import io.github.rexstarbsv.simplysats.core.model.AmountProblem
 import io.github.rexstarbsv.simplysats.core.model.AmountUnit
 import io.github.rexstarbsv.simplysats.core.model.Amounts
 import io.github.rexstarbsv.simplysats.core.model.ColdLevel
 import io.github.rexstarbsv.simplysats.core.model.FeeRate
 import io.github.rexstarbsv.simplysats.core.model.PaymentInput
+import io.github.rexstarbsv.simplysats.core.model.PaymentRefusal
 import io.github.rexstarbsv.simplysats.core.model.Quote
 import io.github.rexstarbsv.simplysats.core.model.RouteState
 import io.github.rexstarbsv.simplysats.core.paymail.PayMailProblem
@@ -31,8 +34,9 @@ enum class SendPhase { EDIT, CONFIRM, CONFIRM_SCRIPTS, UNLOCK, PAPER, PAPER_WORD
 enum class SendError {
     /** A wallet of this app was chosen but no receive address could be read for it. */
     OWN_WALLET_NO_ADDRESS,
+    OWN_WALLET_SCAN_WAIT,
 
-    ADDRESS_INVALID, PAYMAIL_REFUSED, PAYMAIL_TOR_REFUSED, AMOUNT_INVALID, AMOUNT_COMMA, INSUFFICIENT, DUST, COIN_SPENT, CANNOT_CHECK, CHANGE_BLOCKED, NOT_SUPPORTED,
+    ADDRESS_INVALID, PEERPAY_CODE, PUBLIC_KEY, PAYMAIL_REFUSED, PAYMAIL_TOR_REFUSED, AMOUNT_INVALID, AMOUNT_COMMA, AMOUNT_DECIMALS, AMOUNT_WHOLE, INSUFFICIENT, DUST, COIN_SPENT, CANNOT_CHECK, CHANGE_BLOCKED, NOT_SUPPORTED,
     PASSWORD_WRONG, PASSPHRASE_WRONG, THROTTLED, STALE, REFUSED, REJECTED, HOST_REJECTED, BROADCAST_FAILED, STORAGE,
 
     /** "Checked by one source only" was not ticked for this spend. */
@@ -119,6 +123,8 @@ data class SendState(
     /** This wallet's own name, so the linking warning can name both sides. */
     val fromName: String = "",
     val ownDestination: OwnWallets.Destination? = null,
+    /** The other wallets of this app to send to; null while they are being read. */
+    val ownList: List<OwnWallets.Destination>? = null,
     /** A destination chosen but not yet agreed to, while the on-chain linking warning is up. */
     val pendingOwnDestination: OwnWallets.Destination? = null,
     /** The address was taken from what this app last saw, because the index could not be refreshed. */
@@ -174,7 +180,10 @@ class SendViewModel(
         s.wallets.current()?.level ?: ColdLevel.ONE, settings.state.unit, feeRate = settings.state.feeRate,
         fromName = s.wallets.current()?.title.orEmpty(),
     ),
-), Wipeable {
+), Wipeable, Busy {
+    /** A payment is being built, signed or sent. */
+    override val busy: Boolean get() = state.working
+
     private val id: String get() = s.wallets.currentId()!!
 
     init {
@@ -203,7 +212,7 @@ class SendViewModel(
         return true
     }
 
-    /** On Android before 11 the words of a one-time spend from paper are typed into a phone without security updates. */
+    /** On Android before 11 the words of a one-time spend from paper are typed into a phone with weaker key protection. */
     val oldPhoneWarning: Boolean get() = !s.wallets.mayHoldKeys()
 
     /** The most that can be sent now; null when the wallet's saved history cannot be read (never a number then). */
@@ -240,7 +249,19 @@ class SendViewModel(
 
     /** The other wallets of this app, each with an address to pay and the figures last seen for it. */
     fun ownDestinations(): List<OwnWallets.Destination> =
-        runCatching { OwnWallets.destinations(s, id) }.getOrDefault(emptyList())
+        try { OwnWallets.destinations(s, id) } catch (e: io.github.rexstarbsv.simplysats.core.ledger.LoadGuardViolation) { throw e } catch (e: Exception) { emptyList() }
+
+    /**
+     * Reads the other wallets' saved histories into [SendState.ownList]. Each one is opened with a Keystore call, so this
+     * runs off the drawing thread; until it is done the screen says Loading.
+     */
+    /** More than this wallet is held (counted from the list of wallets, which opens no history). */
+    fun hasOtherWallets(): Boolean = s.wallets.wallets().any { it.id != id && it.backupPassed }
+
+    fun loadOwnDestinations() {
+        val list = s.wallets.batched { ownDestinations() }
+        update { it.copy(ownList = list) }
+    }
 
     /**
      * A wallet was chosen from the picker. The first transfer between a given pair raises the on-chain
@@ -248,6 +269,7 @@ class SendViewModel(
      * short line instead.
      */
     fun chooseOwnWallet(d: OwnWallets.Destination) {
+        if (d.scanWait) return update { it.copy(error = SendError.OWN_WALLET_SCAN_WAIT) }
         if (d.address == null) return update { it.copy(error = SendError.OWN_WALLET_NO_ADDRESS) }
         if (OwnWallets.linkWarningNeeded(linkWarningSeen, id, d.id)) {
             return update { it.copy(pendingOwnDestination = d, error = null) }
@@ -316,14 +338,21 @@ class SendViewModel(
     private var linkWarningSeen: Set<String> = emptySet()
 
     fun setAmount(text: String) = update {
-        it.copy(amountText = text, max = false, error = if (Amounts.hasComma(text)) SendError.AMOUNT_COMMA else null)
+        val edit = AmountInput.edit(it.amountText, text, it.unit)
+        val problem = when (edit.problem) {
+            AmountProblem.TOO_MANY_DECIMALS -> SendError.AMOUNT_DECIMALS
+            AmountProblem.NOT_WHOLE -> SendError.AMOUNT_WHOLE
+            AmountProblem.COMMA_USE -> SendError.AMOUNT_COMMA
+            else -> if (Amounts.hasComma(edit.text)) SendError.AMOUNT_COMMA else null
+        }
+        it.copy(amountText = edit.text, max = if (edit.problem != null) it.max else false, error = problem)
     }
 
     fun toggleUnit() {
         val cur = Amounts.parse(state.amountText, state.unit)
         update {
             val next = if (it.unit == AmountUnit.BSV) AmountUnit.SATS else AmountUnit.BSV
-            it.copy(unit = next, amountText = cur?.let { v -> Amounts.formatPlain(v, next) } ?: it.amountText)
+            it.copy(unit = next, amountText = cur?.let { v -> Amounts.formatPlain(v, next) } ?: "")
         }
     }
 
@@ -369,7 +398,13 @@ class SendViewModel(
             is PaymentInput.Address -> parsed.address
             is PaymentInput.Uri -> parsed.address
             is PaymentInput.PayMail -> ""
-            PaymentInput.Invalid -> return fail(SendError.ADDRESS_INVALID)
+            PaymentInput.Invalid -> return fail(
+                when (PaymentInput.refusalFor(st.input)) {
+                    PaymentRefusal.PEERPAY_CODE -> SendError.PEERPAY_CODE
+                    PaymentRefusal.PUBLIC_KEY -> SendError.PUBLIC_KEY
+                    null -> SendError.ADDRESS_INVALID
+                },
+            )
         }
         if (parsed !is PaymentInput.PayMail && sats == null && !st.max) return fail(SendError.AMOUNT_INVALID)
         update { it.copy(working = true, error = null, payMailProblem = null) }
@@ -676,6 +711,9 @@ class SendViewModel(
 
     /** Leaving the screen, going to the background or locking: typed words are wiped and a transaction not yet sent is discarded. */
     override fun wipe() {
+        markWiped()
+        ownPick.incrementAndGet()
+        if (ownRefreshing.get() > 0) update { it.copy(working = false) }
         wipePaper()
         // A signed transaction waiting for the network holds no secret and is kept through a short absence; any other step is dropped.
         s.wallets.currentId()?.let { if (state.phase == SendPhase.SIGNED && !state.working) s.paper.keepThroughAbsence(it) else s.paper.discard(it) }

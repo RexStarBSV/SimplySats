@@ -27,7 +27,7 @@ import io.github.rexstarbsv.simplysats.core.vault.VaultOutcome
 import java.util.Random
 import kotlin.test.assertIs
 
-const val PIN = "428163"
+const val PIN = "4281639075"
 
 /** The seal provider takes mainnet addresses only; a regtest wallet's testnet addresses are sealed as their mainnet twins. */
 internal object TestnetSeals : SealProvider by InkanSealProvider() {

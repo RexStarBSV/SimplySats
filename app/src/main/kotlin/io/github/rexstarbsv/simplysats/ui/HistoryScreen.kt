@@ -11,7 +11,6 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
@@ -35,6 +34,9 @@ import io.github.rexstarbsv.simplysats.R
 import io.github.rexstarbsv.simplysats.core.model.Amounts
 import io.github.rexstarbsv.simplysats.core.model.FiatLine
 import io.github.rexstarbsv.simplysats.core.model.HistoryRow
+import io.github.rexstarbsv.simplysats.app.AndroidExplorerStore
+import io.github.rexstarbsv.simplysats.app.TorBrowserOpener
+import androidx.compose.ui.platform.LocalContext
 import io.github.rexstarbsv.simplysats.core.backup.BackupFormat
 import io.github.rexstarbsv.simplysats.core.vm.AddressBookViewModel
 import io.github.rexstarbsv.simplysats.core.vm.HistoryViewModel
@@ -59,10 +61,7 @@ fun HistoryScreen(vm: HistoryViewModel, onBack: () -> Unit, onCopy: (String) -> 
             return@ScreenScaffold
         }
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-            OutlinedButton(
-                onClick = { vm.toggleUnit() },
-                colors = ButtonDefaults.outlinedButtonColors(contentColor = MaterialTheme.colorScheme.onBackground),
-            ) { Text(unitName(st.unit)) }
+            QuietButton(unitName(st.unit), { vm.toggleUnit() })
             Column(horizontalAlignment = Alignment.End) {
                 Text(
                     Amounts.formatShown(balance, st.unit, currentLocale()),
@@ -108,6 +107,18 @@ fun HistoryScreen(vm: HistoryViewModel, onBack: () -> Unit, onCopy: (String) -> 
                         )
                         QuietButton(stringResource(R.string.save), { if (addressBook.setNote(row.txid, draft.trim())) saved = true })
                         if (saved) Muted(stringResource(R.string.history_note_saved))
+                    }
+                    val context = LocalContext.current
+                    val explorer = remember { AndroidExplorerStore.settings(context) }
+                    val link = explorer.linkFor(row.txid)
+                    var opened by remember(row.txid) { mutableStateOf<TorBrowserOpener.Result?>(null) }
+                    if (link != null) {
+                        QuietButton(stringResource(R.string.explorer_open), { opened = TorBrowserOpener.open(context, link) })
+                        if (opened != null && opened != TorBrowserOpener.Result.OPENED) {
+                            Muted(stringResource(if (opened == TorBrowserOpener.Result.UNCONFIRMED) R.string.explorer_unconfirmed else R.string.explorer_no_tor))
+                            Fact(stringResource(R.string.explorer_address), link, mono = true)
+                            QuietButton(stringResource(R.string.explorer_copy_address), { onCopy(link); vm.markCopied() })
+                        }
                     }
                     if (st.copied) Muted(stringResource(R.string.copied))
                 }

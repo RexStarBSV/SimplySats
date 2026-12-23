@@ -21,7 +21,7 @@ object OnDeviceFormats {
         Format("wallet.json envelope", SealedFile.VERSION, "Vault.readMeta with SealedFile.open"),
         Format("wallet.json contents", Vault.META_VERSION, "Vault.readMeta"),
         Format("signer.json", Vault.SIGNER_VERSION, "Vault.signerOf"),
-        Format("settings/fiat", FiatRecord.VERSION, "Vault.readFiat, Vault.writeFiat with FiatRecord"),
+        Format("settings/fiat", FiatRecord.VERSION, "Vault.readFiat, Vault.writeFiat, Vault.readFiatBook, Vault.writeFiatBook with FiatRecord"),
         Format("settings/throttle", SealedThrottleStore.VERSION, "SealedThrottleStore.load with DeviceSeal"),
         Format("settings/network", DeviceSeal.VERSION, "FileNetworkStore.load with DeviceSeal"),
         Format("settings/addressbook", DeviceSeal.VERSION, "VaultAddressBook.load with DeviceSeal"),

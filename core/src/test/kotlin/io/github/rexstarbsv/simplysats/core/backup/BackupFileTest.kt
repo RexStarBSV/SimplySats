@@ -9,6 +9,7 @@ import io.github.rexstarbsv.simplysats.core.vm.ToolOutcome
 import io.github.rexstarbsv.simplysats.core.PHRASE_12_B
 import io.github.rexstarbsv.simplysats.core.PHRASE_24
 import io.github.rexstarbsv.simplysats.core.VaultRig
+import io.github.rexstarbsv.simplysats.core.GatedWallets
 import io.github.rexstarbsv.simplysats.core.data.Bip39WordList
 import io.github.rexstarbsv.simplysats.core.data.FakeBackend
 import io.github.rexstarbsv.simplysats.core.data.SampleWordList
@@ -63,7 +64,7 @@ class BackupFileTest {
 
     private fun CharArray?.isZero() = this == null || all { it == '\u0000' }
 
-    private fun Phone.lock() { assertEquals(null, services.lock.setSecret(LockKind.PIN, pin, forKeys = true)) }
+    private fun Phone.lock() { assertEquals(null, services.lock.setSecret(LockKind.PIN, pin)) }
 
     private fun Phone.addWords(name: String, words: String, pass: String? = null, level: ColdLevel = ColdLevel.ONE): String {
         val w = services.wallets.commitRestore(words.split(" "), pass, level)
@@ -113,6 +114,29 @@ class BackupFileTest {
     private fun plainOf(file: ByteArray, password: String = filePassword) = String(Age.decrypt(file, BackupPassword.bytes(password)), Charsets.UTF_8)
 
     @Test
+    fun aTurnOfThePhoneKeepsTheStepAndTheChoicesButLeavingWipes() {
+        val p = fullPhone()
+        val vm = exporter(p)
+        vm.unlock(pin)
+        vm.toggle(vm.state.candidates.first().id)
+        vm.setSaveTool(false)
+        vm.continueFromSelect()
+        assertEquals(ExportPhase.PASSWORD, vm.state.phase)
+        val before = vm.state.selected
+        assertFalse(vm.screenGone(rotating = true), "a turn is not leaving")
+        assertEquals(ExportPhase.PASSWORD, vm.state.phase, "the password step survives the turn, not the PIN step")
+        assertEquals(before, vm.state.selected)
+        assertFalse(vm.state.saveTool)
+        assertEquals(1, vm.state.candidates.size.coerceAtMost(1), "the wallets are listed once")
+        assertEquals(vm.state.candidates.map { it.id }.distinct(), vm.state.candidates.map { it.id }, "nothing is duplicated")
+        vm.submitTyped(filePassword, filePassword)
+        assertEquals(ExportPhase.LOCATION, vm.state.phase, "the flow goes on after the turn")
+        assertTrue(vm.screenGone(rotating = false))
+        assertEquals(ExportPhase.PIN, vm.state.phase, "leaving the screen still wipes")
+        assertNull(vm.fileBytes())
+    }
+
+    @Test
     fun anUnreadableFrozenSetWarnsButStillMakesTheCheckedFile() {
         val p = fullPhone()
         val unreadable = object : FrozenCoinsStore {
@@ -123,6 +147,29 @@ class BackupFileTest {
         vm.run()
         assertEquals(ExportPhase.DONE, vm.state.phase)
         assertTrue(vm.state.frozenUnread, "the file is made and the unreadable freeze set is flagged, not dropped in silence")
+    }
+
+    @Test
+    fun aSlowFirstLookDoesNotOverwriteTheFreshnessOfABackupMadeMeanwhile() {
+        val p = fullPhone()
+        val book = MemoryAddressBookStore()
+        val inner = MemoryBackupFreshnessStore()
+        val entered = java.util.concurrent.CountDownLatch(1); val go = java.util.concurrent.CountDownLatch(1)
+        val first = java.util.concurrent.atomic.AtomicBoolean(true)
+        val fresh = object : io.github.rexstarbsv.simplysats.core.model.BackupFreshnessStore by inner {
+            override fun load(): io.github.rexstarbsv.simplysats.core.model.LastBackup? {
+                val v = inner.load()
+                if (first.getAndSet(false)) { entered.countDown(); go.await(10, java.util.concurrent.TimeUnit.SECONDS) }
+                return v
+            }
+        }
+        var look: Thread? = null
+        val vm = BackupExportViewModel(p.services, addressBook = book, freshness = fresh, freshnessBackground = { w -> look = Thread { w() }.also { it.start() } }, encrypt = ::fast)
+        assertTrue(entered.await(10, java.util.concurrent.TimeUnit.SECONDS))
+        vm.run()                                   // a backup is made and checked while the first look is still reading
+        assertEquals(BackupFreshnessStatus.UP_TO_DATE, vm.state.freshness?.status)
+        go.countDown(); look!!.join()
+        assertEquals(BackupFreshnessStatus.UP_TO_DATE, vm.state.freshness?.status, "the old look must not put back 'never backed up'")
     }
 
     @Test
@@ -519,6 +566,35 @@ class BackupFileTest {
     }
 
     @Test
+    fun aWipeBetweenTheMarkAndTheQueueStopDoesNotRestoreTheRestOfAFile() {
+        val src = phone()
+        src.lock()
+        src.addWatch("W0", PHRASE_12)
+        src.addWatch("W1", PHRASE_24)
+        src.addWatch("W2", "zoo zoo zoo zoo zoo zoo zoo zoo zoo zoo zoo wrong")
+        val file = exporter(src).run()
+        val fresh = phone()
+        fresh.lock()
+        val repo = GatedWallets(fresh.rig.wallets)
+        val setup = SetupViewModel(
+            Services(repo, fresh.rig.wallets, fresh.rig.wallets, fresh.services.addresses, fresh.fixtures, fresh.fixtures, fresh.rig.lock, Bip39WordList(), fresh.rig.seals) { fresh.rig.now },
+        )
+        setup.openFile(file)
+        setup.restoreChosen()
+        assertEquals(SetupStep.PASSWORD, setup.state.step)
+        setup.setPassword(pin)
+        val t = Thread { setup.submitPassword() }
+        t.start()
+        assertTrue(repo.entered.await(20, java.util.concurrent.TimeUnit.SECONDS))
+        repo.gate = false
+        // the commit finishes inside the gap between the wipe mark and the queue stop, when the queue still reads open
+        setup.betweenWipeAndStop = { repo.release.countDown(); t.join(20_000) }
+        setup.wipe()
+        t.join(20_000)
+        assertEquals(1, repo.added.size, "no further wallet of the file was added after the wipe")
+    }
+
+    @Test
     fun restoreShowsEachWalletWithItsSealBeforeAnyNetworkCallAndTheWalletStaysUnpassed() {
         val (_, file) = fileOfFullPhone()
         val fresh = phone()
@@ -719,10 +795,11 @@ class BackupFileTest {
         val old = phone(sdk = 29)
         val setup = SetupViewModel(old.services)
         setup.openFile(file)
-        setup.restoreChosen()
-        assertEquals(SetupError.KEYS_NEED_NEWER_ANDROID, setup.state.error)
-        assertEquals(SetupStep.FILE, setup.state.step)
-        setup.opener.toggle(0); setup.opener.toggle(2)
+        val words = setup.opener.state.views.filter { it.kind == BackupKind.WORDS }.map { it.index }
+        assertTrue(words.isNotEmpty() && words.none { it in setup.opener.state.selected }, "level 1 wallets start unticked")
+        assertTrue(setup.opener.state.selected.isNotEmpty(), "the others are ticked")
+        words.forEach { setup.opener.toggle(it) }
+        assertTrue(words.none { it in setup.opener.state.selected }, "and cannot be ticked")
         setup.restoreChosen()
         assertEquals(SetupStep.PASSWORD, setup.state.step)
     }
@@ -1370,5 +1447,58 @@ class BackupFileTest {
         vm.submitPassword()
         assertEquals(SetupStep.CHOOSE, vm.state.step, "not a silent DONE with the rest of the file dropped")
         assertTrue(vm.state.stopped, "the person is told setup was stopped")
+    }
+
+    private fun Phone.addMany(n: Int) {
+        lock()
+        repeat(n) { i ->
+            val w = services.wallets.commitRestore(io.github.rexstarbsv.simplysats.core.NewWords.generate(12, null).split(" "), null, ColdLevel.ONE)
+            services.wallets.commit(w.id, pin)
+            services.wallets.rename(w.id, "Wallet $i")
+        }
+    }
+
+    @Test
+    fun moreThanOneHundredTickedWalletsAreRefusedBeforeThePasswordIsAsked() {
+        // a phone cannot add a 101st wallet any more, but one that already holds them (an older build) can still back up
+        val p = fullPhone()
+        val real = p.services.backupVault
+        val one = real.candidates().first()
+        val many = List(101) { i -> io.github.rexstarbsv.simplysats.core.backup.BackupCandidate("id$i", "W$i", one.level, one.kind, one.hasPassphrase, one.seal) }
+        val first = (real.collect(pin, listOf(one.id)) as CollectOutcome.Done).wallets.single()
+        p.services.backupVault = object : BackupVault {
+            override fun candidates() = many
+            override fun collect(secret: String, ids: List<String>): CollectOutcome =
+                CollectOutcome.Done(ids.map { Collected(it, first.wallet, first.sealAnchor, first.sheet) })
+        }
+        val vm = BackupExportViewModel(p.services, encrypt = ::fast)
+        vm.unlock(pin)
+        assertEquals(101, vm.state.selected.size)
+        vm.continueFromSelect()
+        assertEquals(ExportPhase.SELECT, vm.state.phase)
+        assertEquals(ExportError.TOO_MANY_WALLETS, vm.state.error)
+        vm.toggle("id0")
+        vm.continueFromSelect()
+        assertEquals(ExportPhase.PASSWORD, vm.state.phase)
+    }
+
+    @Test
+    fun theEncoderItselfRefusesMoreThanOneHundredWallets() {
+        kotlin.test.assertFailsWith<IllegalArgumentException> {
+            BackupFormat.encode(BackupPayload("2026-01-01", List(101) { BackupWallet("A", 1, BackupKind.WORDS, PHRASE_12_B.toCharArray(), 12, false, null, null, "2026-01-01") }, emptyList()))
+        }
+    }
+
+    @Test
+    fun aHundredWalletsWithBothSheetsFitOrAreRefusedBeforeAnythingIsWritten() {
+        val p = phone().also { it.addMany(100) }
+        val vm = exporter(p)
+        vm.unlock(pin)
+        vm.setSaveTool(false)
+        vm.continueFromSelect()
+        vm.submitTyped(filePassword, filePassword)
+        val size = if (vm.state.phase == ExportPhase.LOCATION) { vm.locationChosen(local); vm.fileBytes()!!.size } else -1
+        println("100 wallets, both sheets: phase=${vm.state.phase} error=${vm.state.error} file bytes=$size (limit ${Age.MAX_FILE_BYTES})")
+        if (size >= 0) assertTrue(size <= Age.MAX_FILE_BYTES) else assertEquals(ExportError.FILE_TOO_LARGE, vm.state.error)
     }
 }

@@ -2,9 +2,6 @@
 
 package io.github.rexstarbsv.simplysats.core.print
 
-import com.google.zxing.BarcodeFormat
-import com.google.zxing.EncodeHintType
-import com.google.zxing.qrcode.QRCodeWriter
 import com.google.zxing.qrcode.decoder.ErrorCorrectionLevel
 
 /** The QR modules of a payload (no quiet zone). Every renderer draws this same matrix. */
@@ -15,12 +12,7 @@ class QrMatrix private constructor(val size: Int, private val bits: BooleanArray
         const val QUIET = 4
 
         fun encode(payload: String): QrMatrix {
-            val hints = mapOf(
-                EncodeHintType.MARGIN to 0,
-                EncodeHintType.ERROR_CORRECTION to ErrorCorrectionLevel.M,
-                EncodeHintType.CHARACTER_SET to "UTF-8",
-            )
-            val m = QRCodeWriter().encode(payload, BarcodeFormat.QR_CODE, 0, 0, hints)
+            val m = QrFalseFinder.encode(payload, ErrorCorrectionLevel.M, utf8 = true, cache = false)
             return QrMatrix(m.width, BooleanArray(m.width * m.height) { m[it % m.width, it / m.width] })
         }
     }

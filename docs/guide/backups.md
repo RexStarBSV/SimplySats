@@ -137,9 +137,10 @@ able to spend everything).
   password (never the fingerprint), the 25th word again if the wallet has one, a notice, then the print dialog.
 - **The 25th word is never printed.**
 - The printer, the print service and the print spooler may keep a copy. Anyone who sees the sheet can take everything.
-- **Do not choose Save as PDF** in the print dialog. A plain PDF would keep the words and the key as a file. The words
-  sheet is never written as a plain PDF by the app; the only file that can carry it is the encrypted backup file, and
-  only if you tick it there.
+- **Do not choose Save as PDF** in the print dialog. A saved PDF would keep the words and the key as a file anyone could open.
+  The app never saves the words sheet as an ordinary PDF; the only file that can carry it is the encrypted backup file,
+  and only if you tick it there. Every PDF the app does save carries no metadata: no date, no device, no name or other
+  identifying information.
 - The sheet is dropped from memory when the print dialog closes. Destroy any test print.
 
 ## The encrypted backup file
@@ -156,8 +157,9 @@ tool or any age tool. Inside is a small, documented record per wallet. See [the 
 2. **Choose the wallets.** All are ticked by default.
    - A level 2 or level 3 wallet keeps no words on this phone, so it goes in as a record without words. A level 2
      record holds the wallet's xpub, its word count and whether it uses a 25th word (never the words or the 25th word
-     itself), and comes back as **level 2**: you spend from paper by typing the words. A level 3 record comes back for
-     **watching only**.
+     itself), and comes back as **level 2**: you spend from paper by typing the words. A level 3 wallet comes back
+     **watch-only**: you see its addresses and balance, and to spend you pair your offline signer again, because the
+     pairing is not stored in the backup. Your coins are not moved either way.
    - A level 1 wallet with words and a 25th word goes in **without** the 25th word, without its seal code, and without its
      watch-only card, its receive card or any address: its PDF sheet in the file is the empty front page alone. The words
      are in the same file, and the card or a seal beside them would let whoever opens the file test guesses of the 25th word.
@@ -228,8 +230,39 @@ reach it; open the file in the real app.
   or password.
 - A **level 3** record (level 3 is not in this release) and any watch record becomes a watch-only wallet with its name. To spend from a level 3 wallet, pair
   the signer again.
-- Restoring a level 1 wallet needs Android 11 or newer, as always.
+- Restoring a level 1 wallet needs Android 11 or newer. **On an older phone** (a file made on a new phone, opened on one with
+  Android 10 or older) the file still opens and shows every wallet. A card says that the level 1 wallets cannot be restored
+  there; they stay unticked, and the level 2 and watch-only ones restore as usual. To have a level 1 wallet of the file on that
+  phone, choose **Restore from words**, pick level 2 and type its words from paper. The file itself is not changed.
 - No network call is made while restoring from the file. Each wallet that is saved is kept with its restore check pending: the first time the app is online, two operators are asked about every address, as for a restore from words, and Home says when it is done.
+
+### What happens to the wallets already on the phone
+
+**Nothing is lost: restoring a file only adds wallets.** It never replaces or erases a wallet that is already on the phone,
+whether the file was made on this phone or on another one. Say the phone holds five wallets:
+
+| The file holds | After the restore |
+|---|---|
+| The same five wallets | Still your five, with no copies. Each is skipped and keeps its name and level, also if the file has another name for it. |
+| Five different wallets | Ten wallets: your five and the five from the file |
+| Some of each | Your five, plus the ones that are new |
+| A wallet that is damaged on the phone | Not counted as already here: its copy from the file is added next to it, and the damaged one stays until you erase it |
+
+The app tells you at the end how many were restored and how many were already on this phone. New wallets open with the PIN
+or password you already use for SimplySats. One phone holds up to 100 wallets, see
+[How many wallets fit](restore.md#how-many-wallets-fit).
+
+A restore also brings in the file's lists:
+
+- **Address book and notes** are added to yours. Where both have the same entry, yours stays.
+- **Frozen coins**: a coin that is frozen in the file is frozen on the phone too, even if you unfroze it after making that
+  file. No coin moves, and you can unfreeze it again.
+
+These lists come back even when every wallet of the file is already on the phone: tick nothing and press Restore. This also
+works when the phone holds 100 wallets.
+
+**A backup file is a picture of one moment.** It does not hold wallets you added later. After you add a wallet, by hand or
+from another file, make a new backup file that holds them all.
 
 ## Opening the file on a computer
 

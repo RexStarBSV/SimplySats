@@ -63,24 +63,23 @@ class KeystoreClassifyTest {
     }
 
     @Test
-    fun `a password of digits only meets the PIN floor, and a sequence or a common password is refused`() {
-        assertNotNull(LockRules.check(LockKind.PASSWORD, "12345678", forKeys = true))
-        assertEquals(LockError.PIN_TOO_SHORT_FOR_KEYS, LockRules.check(LockKind.PASSWORD, "48291507", forKeys = true))
-        assertNull(LockRules.check(LockKind.PASSWORD, "48291507", forKeys = false))
-        assertNull(LockRules.check(LockKind.PASSWORD, "4829150731", forKeys = true))
+    fun `a password of digits only is held to the PIN floor, and a sequence or a common password is refused`() {
+        assertNotNull(LockRules.check(LockKind.PASSWORD, "12345678"))
+        assertEquals(LockError.PASSWORD_DIGITS_TOO_SHORT, LockRules.check(LockKind.PASSWORD, "48291507"))
+        assertNull(LockRules.check(LockKind.PASSWORD, "4829150731"))
         assertEquals(LockError.PASSWORD_SEQUENCE, LockRules.check(LockKind.PASSWORD, "abcdefgh"))
         assertEquals(LockError.PASSWORD_COMMON, LockRules.check(LockKind.PASSWORD, "password"))
-        assertNull(LockRules.check(LockKind.PASSWORD, "tulip harbour 7 lantern", forKeys = true))
+        assertNull(LockRules.check(LockKind.PASSWORD, "tulip harbour 7 lantern"))
     }
 
     @Test
     fun `digits of another script count as digits for the keys floor`() {
         val arabicIndic = "\u0664\u0668\u0662\u0669\u0661\u0665\u0660\u0667"
         val fullWidth = "\uFF14\uFF18\uFF12\uFF19\uFF11\uFF15\uFF10\uFF17"
-        assertEquals(LockError.PIN_TOO_SHORT_FOR_KEYS, LockRules.check(LockKind.PASSWORD, arabicIndic, forKeys = true))
-        assertEquals(LockError.PIN_TOO_SHORT_FOR_KEYS, LockRules.check(LockKind.PASSWORD, fullWidth, forKeys = true))
-        assertEquals(LockError.PIN_TOO_SHORT_FOR_KEYS, LockRules.check(LockKind.PASSWORD, "48291507" , forKeys = true))
-        assertNull(LockRules.check(LockKind.PASSWORD, arabicIndic + "31", forKeys = true))
+        assertEquals(LockError.PASSWORD_DIGITS_TOO_SHORT, LockRules.check(LockKind.PASSWORD, arabicIndic))
+        assertEquals(LockError.PASSWORD_DIGITS_TOO_SHORT, LockRules.check(LockKind.PASSWORD, fullWidth))
+        assertEquals(LockError.PASSWORD_DIGITS_TOO_SHORT, LockRules.check(LockKind.PASSWORD, "48291507" ))
+        assertNull(LockRules.check(LockKind.PASSWORD, arabicIndic + "31"))
         assertEquals(LockError.PIN_NOT_DIGITS, LockRules.check(LockKind.PIN, arabicIndic + "31"))
     }
 }

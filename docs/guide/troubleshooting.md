@@ -2,6 +2,8 @@
 
 ## Troubleshooting
 
+**Home shows no receive address while a restore check is unfinished.** This is on purpose, for a wallet restored from words or from a backup file whose restore check has not completed. The check goes through addresses in order, and a new address is only safe to give out once every earlier one has been checked, so that it is not one that was already used. Wait for the check to finish; the address appears by itself. If it was cancelled, failed or could not get two servers to answer, tap **Check again**.
+
 **"Go online?" keeps appearing.** SimplySats starts offline every time. Agree once and it stays online until you close
 the app.
 
@@ -107,8 +109,12 @@ See [Backups](backups.md#clearing-the-data-or-uninstalling-erases-everything).
   a cloner), and restore there. A backup file is not opened at all in such a copy, so its words and password never reach it, and that includes the
   watch-only wallets in the file: open the file in the real app.
 
-**My SimplyCash words show an empty wallet.** Do not restore them as a SimplySats wallet: the path is different. Use
-[Import from SimplyCash](import-from-simplycash.md).
+**My SimplyCash or Electrum words show an empty wallet, or the restore will not open them.** Do not restore them as a
+SimplySats wallet: the path or the scheme is different. Use
+[Import from another wallet](import-from-another-wallet.md). If the import is missing coins you expect, tap **Scan
+deeper**: a coin far past the last used address (old Electrum wallets often have gaps) needs it.
+
+**Scanning a moving code is slow.** Battery saver slows the camera. Turn it off while scanning a moving code; when it is on, the scan and code screens say so and have a button to the phone's battery saver settings.
 
 **The camera does not open.** Allow the camera when asked, or in the phone's app settings. You can always type a key or
 xpub instead.
@@ -130,14 +136,16 @@ numbering use. It is fixed for the life of the app, so every backup ever made ke
 
 **Can I restore a 15, 18 or 21-word phrase?** Yes. Restore from words takes 12, 15, 18, 21 or 24 words and checks the
 BIP 39 checksum of each. New SimplySats wallets are 24 words (the default) or 12. A phrase of another length can still
-be swept in with Import from SimplyCash if it was a SimplyCash wallet.
+be swept in with Import from another wallet if it was a SimplyCash wallet.
 
-**Can I see my coins on a block explorer?** SimplySats has no explorer links, because opening one sends your address and
-IP address to a website outside Tor. You can copy a transaction id from History and look it up yourself.
+**Can I see my coins on a block explorer?** Only if you ask for it. Opening a normal explorer link would send your IP
+address to a website outside Tor, so the lookup is off until you set an explorer of your choice (menu > **Block
+explorer**), and then it opens only in Tor Browser. See [Block explorer](network.md#block-explorer-off-by-default). Without it you can
+tap a payment in History, **Copy full ID**, and look it up yourself.
 
 **Does SimplySats show a price in dollars or euros?** Not automatically. SimplySats never looks up a price, because a
-price feed would be a call to a third party. You can type your own rate in the menu (**Your rate**: a currency name or
-code and what 1 BSV is worth to you), and the app then shows a second figure beside your amounts, labelled as your rate
+price feed would be a call to a third party. You can type your own rate in the menu (**Your rate**: pick a currency or name your
+own unit, and type what 1 BSV is worth to you), and the app then shows a second figure beside your amounts, labelled as your rate
 with the date you entered it. It is your own number, not a market price. See [Your own rate](balance.md#your-own-rate).
 
 **Does SimplySats send notifications?** No. It syncs only while it is open and online.
@@ -151,8 +159,10 @@ a QR code, on paper only.
 
 **Why must I type all my words before I can receive?** So no coin ever arrives in a wallet whose backup was never proven.
 
-**Why does the app refuse level 1 on my phone?** Your phone runs Android 10 or older, which no longer gets security
-updates. A level 2 wallet (and any watch-only wallet) holds no keys, so it is still offered.
+**Why does the app refuse level 1 on my phone?** Level 1 keeps spendable keys on the phone, so it needs the stronger key
+protection in Android 11 and newer. Your phone runs Android 10 or older, which lacks it. A level 2 wallet (and any watch-only wallet) holds no keys, so it is still offered.
+Level 1 is greyed out on such a phone, and a card says why. A backup file from a newer phone opens there too, without its level 1
+wallets: see [Backups](backups.md).
 
 **Is a seal a security check?** It is a notice for you. Compare seals to catch a swapped address or a wrong wallet, but
 never rely on a seal alone.

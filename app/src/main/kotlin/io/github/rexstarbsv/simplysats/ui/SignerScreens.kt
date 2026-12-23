@@ -12,6 +12,9 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import io.github.rexstarbsv.simplysats.core.print.QrFalseFinder
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
@@ -24,6 +27,7 @@ import io.github.rexstarbsv.simplysats.core.vm.EnrolState
 import io.github.rexstarbsv.simplysats.core.vm.EnrolStep
 import io.github.rexstarbsv.simplysats.core.vm.SignerEnrolViewModel
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.isActive
 
 /** Why a message of the signer was refused, in words. Never shows anything that was scanned. */
 @Composable
@@ -75,9 +79,12 @@ fun FrameProgress(have: Int, total: Int) {
 /** An animated QR: the current frame, as large as the room allows (never under 40 percent of the width), and "frame 3 of 8". */
 @Composable
 fun FrameLoop(frames: List<String>, frame: Int) {
+    // Every frame is checked for a scanner-blind layout once, off the main thread, before it comes round.
+    LaunchedEffect(frames) { withContext(Dispatchers.Default) { QrFalseFinder.warm(frames) { isActive } } }
     Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(8.dp)) {
         if (frames.isNotEmpty()) FitQr(frames[frame.coerceIn(0, frames.size - 1)], below = FRAME_COUNTER_DP.dp)
         Text(stringResource(R.string.request_frame, frame + 1, frames.size), color = MaterialTheme.colorScheme.onBackground)
+        BatterySaverHint()
     }
 }
 
@@ -86,7 +93,7 @@ private const val FRAME_COUNTER_DP = 32
 
 /** The enrolment of an offline signer: the live screen, with the animated loop running and the camera for the scan. */
 @Composable
-fun SignerEnrolScreen(vm: SignerEnrolViewModel) {
+fun SignerEnrolScreen(vm: SignerEnrolViewModel, showLabel: Boolean = true, inviteNote: String? = null) {
     val st = vm.observe()
     if (st.copyRefused) {
         ErrorText(stringResource(R.string.error_copy_refused))
@@ -110,15 +117,17 @@ fun SignerEnrolScreen(vm: SignerEnrolViewModel) {
         onRestart = { vm.begin(st.label.ifEmpty { "Level 3 wallet" }) },
         scan = { QrFrameScanner { text -> offMain { vm.scanned(text) } } },
         pinScan = true,
+        showLabel = showLabel,
+        inviteNote = inviteNote,
     )
 }
 
 /** What a step of the pairing says: its place in the three, the one line naming the button on the other device, a picture. */
 @Composable
-private fun StepHeader(step: Int, title: Int, instruction: Int, picture: PairingPicture) {
+private fun StepHeader(step: Int, title: Int, instruction: Int, picture: PairingPicture?) {
     Muted(stringResource(R.string.pair_step_of, step, STEPS))
     Heading(stringResource(title))
-    PairingDrawing(picture)
+    if (picture != null) PairingDrawing(picture)
     Body(stringResource(instruction))
 }
 
@@ -142,19 +151,25 @@ fun EnrolBody(
     scan: @Composable () -> Unit,
     /** Real screens pass true (the host does not scroll then, see [ScanLayout]); the gallery draws inside a scrolling host. */
     pinScan: Boolean = false,
+    /** The wallet name box under the invite; off where the wallet already has its name (Change cold level). */
+    showLabel: Boolean = true,
+    /** One short line under the invite code, for a caller that has something the person must do first. */
+    inviteNote: String? = null,
 ) {
     when (st.step) {
         EnrolStep.INVITE -> {
-            StepHeader(1, R.string.pair_1_title, R.string.pair_1_instruction, PairingPicture.PHONE_SHOWS)
+            // the code first, then the frame count, the name and the button: one screen, nothing above the code
             FrameLoop(st.frames, st.frame)
-            AppField(st.label, onLabel, stringResource(R.string.enrol_label))
-            Muted(stringResource(R.string.enrol_label_hint))
-            StepHelp(R.string.pair_help_glare, R.string.pair_help_distance)
+            if (inviteNote != null) Muted(inviteNote)
+            if (showLabel) {
+                AppField(st.label, onLabel, stringResource(R.string.enrol_label))
+                Muted(stringResource(R.string.enrol_label_hint))
+            }
             PinnedBottom { AppButton(stringResource(R.string.enrol_invite_next), onInviteShown, Modifier.fillMaxWidth()) }
         }
         EnrolStep.SCAN -> {
             val top: @Composable ColumnScope.() -> Unit = {
-                StepHeader(2, R.string.pair_2_title, R.string.pair_2_instruction, PairingPicture.PHONE_LOOKS)
+                StepHeader(2, R.string.pair_2_title, R.string.pair_2_instruction, null)
                 FrameProgress(st.scanHave, st.scanTotal)
                 ErrorText(problemLine(st))
                 StepHelp(R.string.pair_help_glare, R.string.pair_help_distance, R.string.pair_help_sides, R.string.pair_help_any_order)

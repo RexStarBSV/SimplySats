@@ -209,7 +209,7 @@ class FakeBackend(
             when (val r = lock.verify(secret.orEmpty())) {
                 UnlockResult.Ok -> {
                     val kind = lock.kind
-                    if (kind != null && !io.github.rexstarbsv.simplysats.core.lock.LockRules.meetsKeysFloor(kind, secret.orEmpty())) {
+                    if (kind != null && !io.github.rexstarbsv.simplysats.core.lock.LockRules.meets(kind, secret.orEmpty())) {
                         return CommitResult.LockTooWeak
                     }
                 }
@@ -291,7 +291,7 @@ class FakeBackend(
 
     override fun receiveAddress(walletId: String): AddressEntry? {
         val e = lookup(walletId) ?: return null
-        if (!e.info.backupPassed || historyUnavailable) return null
+        if (!e.info.backupPassed || historyUnavailable || gapOverride?.waiting == true) return null
         return list(walletId, Chain.RECEIVE).first { it.index == e.cursor }
     }
 

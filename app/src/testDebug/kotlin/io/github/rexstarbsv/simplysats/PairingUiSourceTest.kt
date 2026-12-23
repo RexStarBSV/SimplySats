@@ -32,9 +32,11 @@ class PairingUiSourceTest {
             text("pair_2_instruction"),
         )
         val screens = src("SignerScreens.kt")
-        for (n in 1..3) assertTrue("step $n has its header", screens.contains("StepHeader($n,"))
+        // step 1 is the code, the count, the name and the button on one screen: no header or picture; steps 2 and 3 keep theirs
+        for (n in 2..3) assertTrue("step $n has its header", screens.contains("StepHeader($n,"))
+        assertFalse(screens.contains("StepHeader(1,"))
         // each step has a picture, and the help names glare, distance, the sides and any order
-        for (p in listOf("PHONE_SHOWS", "PHONE_LOOKS", "COMPARE")) assertTrue(screens.contains("PairingPicture.$p"))
+        assertTrue(screens.contains("PairingPicture.COMPARE"))
         for (h in listOf("pair_help_glare", "pair_help_distance", "pair_help_sides", "pair_help_any_order")) assertTrue(screens.contains("R.string.$h"))
         assertTrue(text("pair_help_distance").contains("15 to 25 cm"))
         assertTrue(text("pair_help_glare").contains("tilt"))
@@ -76,7 +78,7 @@ class PairingUiSourceTest {
             val body = f.readText()
             assertFalse("${f.name} draws a code at a fixed size", Regex("QrCode\\([^)]*\\d\\.dp\\)").containsMatchIn(body))
         }
-        assertTrue("Home sizes its code from the room it has", src("HomeScreen.kt").contains("QrFit.side(full, maxHeight.value)"))
+        assertTrue("Home sizes its code from the room it has", src("HomeScreen.kt").contains("QrFit.within(full, maxHeight.value)"))
     }
 
     @Test
@@ -98,7 +100,7 @@ class PairingUiSourceTest {
         assertTrue(field.contains("onDispose"))
         assertTrue(field.contains("onViewDetachedFromWindow"))
         // the rules stay: the keyboard flags are applied for the shown state too
-        assertTrue(field.contains("applyPrivateRules(rules, hidden)"))
+        assertTrue(field.contains("applyPrivateRules(rules, hidden, wrap)"))
         assertEquals("Show", text("field_show"))
         assertEquals("Hide", text("field_hide"))
         // the paper words are hideable and the private kinds are not changed

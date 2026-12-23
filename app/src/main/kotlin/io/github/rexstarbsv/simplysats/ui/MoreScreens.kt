@@ -8,6 +8,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
@@ -15,7 +16,6 @@ import androidx.compose.material.icons.filled.Create
 import io.github.rexstarbsv.simplysats.core.vault.Vault
 import io.github.rexstarbsv.simplysats.core.net.NetworkMode
 import androidx.compose.foundation.lazy.items
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -29,7 +29,6 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
 import android.content.Context
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
@@ -79,10 +78,28 @@ fun MoreScreen(vm: MoreViewModel, version: String, onBack: () -> Unit, onOpen: (
             }
         },
     ) {
-        for (row in vm.rows()) {
-            if (row == MoreRow.SWITCH_WALLET) Muted(stringResource(R.string.more_group_wallet))
-            if (row == MoreRow.BACKUP || row == MoreRow.GUIDE || row == MoreRow.ABOUT) Divider()
-            ListRow(stringResource(moreRowLabel(row))) { onOpen(row) }
+        // Two to a line, so the whole list is in view; Erase stays alone on its own line.
+        val all = vm.rows()
+        val groups = mutableListOf<MutableList<MoreRow>>()
+        for (row in all) {
+            if (row == MoreRow.ERASE) continue
+            if (groups.isEmpty() || row == MoreRow.BACKUP || row == MoreRow.GUIDE || row == MoreRow.ABOUT) groups.add(mutableListOf())
+            groups.last().add(row)
+        }
+        Column {
+            groups.forEachIndexed { g, group ->
+                if (g == 0) Muted(stringResource(R.string.more_group_wallet)) else Divider()
+                group.chunked(2).forEach { pair ->
+                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        for (row in pair) ListRow(stringResource(moreRowLabel(row)), Modifier.weight(1f)) { onOpen(row) }
+                        if (pair.size == 1) Spacer(Modifier.weight(1f))
+                    }
+                }
+            }
+            if (MoreRow.ERASE in all) {
+                Divider()
+                ListRow(stringResource(moreRowLabel(MoreRow.ERASE))) { onOpen(MoreRow.ERASE) }
+            }
         }
         Muted(stringResource(R.string.version_line, version))
     }
@@ -97,7 +114,7 @@ fun MoreScreen(vm: MoreViewModel, version: String, onBack: () -> Unit, onOpen: (
                     ErrorText(
                         when (st.renameError) {
                             UnlockError.WRONG -> stringResource(R.string.error_password_wrong)
-                            UnlockError.THROTTLED -> stringResource(R.string.error_throttled, st.renameWait)
+                            UnlockError.THROTTLED -> pluralText(R.plurals.error_throttled, st.renameWait)
                             UnlockError.UNAVAILABLE -> stringResource(R.string.error_backup_unavailable)
                             UnlockError.STORAGE -> storageProblemText(st.renameProblem)
                             null -> null
@@ -126,6 +143,7 @@ private fun moreRowLabel(row: MoreRow): Int = when (row) {
     MoreRow.IMPORT -> R.string.more_import
     MoreRow.INKAN_CHECKER -> R.string.more_inkan_checker
     MoreRow.GUIDE -> R.string.more_guide
+    MoreRow.HELP -> R.string.more_help
     MoreRow.DISCLAIMER -> R.string.more_disclaimer
     MoreRow.NETWORK -> R.string.more_network
     MoreRow.SIGNER -> R.string.more_signer
@@ -150,7 +168,7 @@ fun BackupScreen(vm: BackupViewModel, onBack: () -> Unit, onPrint: () -> Unit, s
             ErrorText(
                 when (st.error) {
                     UnlockError.WRONG -> stringResource(R.string.error_password_wrong)
-                    UnlockError.THROTTLED -> stringResource(R.string.error_throttled, st.waitSeconds)
+                    UnlockError.THROTTLED -> pluralText(R.plurals.error_throttled, st.waitSeconds)
                     UnlockError.UNAVAILABLE -> stringResource(R.string.error_backup_unavailable)
                     UnlockError.STORAGE -> storageProblemText(st.problem)
                     null -> null
@@ -159,12 +177,16 @@ fun BackupScreen(vm: BackupViewModel, onBack: () -> Unit, onPrint: () -> Unit, s
             PinnedBottom { AppButton(stringResource(R.string.unlock), { val typed = password; password = ""; offMain { vm.unlock(typed) } }, Modifier.fillMaxWidth(), password.isNotEmpty()) }
             return@ScreenScaffold
         }
-        WarningCard(stringResource(R.string.data_wipe_notice))
+        // the wipe warning was shown at the unlock step; a wallet that starts unlocked (level 2, watch-only) never saw it, so it shows here
+        if (vm.wordsAreElsewhere) WarningCard(stringResource(R.string.data_wipe_notice))
         InfoCard {
-            Fact(stringResource(R.string.backup_path), vm.pathLine, mono = true)
-            Fact(stringResource(R.string.backup_seal), w.seal.code, mono = true)
-            SealView(w.seal, 64.dp)
-            Muted(stringResource(R.string.seal_help))
+            Row(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
+                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                    Fact(stringResource(R.string.backup_path), vm.pathLine, mono = true)
+                    Fact(stringResource(R.string.backup_seal), w.seal.code, mono = true, copyText = w.seal.fullCode, copyLabel = stringResource(R.string.copy_seal_label), copyKind = CopyKind.PRIVATE)
+                }
+                SealView(w.seal, 64.dp)
+            }
         }
         PinnedBottom { AppButton(stringResource(R.string.backup_print), onPrint, Modifier.fillMaxWidth()) }
         savePdf()
@@ -195,7 +217,7 @@ fun BackupScreen(vm: BackupViewModel, onBack: () -> Unit, onPrint: () -> Unit, s
 @Composable
 fun NumberedWords(words: List<String>) {
     Surface(Modifier.fillMaxWidth(), color = MaterialTheme.colorScheme.surface, shape = RoundedCornerShape(12.dp)) {
-        Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+        Column(Modifier.padding(horizontal = 12.dp, vertical = 6.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
             words.chunked(2).forEachIndexed { r, pair ->
                 Row(Modifier.fillMaxWidth()) {
                     pair.forEachIndexed { c, word ->
@@ -244,7 +266,7 @@ fun EraseScreen(vm: EraseViewModel, wallet: WalletInfo?, onBack: () -> Unit) {
             when (st.error) {
                 EraseError.PHRASE -> stringResource(R.string.error_phrase)
                 EraseError.PASSWORD -> stringResource(R.string.error_password_wrong)
-                EraseError.THROTTLED -> stringResource(R.string.error_throttled, st.waitSeconds)
+                EraseError.THROTTLED -> pluralText(R.plurals.error_throttled, st.waitSeconds)
                 EraseError.STORAGE -> storageProblemText(st.problem)
                 null -> null
             },
@@ -326,23 +348,38 @@ private fun LegalRow(label: Int, files: List<String>) {
 private fun CheckNewerVersion() {
     var ask by remember { mutableStateOf(false) }
     var copied by remember { mutableStateOf(false) }
+    var openFailed by remember { mutableStateOf<Int?>(null) }
     val context = LocalContext.current
-    val clipboard = androidx.compose.ui.platform.LocalClipboardManager.current
     val label = stringResource(R.string.check_newer)
     QuietButton(label, { copied = false; ask = true }, Modifier.fillMaxWidth().semantics { contentDescription = label })
     // Standing, not only inside the dialog: someone who never taps the button still reads it here, beside the
     // version. Uninstalling to "install fresh" is the one upgrade mistake that cannot be undone.
     WarningCard(stringResource(R.string.check_newer_keep))
     if (copied) Muted(stringResource(R.string.check_newer_copied))
+    openFailed?.let { why ->
+        // Open found nothing to open the link with, or there is no connection: say so, and offer the link to copy
+        ErrorText(stringResource(why))
+        QuietButton(stringResource(R.string.check_newer_copy), { AddressClipboard.copy(context, RELEASES_URL, CopyKind.LINK); copied = true }, Modifier.fillMaxWidth())
+    }
     if (ask) {
         fun run(choice: ReleaseChoice) {
             ask = false
             when (val a = ReleaseLink.actionFor(choice)) {
-                is ReleaseAction.View -> try {
-                    context.startActivity(android.content.Intent(android.content.Intent.ACTION_VIEW, android.net.Uri.parse(a.url)).addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK))
-                } catch (_: android.content.ActivityNotFoundException) {
+                is ReleaseAction.View -> {
+                    val online = runCatching {
+                        val cm = context.getSystemService(android.net.ConnectivityManager::class.java)
+                        cm?.activeNetworkInfo?.isConnected == true
+                    }.getOrDefault(true)
+                    if (!online) {
+                        openFailed = R.string.check_newer_offline
+                    } else try {
+                        context.startActivity(android.content.Intent(android.content.Intent.ACTION_VIEW, android.net.Uri.parse(a.url)).addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK))
+                        openFailed = null
+                    } catch (_: Exception) {
+                        openFailed = R.string.check_newer_no_app
+                    }
                 }
-                is ReleaseAction.CopyText -> { clipboard.setText(androidx.compose.ui.text.AnnotatedString(a.text)); copied = true }
+                is ReleaseAction.CopyText -> { AddressClipboard.copy(context, a.text, CopyKind.LINK); copied = true }
                 ReleaseAction.None -> {}
             }
         }
@@ -351,7 +388,7 @@ private fun CheckNewerVersion() {
             title = { Text(label) },
             text = {
                 androidx.compose.foundation.layout.Column(
-                    Modifier.verticalScroll(rememberScrollState()),
+                    Modifier.verticalScroll(rememberProbedScroll("MoreScreens1")),
                     verticalArrangement = Arrangement.spacedBy(12.dp),
                 ) {
                     // First in the dialog, and never below the fold: the one mistake that loses wallets is
@@ -377,11 +414,12 @@ private fun CheckNewerVersion() {
 }
 
 @Composable
-fun AboutScreen(version: String, onBack: () -> Unit, copy: CopyVerdict = CopyVerdict.CLEAR) = TextPage(
+fun AboutScreen(version: String, onBack: () -> Unit, copy: CopyVerdict = CopyVerdict.CLEAR, onHelp: (() -> Unit)? = null) = TextPage(
     stringResource(R.string.more_about),
     listOf(R.string.about_body, R.string.about_credit, R.string.about_independent),
     onBack,
 ) {
+    if (onHelp != null) QuietButton(stringResource(R.string.more_help), onHelp, Modifier.fillMaxWidth())
     LegalRow(R.string.about_licence, listOf("LICENSE"))
     LegalRow(R.string.about_libraries, listOf("NOTICE", "THIRD-PARTY-NOTICES"))
     Muted(stringResource(R.string.version_line, version))
@@ -392,31 +430,37 @@ fun AboutScreen(version: String, onBack: () -> Unit, copy: CopyVerdict = CopyVer
     val identity by produceState<Result<ApkIdentity>?>(null) {
         value = withContext(Dispatchers.IO) { runCatching { readApkIdentity(context) } }
     }
-    InfoCard {
-        val id = identity?.getOrNull()
-        if (identity == null) {
-            Muted(stringResource(R.string.about_apk_reading))
-        } else if (id == null) {
-            Muted(stringResource(R.string.about_apk_failed))
-        } else {
-            Fact(stringResource(R.string.about_apk_package), id.packageName, mono = true)
-            Fact(stringResource(R.string.about_apk_version), id.versionName, mono = true)
-            Fact(stringResource(R.string.about_apk_version_code), id.versionCode.toString(), mono = true)
-            Fact(stringResource(R.string.about_apk_cert), id.certDigest ?: stringResource(R.string.about_apk_unsigned), mono = true)
-            Fact(stringResource(R.string.about_apk_sha), id.sha256, mono = true)
-            Fact(stringResource(R.string.about_apk_code), id.seal.fullCode, mono = true)
-            SealLine(id.seal, 64.dp)
+    val why = CopyWhy.values().filter { it in copy.reasons }.map { copyWhyText(it) }
+    FoldSection(
+        stringResource(R.string.about_apk_details),
+        if (!copy.clear) why.joinToString(" ") else stringResource(R.string.about_copy_clear),
+        startOpen = !copy.clear, alert = !copy.clear,
+    ) {
+        InfoCard {
+            val id = identity?.getOrNull()
+            if (identity == null) {
+                Muted(stringResource(R.string.about_apk_reading))
+            } else if (id == null) {
+                Muted(stringResource(R.string.about_apk_failed))
+            } else {
+                Fact(stringResource(R.string.about_apk_package), id.packageName, mono = true)
+                Fact(stringResource(R.string.about_apk_version), id.versionName, mono = true)
+                Fact(stringResource(R.string.about_apk_version_code), id.versionCode.toString(), mono = true)
+                Fact(stringResource(R.string.about_apk_cert), id.certDigest ?: stringResource(R.string.about_apk_unsigned), mono = true)
+                Fact(stringResource(R.string.about_apk_sha), id.sha256, mono = true)
+                Fact(stringResource(R.string.about_apk_code), id.seal.fullCode, mono = true)
+                SealLine(id.seal, 64.dp)
+            }
+            Fact(stringResource(R.string.about_apk_commit), stringResource(R.string.source_commit), mono = true)
+            Fact(stringResource(R.string.about_copy_check), if (!copy.clear) why.joinToString(" ") else stringResource(R.string.about_copy_clear))
         }
-        Fact(stringResource(R.string.about_apk_commit), stringResource(R.string.source_commit), mono = true)
-        val why = CopyWhy.values().filter { it in copy.reasons }.map { copyWhyText(it) }
-        Fact(stringResource(R.string.about_copy_check), if (!copy.clear) why.joinToString(" ") else stringResource(R.string.about_copy_clear))
-    }
-    Muted(stringResource(R.string.about_apk_limit))
-    Muted(stringResource(R.string.about_copy_limit))
-    if (BuildConfig.DEBUG) {
-        // debug builds only, never logged: the raw values the copy check judged, to diagnose a false positive on a phone
-        val f = remember { readCopyFacts(context, BuildConfig.APPLICATION_ID) }
-        Muted("copy facts: user ${f.userId} system ${f.isSystemUser} ctx ${f.contextPackage} info ${f.infoPackage} files ${f.filesDir} data ${f.dataDir} apk ${f.sourceDir} process ${f.processName} uid ${f.infoUid}/${f.processUid}")
+        Muted(stringResource(R.string.about_apk_limit))
+        Muted(stringResource(R.string.about_copy_limit))
+        if (BuildConfig.DEBUG && !ScrollProbe.on) {
+            // debug builds only, never logged: the raw values the copy check judged, to diagnose a false positive on a phone
+            val f = remember { readCopyFacts(context, BuildConfig.APPLICATION_ID) }
+            Muted("copy facts: user ${f.userId} system ${f.isSystemUser} ctx ${f.contextPackage} info ${f.infoPackage} files ${f.filesDir} data ${f.dataDir} apk ${f.sourceDir} process ${f.processName} uid ${f.infoUid}/${f.processUid}")
+        }
     }
 }
 
@@ -435,9 +479,12 @@ fun NetworkScreen(
     servers: @Composable () -> Unit = {},
     choicesReset: Boolean = false,
     onKeepChoices: () -> Unit = {},
+    bridgeFirst: Boolean = false,
+    /** A section has a problem, a question or a typed value: it opens, and the explanations move under it so it is near the top. */
+    attention: Boolean = false,
 ) = TextPage(
     stringResource(R.string.more_network),
-    listOf(R.string.network_body, R.string.network_sources),
+    if (attention) emptyList() else listOf(R.string.network_body, R.string.network_sources),
     onBack,
 ) {
     if (choicesReset) {
@@ -446,8 +493,11 @@ fun NetworkScreen(
     }
     NetworkModeSection(mode, withoutTor, onGoOnline, onGoOffline, onSetWithoutTor, askFirst, onRetry)
     InfoCard { Fact(stringResource(R.string.network_route), route) }
-    servers()
-    bridge()
+    if (bridgeFirst) { bridge(); servers() } else { servers(); bridge() }
+    if (attention) {
+        Body(stringResource(R.string.network_body))
+        Body(stringResource(R.string.network_sources))
+    }
 }
 
 @Composable

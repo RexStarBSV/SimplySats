@@ -23,6 +23,7 @@ import io.github.rexstarbsv.simplysats.core.lock.LockKind
 import io.github.rexstarbsv.simplysats.core.lock.LockRules
 import io.github.rexstarbsv.simplysats.core.lock.Throttle
 import io.github.rexstarbsv.simplysats.core.model.ColdLevel
+import io.github.rexstarbsv.simplysats.core.model.FiatBook
 import io.github.rexstarbsv.simplysats.core.model.FiatRate
 import io.github.rexstarbsv.simplysats.core.signer.KeyCheckProof
 import io.github.rexstarbsv.simplysats.core.signer.SignerEnrolment
@@ -107,7 +108,7 @@ class Vault(
         val damagedIds: List<String> get() = damaged.map { it.id }
     }
 
-    private class Damaged(val reason: DamageReason, message: String) : Exception(message)
+    private class Damaged(val reason: DamageReason, message: String, val lookFailed: Boolean = false) : Exception(message)
 
     /** A Keystore call that failed: [permanent] when the key is gone or cannot be used again, else only for now. */
     private class StoreFault(val permanent: Boolean) : Exception()
@@ -132,7 +133,8 @@ class Vault(
 
     // ── the lock ────────────────────────────────────────────────────────────────────────────────
 
-    val lockIsSet: Boolean get() = files.read(LOCK_FILE) != null
+    /** A lock whose absence is not proven counts as set: a look that failed is never "no lock". */
+    val lockIsSet: Boolean get() = try { !files.provenAbsent(LOCK_FILE) } catch (e: Exception) { true }
 
     fun lockKind(): LockKind? = runCatching { readLock()?.kind }.getOrNull()
 
@@ -144,11 +146,35 @@ class Vault(
      */
     fun lockHealth(): LockHealth = synchronized(attempts) {
         val raw = rawLockHealth()
-        if (raw == LockHealth.KEYSTORE_BUSY && busy.exhausted) LockHealth.CANNOT_OPEN else raw
+        // a lock file that could not be looked at is only busy, however often: it never turns into a lost lock
+        if (raw == LockHealth.KEYSTORE_BUSY && !lockLookFailed && busy.exhausted) LockHealth.CANNOT_OPEN else raw
     }
 
-    private fun rawLockHealth(): LockHealth = synchronized(attempts) {
-        val lock = try { readLock() } catch (e: Damaged) { return damageHealth(e.reason) } ?: return LockHealth.NONE
+    /** The last look at the lock failed on the file itself (not on the Keystore): it never feeds the busy streak. */
+    @Volatile private var lockLookFailed = false
+
+    private val healthMemo = ThreadLocal<Array<LockHealth?>?>()
+
+    /**
+     * Inside [block] the lock's own check (its seal, one hardware HMAC) is made once and its answer reused by every
+     * [lockHealth] on this thread. The start asks five times within one pass; the lock file does not change in between.
+     * Nothing outside [block] is affected, and the busy streak is still read fresh each time.
+     */
+    fun <T> withLockHealthMemo(block: () -> T): T {
+        if (healthMemo.get() != null) return block()
+        healthMemo.set(arrayOfNulls(1))
+        try { return block() } finally { healthMemo.remove() }
+    }
+
+    private fun rawLockHealth(): LockHealth {
+        val memo = healthMemo.get()
+        memo?.get(0)?.let { return it }
+        return rawLockHealthNow().also { if (memo != null) memo[0] = it }
+    }
+
+    private fun rawLockHealthNow(): LockHealth = synchronized(attempts) {
+        lockLookFailed = false
+        val lock = try { readLock() } catch (e: Damaged) { lockLookFailed = e.lookFailed; return damageHealth(e.reason) } ?: return LockHealth.NONE
         try {
             checkSeal(lock)
             LockHealth.OK
@@ -165,9 +191,15 @@ class Vault(
         DamageReason.UNREADABLE -> LockHealth.CANNOT_OPEN
     }
 
-    /** [forKeys]: the lock is set for a level 1 wallet, so the stronger floor applies. */
-    fun setLock(kind: LockKind, secret: String, forKeys: Boolean = false): VaultOutcome<Unit> = synchronized(attempts) {
-        LockRules.check(kind, secret, forKeys)?.let { return VaultOutcome.Invalid(it) }
+    fun setLock(kind: LockKind, secret: String): VaultOutcome<Unit> = synchronized(attempts) {
+        LockRules.check(kind, secret)?.let { return VaultOutcome.Invalid(it) }
+        setLockUnchecked(kind, secret)
+    }
+
+    /** Makes a lock without the rule, as an older version did. For the tests of the upgrade path only; the app never calls it. */
+    internal fun setLockOlderRules(kind: LockKind, secret: String): VaultOutcome<Unit> = synchronized(attempts) { setLockUnchecked(kind, secret) }
+
+    private fun setLockUnchecked(kind: LockKind, secret: String): VaultOutcome<Unit> {
         if (lockIsSet) return VaultOutcome.Refused(Refusal.LOCK_EXISTS)
         resetKeysLeft = false
         val lk = ByteArray(LOCK_KEY_BYTES).also { random.nextBytes(it) }
@@ -184,14 +216,14 @@ class Vault(
             lk.fill(0)
         }
         throttle.recordSuccess()
-        VaultOutcome.Done(Unit)
+        return VaultOutcome.Done(Unit)
     }
 
     /** Checks a typed secret. Costs time after wrong ones, and never anything else. */
     fun verify(secret: String): VaultOutcome<Unit> = withLockKey(secret) { VaultOutcome.Done(Unit) }
 
     fun changeLock(old: String, kind: LockKind, new: String): VaultOutcome<Unit> {
-        LockRules.check(kind, new, holdsKeys())?.let { return VaultOutcome.Invalid(it) }
+        LockRules.check(kind, new)?.let { return VaultOutcome.Invalid(it) }
         return withLockKey(old) { lk ->
             val fp = readLock()?.fingerprint == true
             try {
@@ -220,14 +252,26 @@ class Vault(
         VaultOutcome.Done(FiatRecord.open(file, lk))
     }
 
+    /** Every currency's rate and the one shown: a version 1 record gives its one rate. Empty for no rate, and for a damaged or foreign record. */
+    fun readFiatBook(secret: String): VaultOutcome<FiatBook> = withLockKey(secret) { lk ->
+        val file = files.read(FiatRecord.FILE)
+        if (file == null) runCatching { files.write(FiatRecord.FILE, FiatRecord.decoy(random)) }
+        val book = FiatRecord.openBook(file, lk)
+        // a record of an earlier size (version 1) is written again at the full size now, so its growth at a later save shows nothing
+        if (file != null && file.size == FiatRecord.V1_FILE_BYTES) runCatching { files.write(FiatRecord.FILE, FiatRecord.seal(lk, book, random)) }
+        VaultOutcome.Done(book ?: FiatBook())
+    }
+
+    fun writeFiatBook(secret: String, book: FiatBook): VaultOutcome<Unit> = withLockKey(secret) { lk ->
+        files.write(FiatRecord.FILE, FiatRecord.seal(lk, book, random))
+        VaultOutcome.Done(Unit)
+    }
+
     /** Keeps [rate], or removes it when null (the record then holds random bytes of the same size). Needs the typed secret. */
     fun writeFiat(secret: String, rate: FiatRate?): VaultOutcome<Unit> = withLockKey(secret) { lk ->
         files.write(FiatRecord.FILE, FiatRecord.seal(lk, rate, random))
         VaultOutcome.Done(Unit)
     }
-
-    /** Whether any wallet on the phone holds its words (level 1), readable or not. */
-    private fun holdsKeys(): Boolean = files.dirs(WALLETS).any { files.read(seedPath(it)) != null }
 
     private fun <T> withLockKey(secret: String, block: (ByteArray) -> VaultOutcome<T>): VaultOutcome<T> = synchronized(attempts) {
         val wait = throttle.blockedMs()
@@ -314,7 +358,14 @@ class Vault(
     }
 
     private fun readLock(): LockFile? {
-        val raw = files.read(LOCK_FILE) ?: return null
+        // "no lock" only when the system proves there is no lock file; a look that failed or threw is busy, never a first run
+        val raw = try { files.read(LOCK_FILE) } catch (e: Exception) {
+            throw Damaged(DamageReason.KEYSTORE_BUSY, "lock.json cannot be read now", lookFailed = true)
+        } ?: run {
+            val absent = try { files.provenAbsent(LOCK_FILE) } catch (e: Exception) { false }
+            if (!absent) throw Damaged(DamageReason.KEYSTORE_BUSY, "lock.json cannot be looked at now", lookFailed = true)
+            return null
+        }
         try {
             val m = JsonReader.parseObject(String(raw, Charsets.UTF_8), MAX_FILE_CHARS)
             val version = m.intOrNull("v")
@@ -357,25 +408,76 @@ class Vault(
 
     // ── the wallets ─────────────────────────────────────────────────────────────────────────────
 
+    /** Every wallet with a record on the phone, readable or not (a damaged record counts; a folder the start sweeps because it has no record does not): what the limit counts. */
+    fun walletCount(): Int = files.dirs(WALLETS).count { folderKind(it) != Folder.EMPTY }
+
+    /** How many more wallets may be added now (0 at or over the limit). */
+    fun walletRoom(): Int = maxOf(0, WalletLimit.MAX - walletCount())
+
+    /** Held while a wallet is added, from the count to the written record, so two adds at once cannot both take the last place. */
+    private val addLock = Any()
+
     fun newId(): String = Hex.encode(ByteArray(8).also { random.nextBytes(it) })
 
-    fun list(): ListResult {
+    /**
+     * Every wallet record that opens, and every one that does not. A record is opened with its own Keystore key at most
+     * once per process while its stored bytes are unchanged (see [metaCache]); only failures are never remembered.
+     * [fresh] asks the Keystore again for every record: the start check and everything that decides to erase or to
+     * offer an erase use it, so a key lost while the app runs is never hidden from them.
+     */
+    fun list(fresh: Boolean = false, progress: ((done: Int, total: Int) -> Unit)? = null): ListResult {
         val ok = ArrayList<WalletMeta>()
         val bad = ArrayList<DamagedWallet>()
-        for (id in files.dirs(WALLETS)) {
-            if (files.read(metaPath(id)) == null) continue            // a folder never finished: not a wallet yet
+        val seen = HashSet<String>()
+        val ids = files.dirs(WALLETS)
+        var done = 0
+        for (id in ids) {
+            val raw = try { files.read(metaPath(id)) } catch (e: Exception) {
+                // one wallet.json that cannot be read now must not stop the start: it is listed as busy and nothing is done to it
+                seen += id; dropCached(id); bad += DamagedWallet(id, DamageReason.KEYSTORE_BUSY)
+                progress?.invoke(++done, ids.size)
+                continue
+            }
+            if (raw == null) {
+                when (folderKind(id)) {
+                    Folder.EMPTY, Folder.RECORD -> {}                 // a folder never finished: not a wallet yet
+                    Folder.HELD -> { seen += id; dropCached(id); bad += DamagedWallet(id, DamageReason.UNREADABLE) }
+                    Folder.UNKNOWN -> { seen += id; dropCached(id); bad += DamagedWallet(id, DamageReason.KEYSTORE_BUSY) }
+                }
+                progress?.invoke(++done, ids.size)
+                continue
+            }
+            seen += id
             try {
-                ok += readMeta(id)
+                ok += readMeta(id, raw, fresh)
             } catch (e: Damaged) {
+                dropCached(id)
                 bad += DamagedWallet(id, e.reason)
             } catch (e: Exception) {
+                dropCached(id)
                 bad += DamagedWallet(id, DamageReason.UNREADABLE)
             }
+            progress?.invoke(++done, ids.size)
         }
+        synchronized(metaCache) { metaCache.keys.retainAll(seen) }
         return ListResult(ok.sortedWith(compareBy({ it.createdMillis }, { it.id })), bad.sortedBy { it.id })
     }
 
-    fun meta(id: String): WalletMeta? = list().wallets.firstOrNull { it.id == id }
+    /** One record, read and opened alone (the Keystore is asked only when its bytes are new to this process). */
+    fun meta(id: String, fresh: Boolean = false): WalletMeta? {
+        val raw = files.read(metaPath(id)) ?: return null
+        return try { readMeta(id, raw, fresh) } catch (e: Exception) { dropCached(id); null }
+    }
+
+    private class CachedMeta(val raw: ByteArray, val meta: WalletMeta)
+
+    /** Public data only (an xpub, never a secret), keyed by wallet id, holding the exact wallet.json bytes it was opened from. */
+    private val metaCache = HashMap<String, CachedMeta>()
+
+    private fun dropCached(id: String) { synchronized(metaCache) { metaCache.remove(id) } }
+
+    /** Forgets every remembered record; the next read asks the Keystore again. */
+    fun forgetCache() { synchronized(metaCache) { metaCache.clear() } }
 
     fun currentId(): String? = files.read(CURRENT_FILE)?.let { String(it, Charsets.UTF_8).trim() }?.takeIf { it.isNotEmpty() }
 
@@ -383,10 +485,53 @@ class Vault(
         files.write(CURRENT_FILE, (id ?: "").toByteArray(Charsets.UTF_8))
     }
 
-    /** Folders that never got their `wallet.json` (a crash between the two writes) go, with their Keystore key. Run at start. */
+    /** What a wallet folder is, judged without deleting anything. */
+    private enum class Folder {
+        /** Its `wallet.json` is there. */
+        RECORD,
+
+        /** No record, and nothing in it that holds a secret or could be one: a crash left it, nobody lost anything. */
+        EMPTY,
+
+        /** No record but something in it may hold sealed words (a seed, a stranded or temp copy, anything not known harmless). It is the user's to erase. */
+        HELD,
+
+        /** Whether it is there could not be told (an I/O fault). Nothing is done to it. */
+        UNKNOWN,
+    }
+
+    /** Names a folder without a record may hold and still be nothing: a public enrolment, a half-written record. */
+    private val harmless = setOf("wallet.json.tmp", "signer.json", "signer.json.tmp")
+
+    private fun folderKind(id: String): Folder = try {
+        folderKindOrThrow(id)
+    } catch (e: Exception) {
+        Folder.UNKNOWN        // a look that failed is never an answer: nothing is done to the folder
+    }
+
+    private fun folderKindOrThrow(id: String): Folder {
+        val meta = metaPath(id)
+        if (files.exists(meta)) return Folder.RECORD
+        if (!files.provenAbsent(meta)) return Folder.UNKNOWN
+        val dir = walletDir(id)
+        val names = files.allNames(dir) ?: return Folder.UNKNOWN
+        if (files.dirs(dir).isNotEmpty()) return Folder.HELD
+        // the seed and its temp copy must each be proven absent, whatever the listing says
+        for (seed in listOf("$dir/${SeedPresence.PRIMARY}", "$dir/${SeedPresence.PRIMARY}${SeedPresence.TEMP_SUFFIX}")) {
+            if (files.exists(seed)) return Folder.HELD
+            if (!files.provenAbsent(seed)) return Folder.UNKNOWN
+        }
+        return if (names.all { it in harmless }) Folder.EMPTY else Folder.HELD
+    }
+
+    /**
+     * Run at start. A folder that never got its `wallet.json` (a crash between the two writes) goes, with its Keystore key,
+     * only when it is proven absent and the folder holds nothing that could be sealed words. Anything else stays and is
+     * listed as damaged: nothing that holds a secret is removed without the user.
+     */
     fun sweepUnfinished() {
         for (id in files.dirs(WALLETS)) {
-            if (files.read(metaPath(id)) != null) continue
+            if (folderKind(id) != Folder.EMPTY) continue
             files.deleteTree(walletDir(id))
             runCatching { dropKeys(id) }
         }
@@ -398,26 +543,44 @@ class Vault(
      * proved the words before the seed went). A level 2 or 3 record never keeps a seed-shaped file, a stranded temp copy or
      * the seed's Keystore key, and a level 1 or 2 record keeps no `signer.json`: the move that wrote them did not finish.
      */
-    fun reconcileLevels() = synchronized(attempts) {
-        for (m in list().wallets) {
+    fun reconcileLevels() { synchronized(attempts) { reconcileLevels(list(fresh = true).wallets) } }
+
+    /**
+     * The same repair over the wallets of a list the caller already read. The list may be older than the lock this
+     * takes (a move to another level can land in between), so each record is read again under the lock and the repair
+     * acts on what is stored now. True when a record was rewritten, so that list is stale; also true when the repair
+     * wrote and then failed on a later step.
+     */
+    fun reconcileLevels(wallets: List<WalletMeta>): Boolean = synchronized(attempts) {
+        var rewritten = false
+        for (listed in wallets) {
             try {
-                reconcile(m)
+                val raw = files.read(metaPath(listed.id)) ?: continue
+                val m = readMeta(listed.id, raw, false)
+                reconcile(m) { rewritten = true }
             } catch (e: Exception) {
                 log("reconcile of a wallet did not finish (${e.javaClass.simpleName})")
             }
         }
+        rewritten
     }
 
-    private fun reconcile(m: WalletMeta) {
+    private fun reconcile(m: WalletMeta, onRewrite: () -> Unit) {
         val id = m.id
         val dir = walletDir(id)
         var meta = m
         if (m.level == ColdLevel.ONE && !m.watchOnly) {
-            val gone = files.read(seedPath(id)) == null && SeedPresence.classify(files.names(dir), null) == SeedPresence.Verdict.ABSENT
+            // only a proven absence counts: a read that merely failed never turns a level 1 wallet into level 2 and never costs its seed
+            val listing = files.allNames(dir)
+            // any name that starts with "seed" (a temp copy included) means "cannot tell": the wallet is left exactly as it is
+            val gone = listing != null && files.provenAbsent(seedPath(id)) && listing.none { it.startsWith("seed") } &&
+                files.provenAbsent("${walletDir(id)}/${SeedPresence.PRIMARY}${SeedPresence.TEMP_SUFFIX}") &&
+                SeedPresence.classify(listing, null) == SeedPresence.Verdict.ABSENT
             if (gone) {
                 val key = guarded { keys.get(walletAlias(id)) } ?: return
                 meta = relevel(m, ColdLevel.TWO, false, m.wordCount, m.uses25thWord)
                 files.write(metaPath(id), sealMeta(meta, key))
+                onRewrite()
                 log("a level 1 record without its seed was set to level 2")
             }
         }
@@ -498,23 +661,26 @@ class Vault(
         val meta = metaFor(id, name, ColdLevel.ONE, false, account, normalized.split(" ").size, passphrase.isNotEmpty())
         return withLockKey(secret) { lk ->
             val kind = readLock()?.kind ?: return@withLockKey VaultOutcome.Refused(Refusal.NO_LOCK)
-            if (!LockRules.meetsKeysFloor(kind, secret)) return@withLockKey VaultOutcome.Refused(Refusal.LOCK_TOO_WEAK_FOR_KEYS)
-            if (folderTaken(id)) return@withLockKey VaultOutcome.Refused(Refusal.DUPLICATE)
-            val (key, seedKey) = try {
-                guarded { keys.create(walletAlias(id)) to keys.create(seedAlias(id)) }
-            } catch (e: StoreFault) {
-                runCatching { dropKeys(id) }
-                return@withLockKey VaultOutcome.Refused(if (e.permanent) Refusal.KEY_UNAVAILABLE else Refusal.KEYSTORE_BUSY)
+            if (!LockRules.meets(kind, secret)) return@withLockKey VaultOutcome.Refused(Refusal.LOCK_TOO_WEAK_FOR_KEYS)
+            synchronized(addLock) {
+                if (walletCount() >= WalletLimit.MAX) return@withLockKey VaultOutcome.Refused(Refusal.WALLET_LIMIT)
+                if (folderTaken(id)) return@withLockKey VaultOutcome.Refused(Refusal.DUPLICATE)
+                val (key, seedKey) = try {
+                    guarded { keys.create(walletAlias(id)) to keys.create(seedAlias(id)) }
+                } catch (e: StoreFault) {
+                    runCatching { dropKeys(id) }
+                    return@withLockKey VaultOutcome.Refused(if (e.permanent) Refusal.KEY_UNAVAILABLE else Refusal.KEYSTORE_BUSY)
+                }
+                try {
+                    writeSeed(id, normalized, lk, seedKey)
+                    files.write(metaPath(id), sealMeta(meta, key))
+                } catch (e: Exception) {
+                    files.deleteTree(walletDir(id))
+                    dropKeys(id)
+                    throw e
+                }
+                VaultOutcome.Done(meta)
             }
-            try {
-                writeSeed(id, normalized, lk, seedKey)
-                files.write(metaPath(id), sealMeta(meta, key))
-            } catch (e: Exception) {
-                files.deleteTree(walletDir(id))
-                dropKeys(id)
-                throw e
-            }
-            VaultOutcome.Done(meta)
         }
     }
 
@@ -652,7 +818,7 @@ class Vault(
         return withLockKey(secret) { lk ->
             val meta = when (val m = metaChecked(id) { raisable(it) }) { is VaultOutcome.Done -> m.value; else -> return@withLockKey VaultOutcome.Refused(refusalOf(m)) }
             val kind = readLock()?.kind ?: return@withLockKey VaultOutcome.Refused(Refusal.NO_LOCK)
-            if (!LockRules.meetsKeysFloor(kind, secret)) return@withLockKey VaultOutcome.Refused(Refusal.LOCK_TOO_WEAK_FOR_KEYS)
+            if (!LockRules.meets(kind, secret)) return@withLockKey VaultOutcome.Refused(Refusal.LOCK_TOO_WEAK_FOR_KEYS)
             storeFaults {
                 val next = relevel(meta, ColdLevel.ONE, false, normalized.split(" ").size, passphrase.isNotEmpty())
                 val sealed = sealedFor(next)
@@ -874,24 +1040,27 @@ class Vault(
 
     private fun addMetaOnly(meta: WalletMeta, beforeMeta: ((SecretKey) -> Unit)? = null): VaultOutcome<WalletMeta> {
         if (isDuplicate(meta.accountPub)) return VaultOutcome.Refused(Refusal.DUPLICATE)
-        if (folderTaken(meta.id)) return VaultOutcome.Refused(Refusal.DUPLICATE)
-        val key = try { guarded { keys.create(walletAlias(meta.id)) } } catch (e: StoreFault) {
-            return VaultOutcome.Refused(if (e.permanent) Refusal.KEY_UNAVAILABLE else Refusal.KEYSTORE_BUSY)
+        return synchronized(addLock) {
+            if (walletCount() >= WalletLimit.MAX) return@synchronized VaultOutcome.Refused(Refusal.WALLET_LIMIT)
+            if (folderTaken(meta.id)) return@synchronized VaultOutcome.Refused(Refusal.DUPLICATE)
+            val key = try { guarded { keys.create(walletAlias(meta.id)) } } catch (e: StoreFault) {
+                return@synchronized VaultOutcome.Refused(if (e.permanent) Refusal.KEY_UNAVAILABLE else Refusal.KEYSTORE_BUSY)
+            }
+            try {
+                beforeMeta?.invoke(key)
+                files.write(metaPath(meta.id), sealMeta(meta, key))
+            } catch (e: Exception) {
+                files.deleteTree(walletDir(meta.id))
+                keys.delete(walletAlias(meta.id))
+                throw e
+            }
+            VaultOutcome.Done(meta)
         }
-        try {
-            beforeMeta?.invoke(key)
-            files.write(metaPath(meta.id), sealMeta(meta, key))
-        } catch (e: Exception) {
-            files.deleteTree(walletDir(meta.id))
-            keys.delete(walletAlias(meta.id))
-            throw e
-        }
-        return VaultOutcome.Done(meta)
     }
 
     fun rename(id: String, name: String): VaultOutcome<WalletMeta> {
         val clean = cleanName(name) ?: return VaultOutcome.Refused(Refusal.BAD_NAME)
-        val old = meta(id) ?: return VaultOutcome.Refused(Refusal.NOT_FOUND)
+        val old = meta(id, fresh = true) ?: return VaultOutcome.Refused(Refusal.NOT_FOUND)
         val key = try { guarded { keys.get(walletAlias(id)) } } catch (e: StoreFault) {
             return VaultOutcome.Refused(if (e.permanent) Refusal.KEY_UNAVAILABLE else Refusal.KEYSTORE_BUSY)
         } ?: return VaultOutcome.Refused(Refusal.KEY_UNAVAILABLE)
@@ -905,10 +1074,13 @@ class Vault(
      * removes a wallet that cannot be read. Deleting the Keystore key is the real erase: overwriting a file on flash
      * does not reach the old blocks.
      */
-    fun erase(id: String, secret: String): VaultOutcome<Unit> {
+    fun erase(id: String, secret: String, onAccepted: () -> Unit = {}): VaultOutcome<Unit> {
         if (id !in files.dirs(WALLETS)) return VaultOutcome.Refused(Refusal.NOT_FOUND)
         synchronized(attempts) { pendingKeys = null }
         return withLockKey(secret) {
+            // the typed secret is right: only now does anything that depends on the wallet stop
+            onAccepted()
+            dropCached(id)
             files.deleteTree(walletDir(id))
             files.deleteTree(scanDir(id))
             files.deleteTree(frozenDir(id))
@@ -920,21 +1092,37 @@ class Vault(
     }
 
     /** Counts what the lock looks like at an app start, for the two-starts rule of [unreadable]. Called once per start. */
-    fun observeStart() = synchronized(attempts) {
+    fun observeStart() { observeStart(null, true) }
+
+    /**
+     * [scan] is the fresh list of this start, when the caller has one, so the wallets are not opened again. [count] is
+     * false for a look that is not a new run of the app (a Retry, or Back and open again in the same process): it may
+     * still clear what a good read ends, but it never adds to a busy streak or to the lost-lock note.
+     */
+    fun observeStart(scan: ListResult?, count: Boolean) = synchronized(attempts) {
         when (rawLockHealth()) {
-            LockHealth.KEYSTORE_BUSY -> busy.note()
+            LockHealth.KEYSTORE_BUSY -> if (count && !lockLookFailed) busy.note()
             LockHealth.OK, LockHealth.NONE -> busy.clear()
             else -> Unit
         }
-        if (rawLockHealth() == LockHealth.OK) { if (allBusy(list())) walletBusy.note() else walletBusy.clear() }
+        if (rawLockHealth() == LockHealth.OK) {
+            if (allBusy(scan ?: list(fresh = true))) { if (count) walletBusy.note() } else walletBusy.clear()
+        }
         val lost = lockUnreadable() == Unreadable.LOCK_LOST
         val health = if (lost) null else lockHealth()
-        if (lost || health == LockHealth.OK || health == LockHealth.NONE) lockLost.observe(lost)
+        if (lost) {
+            if (count) ProcessStarts.lostVerdict = lockLost.observe(true)
+            else ProcessStarts.lostVerdict?.let { lockLost.adopt(it) }
+        } else if (health == LockHealth.OK || health == LockHealth.NONE) {
+            lockLost.observe(false)
+            ProcessStarts.lostVerdict = null
+        }
+        Unit
     }
 
     private fun lockUnreadable(): Unreadable = when (lockHealth()) {
         LockHealth.CANNOT_OPEN -> Unreadable.LOCK_LOST
-        LockHealth.NONE -> if (files.dirs(WALLETS).any { files.read(metaPath(it)) != null }) Unreadable.LOCK_LOST else Unreadable.NONE
+        LockHealth.NONE -> if (files.dirs(WALLETS).any { folderKind(it) != Folder.EMPTY }) Unreadable.LOCK_LOST else Unreadable.NONE
         else -> Unreadable.NONE
     }
 
@@ -943,13 +1131,16 @@ class Vault(
      * lock is [Unreadable.LOCK_LOST] only once [observeStart] has seen it on two separate starts; before that it is
      * [Unreadable.LOCK_RETRY], which offers no erase.
      */
-    fun unreadable(): Unreadable = synchronized(attempts) {
+    fun unreadable(): Unreadable = unreadable(null)
+
+    /** [scan] is the fresh list of this start when the caller has one; without it the wallets are opened fresh here. */
+    fun unreadable(scan: ListResult?): Unreadable = synchronized(attempts) {
         when (lockHealth()) {
             LockHealth.CANNOT_OPEN -> gated()
-            LockHealth.NONE -> if (files.dirs(WALLETS).any { files.read(metaPath(it)) != null }) gated() else Unreadable.NONE
+            LockHealth.NONE -> if (files.dirs(WALLETS).any { folderKind(it) != Folder.EMPTY }) gated() else Unreadable.NONE
             LockHealth.NEWER_FORMAT, LockHealth.KEYSTORE_BUSY -> Unreadable.NONE
             LockHealth.OK -> {
-                val l = list()
+                val l = scan ?: list(fresh = true)
                 if (l.wallets.isEmpty() && l.damaged.any { it.reason == DamageReason.UNREADABLE }) Unreadable.WALLETS_DAMAGED
                 else if (allBusy(l) && walletBusy.exhausted) Unreadable.WALLETS_DAMAGED
                 else Unreadable.NONE
@@ -957,7 +1148,7 @@ class Vault(
         }
     }
 
-    private fun gated() = if (lockLost.eraseAllowed) Unreadable.LOCK_LOST else Unreadable.LOCK_RETRY
+    private fun gated() = if (ProcessStarts.lostVerdict == LockLostVerdict.LOST) Unreadable.LOCK_LOST else Unreadable.LOCK_RETRY
 
     /**
      * Starts again from the words when the vault cannot be opened ([unreadable]). A lost lock needs no secret, because
@@ -982,18 +1173,21 @@ class Vault(
                     for (n in files.names(dir)) if (n.startsWith(prefix)) files.deleteFile("$dir/$n")
                 }
                 pendingKeys = null
+                forgetCache()
                 // No lock and no wallet exist here, so a second try inside this one reset cannot hit a live key.
                 // map runs every delete (no short circuit); each key gets a second try inside this one reset.
                 val results = listOf(LOCK_MAC_ALIAS, DeviceSeal.ALIAS, DeviceSeal.THROTTLE_ALIAS).map { dropKey(it) || dropKey(it) }
                 resetKeysLeft = results.any { !it }
                 lockLost.reset()
+                ProcessStarts.lostVerdict = null
                 busy.clear()
                 throttle.recordSuccess()
                 VaultOutcome.Done(Unit)
             }
             Unreadable.WALLETS_DAMAGED -> withLockKey(secret.orEmpty()) {
-                val busyGone = allBusy(list()) && walletBusy.exhausted
-                for (d in list().damaged.filter { it.reason == DamageReason.UNREADABLE || busyGone }) {
+                val scanned = list(fresh = true)
+                val busyGone = allBusy(scanned) && walletBusy.exhausted
+                for (d in scanned.damaged.filter { it.reason == DamageReason.UNREADABLE || busyGone }) {
                     files.deleteTree(walletDir(d.id))
                     files.deleteTree(scanDir(d.id))
                     files.deleteTree(frozenDir(d.id))
@@ -1050,12 +1244,19 @@ class Vault(
 
     private fun refusalOf(r: VaultOutcome<*>): Refusal = (r as? VaultOutcome.Refused)?.reason ?: Refusal.SEED_UNREADABLE
 
+    /** One record, always asked of the Keystore: every caller goes on to use a secret or to change the wallet. */
     private fun metaOrRefusal(id: String): VaultOutcome<WalletMeta> {
-        val l = list()
-        l.wallets.firstOrNull { it.id == id }?.let { return VaultOutcome.Done(it) }
+        val raw = files.read(metaPath(id)) ?: return VaultOutcome.Refused(Refusal.NOT_FOUND)
+        val reason = try {
+            return VaultOutcome.Done(readMeta(id, raw, true))
+        } catch (e: Damaged) {
+            e.reason
+        } catch (e: Exception) {
+            DamageReason.UNREADABLE
+        }
+        dropCached(id)
         return VaultOutcome.Refused(
-            when (l.damaged.firstOrNull { it.id == id }?.reason) {
-                null -> Refusal.NOT_FOUND
+            when (reason) {
                 DamageReason.NEWER_FORMAT -> Refusal.NEWER_FORMAT
                 DamageReason.KEYSTORE_BUSY -> Refusal.KEYSTORE_BUSY
                 DamageReason.UNREADABLE -> Refusal.KEY_UNAVAILABLE
@@ -1189,8 +1390,14 @@ class Vault(
         ).toByteArray(Charsets.UTF_8)
     }
 
-    private fun readMeta(id: String): WalletMeta {
-        val raw = files.read(metaPath(id)) ?: throw Damaged(DamageReason.UNREADABLE, "wallet.json is missing")
+    private fun readMeta(id: String, raw: ByteArray, fresh: Boolean): WalletMeta {
+        if (!fresh) synchronized(metaCache) { metaCache[id] }?.let { if (it.raw.contentEquals(raw)) return it.meta }
+        val m = openMeta(id, raw)
+        synchronized(metaCache) { metaCache[id] = CachedMeta(raw.copyOf(), m) }
+        return m
+    }
+
+    private fun openMeta(id: String, raw: ByteArray): WalletMeta {
         val env = try { JsonReader.parseObject(String(raw, Charsets.UTF_8), MAX_FILE_CHARS) } catch (e: Exception) {
             throw Damaged(DamageReason.UNREADABLE, "wallet.json is not JSON")
         }

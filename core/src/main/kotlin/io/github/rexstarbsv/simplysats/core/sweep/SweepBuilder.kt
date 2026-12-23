@@ -52,6 +52,59 @@ object SweepBuilder {
         return Estimate(total, fee, out, inputs.size, size)
     }
 
+    /** How the coins found are moved: one transaction per old address ([KEEP_APART], the default), or all in one ([ONE_PAYMENT]). */
+    enum class Mode { KEEP_APART, ONE_PAYMENT }
+
+    /** The coins of one old address: the lock script (hex) names the address. */
+    class Group(val key: String, val inputs: List<Input>) {
+        val totalSats: Long get() = inputs.sumOf { it.utxo.valueSats }
+    }
+
+    /** One transaction of a plan: its inputs and the numbers the review shows for it. */
+    class Part(val inputs: List<Input>, val estimate: Estimate)
+
+    /** A group whose coins do not cover their own fee: not swept, reported. */
+    class Uncovered(val totalSats: Long, val feeSats: Long, val inputCount: Int)
+
+    /**
+     * What a mode makes of the coins. [parts] are the transactions, [uncovered] the groups too small for their own fee
+     * (Keep apart only; never merged into another group). Keep apart is one round: every group that covers its fee is a part.
+     */
+    class Plan(val mode: Mode, val parts: List<Part>, val uncovered: List<Uncovered>) {
+        val feeSats: Long get() = parts.sumOf { it.estimate.feeSats }
+        val outputSats: Long get() = parts.sumOf { it.estimate.outputSats }
+        val totalSats: Long get() = parts.sumOf { it.estimate.totalSats }
+        val inputCount: Int get() = parts.sumOf { it.estimate.inputCount }
+    }
+
+    /** The inputs grouped by the old address that holds them, in a fixed order (by address, so the plan is the same every time). */
+    fun groups(inputs: List<Input>): List<Group> =
+        inputs.groupBy { Hex.encode(it.utxo.scriptPubKey) }.toSortedMap().map { (k, v) -> Group(k, v) }
+
+    /**
+     * Plans the sweep of [inputs]. [ONE_PAYMENT]: one transaction with every input (throws [TooSmall] as [estimate] does).
+     * [KEEP_APART]: one transaction per group that covers its own fee, the biggest first, all in the one round; throws [TooSmall]
+     * when no group covers its own fee.
+     */
+    fun plan(inputs: List<Input>, mode: Mode, feePerKb: Long = TxBuilder.DEFAULT_FEE_PER_KB): Plan {
+        require(inputs.isNotEmpty()) { "nothing to sweep" }
+        if (mode == Mode.ONE_PAYMENT) return Plan(mode, listOf(Part(inputs, estimate(inputs, feePerKb))), emptyList())
+        val covered = ArrayList<Part>()
+        val uncovered = ArrayList<Uncovered>()
+        for (g in groups(inputs)) {
+            try {
+                covered += Part(g.inputs, estimate(g.inputs, feePerKb))
+            } catch (e: TooSmall) {
+                uncovered += Uncovered(e.totalSats, e.feeSats, g.inputs.size)
+            }
+        }
+        if (covered.isEmpty()) {
+            val u = uncovered.first()
+            throw TooSmall(uncovered.sumOf { it.totalSats }, u.feeSats)
+        }
+        return Plan(mode, covered.sortedByDescending { it.estimate.outputSats }, uncovered)
+    }
+
     /** Builds, signs and checks the sweep of [inputs] to [destScript]; [expected] (the reviewed numbers) must come out the same. */
     fun sign(inputs: List<Input>, destScript: ByteArray, expected: Estimate? = null, feePerKb: Long = TxBuilder.DEFAULT_FEE_PER_KB): Signed {
         val sorted = inputs.sortedWith(compareBy({ it.utxo.txidHex }, { it.utxo.vout }))

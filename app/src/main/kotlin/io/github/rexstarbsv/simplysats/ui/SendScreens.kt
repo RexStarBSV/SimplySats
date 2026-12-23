@@ -8,16 +8,13 @@ import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.MaterialTheme
 import io.github.rexstarbsv.simplysats.ui.theme.LocalSatsColors
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import io.github.rexstarbsv.simplysats.core.vm.OwnWallets
 import io.github.rexstarbsv.simplysats.core.model.Amounts
 import io.github.rexstarbsv.simplysats.core.model.AmountUnit
@@ -62,12 +59,17 @@ import kotlinx.coroutines.delay
 @Composable
 private fun sendErrorText(st: SendState): String? = when (st.error) {
     SendError.OWN_WALLET_NO_ADDRESS -> stringResource(R.string.error_own_wallet_no_address)
+    SendError.OWN_WALLET_SCAN_WAIT -> stringResource(R.string.receive_held_neutral)
     SendError.ADDRESS_INVALID -> stringResource(R.string.error_address)
+    SendError.PEERPAY_CODE -> stringResource(R.string.error_peerpay_code)
+    SendError.PUBLIC_KEY -> stringResource(R.string.error_public_key)
     SendError.PAYMAIL_REFUSED -> stringResource(payMailProblemText(st.payMailProblem))
     SendError.PAYMAIL_TOR_REFUSED -> stringResource(R.string.paymail_tor_refused)
     SendError.HOST_REJECTED -> stringResource(R.string.error_host_rejected)
     SendError.AMOUNT_INVALID -> stringResource(R.string.error_amount)
     SendError.AMOUNT_COMMA -> stringResource(R.string.error_amount_comma)
+    SendError.AMOUNT_DECIMALS -> stringResource(R.string.error_amount_decimals)
+    SendError.AMOUNT_WHOLE -> stringResource(R.string.error_amount_whole)
     SendError.INSUFFICIENT -> stringResource(R.string.error_insufficient_numbers, amountWithUnit(st.spendableSats, st.unit), amountWithUnit(st.wantedSats, st.unit))
     SendError.DUST -> stringResource(R.string.error_dust, amountWithUnit(TxBuilder.DUST_SATS, st.unit))
     SendError.COIN_SPENT -> stringResource(R.string.error_coin_spent)
@@ -79,7 +81,7 @@ private fun sendErrorText(st: SendState): String? = when (st.error) {
     SendError.HELD_UNTICKED -> stringResource(R.string.error_host_not_told_untick)
     SendError.PASSWORD_WRONG -> stringResource(R.string.error_password_wrong)
     SendError.PASSPHRASE_WRONG -> stringResource(R.string.error_passphrase_wrong)
-    SendError.THROTTLED -> stringResource(R.string.error_throttled, st.waitSeconds)
+    SendError.THROTTLED -> pluralText(R.plurals.error_throttled, st.waitSeconds)
     SendError.STALE -> stringResource(R.string.error_stale)
     SendError.REFUSED -> stringResource(R.string.error_refused)
     SendError.REJECTED -> stringResource(R.string.error_rejected)
@@ -206,7 +208,7 @@ fun SendScreen(vm: SendViewModel, walletId: String, onHistory: () -> Unit, onNew
         }
     }
 
-    ScreenScaffold(stringResource(R.string.send), onBack, scroll = !(st.phase == SendPhase.REQUEST && st.answerScanning)) {
+    ScreenScaffold(stringResource(R.string.send), onBack, scroll = !(st.phase == SendPhase.REQUEST && st.answerScanning), cameraBar = st.phase == SendPhase.REQUEST && st.answerScanning) {
         when (st.phase) {
             SendPhase.REQUEST -> RequestLoop(vm)
             SendPhase.PAPER, SendPhase.PAPER_WORDS, SendPhase.SIGNED -> PaperSteps(vm)
@@ -222,7 +224,10 @@ fun SendScreen(vm: SendViewModel, walletId: String, onHistory: () -> Unit, onNew
                 // Sending to another wallet of this app without the address going through the
                 // clipboard: clipboard-replacement malware swaps an address between the copy and the
                 // paste, and nobody verifies thirty-four characters. The review names the wallet.
-                val own = remember(st.phase) { vm.ownDestinations() }
+                // the other wallets' histories are read away from the drawing thread; until then the line says Loading
+                LaunchedEffect(st.phase) { if (st.phase == SendPhase.EDIT) kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { vm.loadOwnDestinations() } }
+                val own = st.ownList.orEmpty()
+                if (st.ownList == null && vm.hasOtherWallets()) Muted(stringResource(R.string.figure_loading))
                 if (own.isNotEmpty()) {
                     var pickingOwn by remember { mutableStateOf(false) }
                     QuietButton(stringResource(R.string.send_own_wallet), { pickingOwn = true }, enabled = !st.working)
@@ -242,15 +247,15 @@ fun SendScreen(vm: SendViewModel, walletId: String, onHistory: () -> Unit, onNew
                         onDismissRequest = { vm.cancelOwnWallet() },
                         title = { Text(stringResource(R.string.own_wallet_link_title)) },
                         text = { DialogColumn { Text(stringResource(R.string.own_wallet_link_body, from, d.name)) } },
-                        confirmButton = { TextButton({ offMain { vm.confirmOwnWallet() } }) { Text(stringResource(R.string.own_wallet_understand)) } },
-                        dismissButton = { TextButton({ vm.cancelOwnWallet() }) { Text(stringResource(R.string.back)) } },
+                        confirmButton = { QuietButton(stringResource(R.string.own_wallet_understand), { offMain { vm.confirmOwnWallet() } }) },
+                        dismissButton = { QuietButton(stringResource(R.string.back), { vm.cancelOwnWallet() }) },
                     )
                 }
                 st.ownDestination?.let { d ->
                     val from = st.fromName
                     InfoCard {
                         Fact(stringResource(R.string.own_wallet_title), d.name)
-                        SealLine(d.seal, 28.dp)
+                        SealLine(d.seal, SealSizes.CONFIRM)
                         Muted(st.input)
                         Muted(stringResource(R.string.own_wallet_link_short, from, d.name))
                         if (st.ownAddressUnrefreshed) WarningCard(stringResource(R.string.own_wallet_offline, d.name))
@@ -276,10 +281,7 @@ fun SendScreen(vm: SendViewModel, walletId: String, onHistory: () -> Unit, onNew
                         st.amountText, { vm.setAmount(it) }, stringResource(R.string.amount_in, unitName(st.unit)),
                         modifier = Modifier.weight(1f), keyboard = KeyboardType.Decimal,
                     )
-                    OutlinedButton(
-                        onClick = { vm.toggleUnit() },
-                        colors = ButtonDefaults.outlinedButtonColors(contentColor = MaterialTheme.colorScheme.onBackground),
-                    ) { Text(unitName(st.unit)) }
+                    QuietButton(unitName(st.unit), { vm.toggleUnit() })
                 }
                 QuietButton(stringResource(R.string.send_max, maxLabel), { vm.sendMax() }, enabled = !busy)
                 if (vm.heldSats > 0) {
@@ -316,7 +318,7 @@ fun SendScreen(vm: SendViewModel, walletId: String, onHistory: () -> Unit, onNew
             onDismissRequest = { vm.cancel() },
             title = { Text(stringResource(R.string.confirm_title)) },
             text = {
-                Column(verticalArrangement = Arrangement.spacedBy(10.dp), modifier = Modifier.verticalScroll(rememberScrollState())) {
+                Column(verticalArrangement = Arrangement.spacedBy(10.dp), modifier = Modifier.verticalScroll(rememberProbedScroll("SendScreens1"))) {
                     QuoteRows(quote, st.unit)
                     FeeRateRow(st.feeRate, enabled = !st.working) { offMain { vm.setFeeRate(it) } }
                     if (st.working) LinearProgressIndicator(Modifier.fillMaxWidth())
@@ -348,7 +350,7 @@ fun SendScreen(vm: SendViewModel, walletId: String, onHistory: () -> Unit, onNew
             onDismissRequest = { vm.cancel() },
             title = { Text(stringResource(R.string.confirm_scripts_title)) },
             text = {
-                Column(verticalArrangement = Arrangement.spacedBy(10.dp), modifier = Modifier.verticalScroll(rememberScrollState())) {
+                Column(verticalArrangement = Arrangement.spacedBy(10.dp), modifier = Modifier.verticalScroll(rememberProbedScroll("SendScreens2"))) {
                     WarningCard(stringResource(R.string.confirm_scripts_body))
                     quote.outputs.filter { !it.isAddress }.forEach { OutputRow(stringResource(R.string.confirm_to), it, st.unit) }
                 }
@@ -365,7 +367,7 @@ fun SendScreen(vm: SendViewModel, walletId: String, onHistory: () -> Unit, onNew
                 DialogColumn {
                     AppField(st.password, { vm.setPassword(it) }, stringResource(R.string.pin_or_password), password = true)
                     if (vm.needsPassphrase) {
-                        AppField(st.passphrase, { vm.setPassphrase(it) }, stringResource(R.string.passphrase), password = true)
+                        AppField(st.passphrase, { vm.setPassphrase(it) }, stringResource(R.string.passphrase), password = true, kind = FieldKind.PASSPHRASE)
                     }
                     ErrorText(sendErrorText(st))
                     if (st.working) {
@@ -413,12 +415,12 @@ fun QuoteRows(quote: io.github.rexstarbsv.simplysats.core.model.Quote, unit: io.
     quote.hostDns?.let { Muted(stringResource(R.string.paymail_dns_label, it)) }
     quote.outputs.forEach { OutputRow(stringResource(R.string.confirm_to), it, unit) }
     Fact(stringResource(R.string.confirm_fee), amountWithUnit(quote.fee, unit))
-    FiatBeside(quote.fee)
+    FiatBeside(quote.fee, withRate = true)
     quote.feeSharePercent?.let { WarningCard(stringResource(R.string.send_fee_warning, it.toInt())) }
     quote.change?.let { OutputRow(stringResource(R.string.confirm_change), it, unit) }
     if (quote.dustToFee > 0) Muted(stringResource(R.string.confirm_dust_to_fee, amountWithUnit(quote.dustToFee, unit)))
     Fact(stringResource(R.string.confirm_total), amountWithUnit(quote.total, unit))
-    FiatBeside(quote.total)
+    FiatBeside(quote.total, withRate = true)
 }
 
 @Composable
@@ -426,19 +428,16 @@ private fun OutputRow(label: String, o: QuoteOutput, unit: io.github.rexstarbsv.
     Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
         Muted(label)
         if (o.isAddress) {
-            Text(o.address, fontFamily = FontFamily.Monospace, color = MaterialTheme.colorScheme.onSurface)
+            Text(o.address, Modifier.copyFullAddress(o.address), fontFamily = FontFamily.Monospace, color = MaterialTheme.colorScheme.onSurface)
         } else {
             Text(stringResource(R.string.confirm_not_an_address), color = MaterialTheme.colorScheme.onSurface)
             Text(o.scriptHex.orEmpty(), fontFamily = FontFamily.Monospace, color = MaterialTheme.colorScheme.onSurface)
         }
-        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            o.seal?.let {
-                SealView(it, 24.dp, subject = o.address)
-                Text(it.code, fontFamily = FontFamily.Monospace, color = MaterialTheme.colorScheme.onSurface)
-            }
-            Text(amountWithUnit(o.sats, unit), color = MaterialTheme.colorScheme.onSurface)
+        o.seal?.let {
+            SealLine(it, SealSizes.CONFIRM, subject = o.address)
         }
-        FiatBeside(o.sats)
+        Text(amountWithUnit(o.sats, unit), color = MaterialTheme.colorScheme.onSurface)
+        FiatBeside(o.sats, withRate = true)
     }
 }
 
@@ -488,10 +487,12 @@ private val keepScreenOnHolders = java.util.concurrent.atomic.AtomicInteger(0)
 internal fun KeepScreenOn() {
     val window = (androidx.compose.ui.platform.LocalContext.current as? android.app.Activity)?.window
     androidx.compose.runtime.DisposableEffect(window) {
+        io.github.rexstarbsv.simplysats.app.ScreenGuard.holdIdle()
         if (keepScreenOnHolders.incrementAndGet() == 1) {
             window?.addFlags(android.view.WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
         }
         onDispose {
+            io.github.rexstarbsv.simplysats.app.ScreenGuard.releaseIdle()
             if (keepScreenOnHolders.decrementAndGet() <= 0) {
                 keepScreenOnHolders.set(0)
                 window?.clearFlags(android.view.WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
@@ -577,7 +578,7 @@ fun PaperBody(
             }
             if (needsPassphrase) {
                 Muted(stringResource(R.string.paper_passphrase_body))
-                AppField(passphrase, { passphrase = it; onPassphrase(it) }, stringResource(R.string.passphrase), password = true)
+                AppField(passphrase, { passphrase = it; onPassphrase(it) }, stringResource(R.string.passphrase), password = true, kind = FieldKind.PASSPHRASE)
             }
             ErrorText(sendErrorText(st))
             if (st.working) {

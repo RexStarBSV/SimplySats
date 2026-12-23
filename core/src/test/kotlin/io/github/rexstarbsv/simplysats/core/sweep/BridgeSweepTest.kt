@@ -60,4 +60,24 @@ class BridgeSweepTest {
             assertTrue(seen.isEmpty())
         }
     }
+
+    @Test
+    fun `a bridge that took it after no operator could be reached makes it sent, not yet seen, never no route`() = SweepRig().use { s ->
+        var blocked = false
+        val transport = object : io.github.rexstarbsv.simplysats.core.electrum.ElectrumTransport {
+            override fun open(endpoint: io.github.rexstarbsv.simplysats.core.electrum.Endpoint, circuit: io.github.rexstarbsv.simplysats.core.electrum.Circuit) =
+                if (blocked) throw io.github.rexstarbsv.simplysats.core.Transport.EgressBlocked("no route") else s.r.rig.net.open(endpoint, circuit)
+        }
+        s.services.sweepNet = LedgerSweepNetwork(s.chain, s.r.service, { secret, version -> s.r.rig.engineOver(transport, secret, version) }, { s.r.now },
+            extra = { BroadcastExtra { _, _ -> BridgeBroadcast.Accepted(2) } })
+        val key = s.key(21)
+        s.pay(s.script(s.pubs(key, true)[0]), 60_000)
+        val vm = s.sweepVm()
+        vm.setKey(s.wif(key, true)); vm.lookup()
+        blocked = true
+        vm.confirm()
+        assertEquals(SweepPhase.UNSEEN, vm.state.phase)
+        assertNotNull(vm.state.txid)
+        Unit
+    }
 }

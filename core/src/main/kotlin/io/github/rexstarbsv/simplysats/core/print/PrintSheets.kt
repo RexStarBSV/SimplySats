@@ -78,9 +78,10 @@ class SheetInput(
     /** The creation date as printed, or null to leave a line to fill in. */
     val created: String?,
     val xpub: String,
-    val receiveAddress: String,
+    /** The address of the receive card, or null to leave the card off (no address may be given out now: a sweep is still on its way). */
+    val receiveAddress: String?,
     val walletSeal: Seal,
-    val addressSeal: Seal,
+    val addressSeal: Seal?,
 ) {
     init {
         require(wordCount == 0 || wordCount in setOf(12, 15, 18, 21, 24)) { "12, 15, 18, 21 or 24 words, or 0 for a watch-only wallet" }
@@ -162,7 +163,7 @@ object PrintSheets {
         val cutY = top + h + 28
         b.items += LineItem(MARGIN, cutY, MARGIN + b.cw, cutY, Tone.MUTED, 0.8, dashed = true)
         b.items += TextItem(Box(MARGIN, cutY - 14, b.cw, 11.0), listOf(t.cut), 8.0, Tone.MUTED, align = Align.CENTER)
-        b.receiveCard(i.receiveAddress, i.addressSeal, cutY + 22)
+        if (i.receiveAddress != null && i.addressSeal != null) b.receiveCard(i.receiveAddress, i.addressSeal, cutY + 22)
         return PrintPage(paper, name, b.items, secret = false)
     }
 

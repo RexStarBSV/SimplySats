@@ -91,7 +91,19 @@ class PendingSpend(
     companion object {
         /** A pending payment no pass has reported after this long, once a pass has read everything, is flagged as may have gone out if it was handed over, and let go if not. */
         const val MAX_AGE_MS = 24 * 3_600_000L
+
+        /** A hold that only an unconfirmed listing keeps alive is let go after this long: a source can list a dropped transaction for ever. */
+        const val HARD_LIMIT_MS = 7 * 24 * 3_600_000L
     }
+}
+
+/**
+ * A sweep transaction to a reserved receive address that may be on the network. [txid] is null while it is being sent (or when it was
+ * never signed); [spends] are the old coins it takes (`txid:vout`), which a proven transaction can take from it; [sinceMillis] is when
+ * it was handed to the network.
+ */
+class OutRec(val txid: String?, val sinceMillis: Long, val spends: List<String> = emptyList()) {
+    override fun toString(): String = "OutRec(${if (txid == null) "sending" else "sent"})"
 }
 
 /**
@@ -125,16 +137,46 @@ class LedgerState(
     val reporters: Map<String, Set<String>> = emptyMap(),
     /** Proven by an earlier pass, not re-checked by the last complete one (see [HeldCoin]). Never in a total. */
     val held: List<HeldCoin> = emptyList(),
+    /**
+     * Receive indices claimed for a Keep apart batch and not yet proven paid: every one is a destination of a transaction of that
+     * batch. One whose transaction did not go out (or was dropped) stays here, a hole, and is the next receive address given out.
+     */
+    val reserved: Set<Long> = emptySet(),
+    /**
+     * Reserved indices whose sweep transaction went out, may have (the answer was lost), or is going out now: each is held back from
+     * every use (never a hole, never shown, never offered to a batch) until a proof pays it, a proven transaction spends the sweep's
+     * inputs, or a day passes with no source listing it. Saved with the state, so a restart does not forget it.
+     */
+    val outgoing: Map<Long, OutRec> = emptyMap(),
+    /**
+     * Reserved indices whose hold ran out by age with their sweep's old coins (`txid:vout`) still unspent: a later batch that sweeps
+     * any of those coins pays the same address again, so the wallet never links two old groups through one address pair. Dropped when the
+     * address is proven paid or the coins are gone.
+     */
+    val lapsed: Map<Long, List<String>> = emptyMap(),
 ) {
     fun copy(
         knownReceive: Long = this.knownReceive, knownChange: Long = this.knownChange, cursor: Long = this.cursor,
         seenReceive: Long = this.seenReceive, usedChange: Set<Long> = this.usedChange, coins: List<StoredCoin> = this.coins,
         txs: List<StoredTx> = this.txs, completeMillis: Long? = this.completeMillis, viewedMillis: Long = this.viewedMillis,
         pending: List<PendingSpend> = this.pending, restorePending: Boolean = this.restorePending,
-        reporters: Map<String, Set<String>> = this.reporters, held: List<HeldCoin> = this.held,
-    ) = LedgerState(knownReceive, knownChange, cursor, seenReceive, usedChange, coins, txs, completeMillis, viewedMillis, secret, pending, restorePending, reporters, held)
+        reporters: Map<String, Set<String>> = this.reporters, held: List<HeldCoin> = this.held, reserved: Set<Long> = this.reserved, outgoing: Map<Long, OutRec> = this.outgoing,
+        lapsed: Map<Long, List<String>> = this.lapsed,
+    ) = LedgerState(knownReceive, knownChange, cursor, seenReceive, usedChange, coins, txs, completeMillis, viewedMillis, secret, pending, restorePending, reporters, held, reserved, outgoing, lapsed)
 
     override fun toString(): String = "LedgerState(coins=${coins.size})"
+
+    /**
+     * The receive indices a transaction pays, from the coins and the history: those a source reports ([provenOnly] false, mined or
+     * not) or only those a proof backs. The highest proven depth ([knownReceive]) counts as used when [provenOnly].
+     */
+    fun usedReceive(provenOnly: Boolean): Set<Long> {
+        val out = HashSet<Long>()
+        for (c in coins) if (c.chain == 0L && (!provenOnly || c.state != CoinState.REPORTED)) out += c.index
+        for (t in txs) if (!provenOnly || t.state != CoinState.REPORTED) for (p in t.paid) if (p.first == 0L) out += p.second
+        if (provenOnly && knownReceive >= 0) out += knownReceive
+        return out
+    }
 
     companion object {
         fun fresh(random: SecureRandom = SecureRandom()) = LedgerState(secret = Hex.encode(ByteArray(32).also { random.nextBytes(it) }))
@@ -158,6 +200,9 @@ class LedgerStore(private val files: VaultFiles, private val seal: DeviceSeal) {
     }
 
     private fun path(id: String) = "$DIR/$id/state"
+
+    /** Many wallets' states read in one go ask the Keystore for the seal root once (see [DeviceSeal.batch]). */
+    fun <T> batch(block: () -> T): T = seal.batch(block)
 
     private val damaged = HashSet<String>()
 
@@ -201,7 +246,11 @@ class LedgerStore(private val files: VaultFiles, private val seal: DeviceSeal) {
 
     private fun sha(text: String) = Hex.encode(MessageDigest.getInstance("SHA-256").digest(text.toByteArray(Charsets.UTF_8)))
 
-    private fun encode(s: LedgerState): Map<String, Any?> = linkedMapOf(
+    private fun encode(s: LedgerState): Map<String, Any?> = (
+        (if (s.reserved.isEmpty()) emptyMap() else mapOf<String, Any?>("rsv" to s.reserved.sorted())) +
+            (if (s.outgoing.isEmpty()) emptyMap() else mapOf<String, Any?>("out" to s.outgoing.toSortedMap().map { (i, o) -> listOf(i, o.txid, o.sinceMillis, o.spends) })) +
+            (if (s.lapsed.isEmpty()) emptyMap() else mapOf<String, Any?>("lap" to s.lapsed.toSortedMap().map { (i, l) -> listOf(i, l) }))
+        ).let { extra -> linkedMapOf<String, Any?>(
         "v" to VERSION.toLong(),
         "kr" to s.knownReceive, "kc" to s.knownChange, "cursor" to s.cursor, "seen" to s.seenReceive,
         "uc" to s.usedChange.sorted(),
@@ -219,7 +268,7 @@ class LedgerStore(private val files: VaultFiles, private val seal: DeviceSeal) {
             listOf(it.txid, it.height.toLong(), it.delta, it.state.name, it.timeSeconds, it.firstSeenMillis, it.pin,
                 it.paid.map { p -> listOf(p.first, p.second) })
         },
-    )
+    ).also { it.putAll(extra) } }
 
     private fun decode(m: Map<String, Any?>): LedgerState {
         require(m["v"] == VERSION.toLong()) { "version" }
@@ -269,6 +318,19 @@ class LedgerStore(private val files: VaultFiles, private val seal: DeviceSeal) {
             usedChange = list("uc").map { it as Long }.toSet(), coins = coins, txs = txs,
             completeMillis = m["done"] as Long?, viewedMillis = long("viewed"), secret = secret,
             restorePending = m["rp"] == 1L,
+            reserved = (m["rsv"] as List<*>? ?: emptyList<Any?>()).map { (it as Long).also { i -> require(i >= 0) { "reserved" } } }.toSet(),
+            outgoing = (m["out"] as List<*>? ?: emptyList<Any?>()).associate { row ->
+                val r = row as List<*>
+                require(r.size == 4)
+                (r[0] as Long).also { require(it >= 0) { "outgoing" } } to
+                    OutRec((r[1] as String?)?.also { hash(it) }, r[2] as Long, (r[3] as List<*>).map { o -> (o as String).also { require(it.length in 66..75 && it[64] == ':') { "spent" } } })
+            },
+            lapsed = (m["lap"] as List<*>? ?: emptyList<Any?>()).associate { row ->
+                val r = row as List<*>
+                require(r.size == 2)
+                (r[0] as Long).also { require(it >= 0) { "lapsed" } } to
+                    (r[1] as List<*>).map { o -> (o as String).also { require(it.length in 66..75 && it[64] == ':') { "spent" } } }
+            },
         )
     }
 

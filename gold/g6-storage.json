@@ -161,6 +161,76 @@
         "rate": "48.12345678",
         "date": "2026-12-05"
       }
+    },
+    {
+      "name": "S7 settings/fiat version 2 (a rate for each of several currencies, sealed under the lock key), PIN of 10 digits, level 2 and watch-only",
+      "formats": {
+        "lock.json": 2,
+        "seed_state.json": 2,
+        "wallet.json envelope": 2,
+        "wallet.json contents": 1,
+        "settings/fiat": 2
+      },
+      "lock_kind": "pin",
+      "secret": "4829150731",
+      "keystore_keys": {
+        "simplysats.lock.mac.v2": "432396b7e4abdeff46185dc6e10fbba8dcaea5e704b64c8c7c431c174c1fb707",
+        "simplysats.wallet.4f9df5b9fa8912e6": "199999b9cce4b3bfd1f138c9dec7df477ebd49ce898ebb16232ab9be398f061e",
+        "simplysats.wallet.b35a7448aa0c9440": "989cd3ae98da5f032e2a155fbba5d16f4077d1e19f06c6ab633f3d0fc9737c11"
+      },
+      "files": {
+        "current.txt": "4f9df5b9fa8912e6",
+        "lock.json": "{\"v\":2,\"kind\":\"pin\",\"salt\":\"61901eab04e24077bafd510d4de624c1\",\"mem\":65536,\"iters\":3,\"par\":1,\"bind\":\"keystore-hmac-sha256\",\"wrapped\":\"bc41c648822435542351ebb3bacfa6eb8278eab5d88e57de1372149652bcb9286d57fbba7fb1f3a062841947c96527d28db8e6243a745e5e628f6e3a\",\"seal\":\"894e3cfec6cbb4705649ac2d8d2cac3650d2359792dbf27cd972c25014191248\",\"fp\":false}",
+        "settings/fiat": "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",
+        "wallets/4f9df5b9fa8912e6/wallet.json": "{\"v\":2,\"alg\":\"aes-256-gcm\",\"iv\":\"fSC6XYsKh9P0U/eD\",\"ct\":\"LNd/TyD15SzbMUsu95SlGLuJM7ANxekUjQI8XK5nR+BqHV58HN4cGI0Dr4HEU63iqvtxF09mkaQQ7Y7gaivGB/RbyfJmKTSLFjkmopPHW78DejsmSKGfppWdQr7s1qBB5qzQle1k4/mDnX2r0p9Rr9r9PGXgi3ZDPI96BxaE5CWSd6RZ6Tf3yKpPyLufX3RDww12d3g2dzEm4y82j2fDBHeFsr9+0DeSzjBmRtjt2/WCmiuEQNepE/LRtjsbfo5UcGGAxpe8tMRW/+3tp8vs+keHjCbtGsdLlYfrwD2vphgPUfKgfOix1525/U6bOAR+VWMs/wvY3c5TmB58rEexRyCPCpKRNw45nVr5BePx3rbykW28jirtOZQDWOegqrDKen3CI/0IEASGLAh2BktdoLMiOG1/86bXhKlQDbhumSs6PwPKceAzJVBn4w==\"}",
+        "wallets/b35a7448aa0c9440/wallet.json": "{\"v\":2,\"alg\":\"aes-256-gcm\",\"iv\":\"D+iNnviiCckRHAgi\",\"ct\":\"rR967RrSZtOTIioHqlQLK+K6G8zMpiBxnQ6ZQsKCCXuTFYz92ZJwtHeqKtlt8sC1QiXcLNZ5adh7KZ7KysyHuv3wQ4nNMX3NSwwHLRbdZCn1DD+idpqa8WdF5hskPTVpHihrOIUAi6FY7w8Yv57XF3bpscgXcxsyLGZWn0wrcbX4vPzO3bTkiP4dcSzi/WXr9YaNtzkBLktZR2rMpCeKB4MlmaYSHzWckdcFTlieA2OncfmbbgNOzvlSUyMo9qb+95/OhiLDqdGpgC5PJrK3fIU94ll6jb/P0Jflm0ALqx63pDu0MwnUT7b7N+o6fThQHzvbc+Pj7SYLXbDCZT4h8DOPvWKgKN/eMxWTkB+wd3y4Co7W4YWyn87QKElG/9UkmvxDL5YDZCC/14vs332W9LEoPu7Vbt9COZLKo2hKyWsV46AlyDWqVME=\"}"
+      },
+      "current": "4f9df5b9fa8912e6",
+      "wallets": [
+        {
+          "id": "4f9df5b9fa8912e6",
+          "name": "Paper",
+          "level": 2,
+          "watch_only": false,
+          "xpub": "xpub6CAzShWx2MuZwVxHdXQhSbyGb3DM6vLeNeqNVqFJBpbioYB2NytmBPSL4BKWpvSnKz2T36obQMghidDz4MnicBTuecFTiSQ1CJM9xkfFiAw",
+          "words": null,
+          "passphrase": "",
+          "uses_25th_word": false
+        },
+        {
+          "id": "b35a7448aa0c9440",
+          "name": "Watch",
+          "level": 3,
+          "watch_only": true,
+          "xpub": "xpub6CfuVE8s2cAQijg7nqYKFoEu7AqkAfMNNMufV7utCmDjMjQZwM9RtN9PHxvBK4gkLWRyu8Xs6jh4TwRz8EYiFjWb8bxDMynAwyHZFxwzvkZ",
+          "words": null,
+          "passphrase": "",
+          "uses_25th_word": false
+        }
+      ],
+      "fiat_book": {
+        "selected": "JPY",
+        "rates": [
+          {
+            "key": "USD",
+            "code": "USD",
+            "rate": "48.12345678",
+            "date": "2026-12-21"
+          },
+          {
+            "key": "JPY",
+            "code": "JPY",
+            "rate": "7250.5",
+            "date": "2026-12-21"
+          },
+          {
+            "key": "CUSTOM",
+            "code": "gold oz",
+            "rate": "0.004",
+            "date": "2026-12-21"
+          }
+        ]
+      }
     }
   ],
   "prefs_snapshots": [

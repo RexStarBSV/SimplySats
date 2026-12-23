@@ -48,6 +48,7 @@ SimplySats backup, stop reading an old stored wallet, or stop importing a Simply
 | `g9-backup/` | 7 files made by the official age library, files made by SimplySats' writer with fixed salt and keys (one at logN 18, one with a 200 KB payload), record samples; frozen by `g9-backup/SHA256SUMS`. A version 1 sample with attachments joins the set with its own row. |
 | `g10-signer/standard-account-vectors.json` | the level 3 wire format v1 (export, request and response), made by the compatible offline signer |
 | `g10-signer/standard-account-v2-vectors.json` | the level 3 pairing format v2: the invite with the key check challenge, the combined code (two cases: with and without a 25th word) and 14 refused invites |
+| `g12-upgrade/*-device.json`, `g12-upgrade/*-backup.age` | a whole phone and a backup file written by each earlier release (rc1 before its tag and at its tag, rc2, rc3) and by rc4; rc4 also holds the address book, notes, frozen coins and Keep apart records, and is a version 2 backup file |
 | `g11-sheet-page.json` | the Print ID of a print job and the page seal (kind `ss:page`, data `ID|n|m|ref`) of each page and of the receive card: inputs, text that is hashed, 8-character ID, Inkan anchors, picture hashes; no secret is an input |
 
 Every set fits an MIT repository: the sources are MIT, BSD-2-Clause, CC0, public domain, the official age library

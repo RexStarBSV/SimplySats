@@ -20,12 +20,18 @@ import javax.crypto.spec.SecretKeySpec
 open class MemoryFiles : VaultFiles {
     val map = LinkedHashMap<String, ByteArray>()
 
-    override fun read(path: String): ByteArray? = map[path]?.copyOf()
+    /** Files read since the rig was made, for the scale counts. */
+    var reads = 0
+
+    override fun read(path: String): ByteArray? { reads++; return map[path]?.copyOf() }
     override fun write(path: String, bytes: ByteArray) { map[path] = bytes.copyOf() }
     /** Like the Android store: a `.tmp` name (a write in flight, or stranded by a crash) is not listed. */
     override fun names(dir: String): List<String> =
         map.keys.filter { it.startsWith("$dir/") && !it.removePrefix("$dir/").contains('/') }.map { it.substringAfterLast('/') }
             .filter { !it.endsWith(".tmp") }
+
+    override fun allNames(dir: String): List<String>? =
+        map.keys.filter { it.startsWith("$dir/") && !it.removePrefix("$dir/").contains('/') }.map { it.substringAfterLast('/') }
 
     override fun dirs(dir: String): List<String> =
         map.keys.filter { it.startsWith("$dir/") && it.removePrefix("$dir/").contains('/') }
@@ -52,9 +58,21 @@ class SoftKeys : VaultKeys {
 
     private fun check() { fault?.let { throw it } }
 
-    override fun get(alias: String): SecretKey? { check(); return keys[alias] }
+    /** Every alias a key was fetched for, in order: each fetch of a wallet's key is one open of its record. */
+    val getCalls = mutableListOf<String>()
+
+    /** Every Keystore call of any kind, and the time they would take at [callDelayMs] each (counted, never slept). */
+    var calls = 0
+        private set
+    var macs = 0
+        private set
+    var callDelayMs = 0L
+    val simulatedMs: Long get() = calls * callDelayMs
+    private fun tick() { calls++ }
+
+    override fun get(alias: String): SecretKey? { check(); tick(); getCalls += alias; return keys[alias] }
     override fun create(alias: String): SecretKey {
-        check()
+        check(); tick()
         return SecretKeySpec(ByteArray(32).also { random.nextBytes(it) }, "AES").also { keys[alias] = it }
     }
     /** Set to make deleting a key fail, with everything else working. */
@@ -67,18 +85,19 @@ class SoftKeys : VaultKeys {
     val deleteCalls = mutableListOf<String>()
 
     override fun delete(alias: String) {
+        tick()
         deleteCalls += alias
         deleteFault?.let { throw it }
         if (alias in deleteFaultAliases) throw IllegalStateException("cannot delete $alias")
         keys.remove(alias)
     }
-    override fun has(alias: String): Boolean { check(); return alias in keys }
+    override fun has(alias: String): Boolean { check(); tick(); return alias in keys }
     override fun createMac(alias: String) {
-        check()
+        check(); tick()
         keys[alias] = SecretKeySpec(ByteArray(32).also { random.nextBytes(it) }, "HmacSHA256")
     }
     override fun mac(alias: String, data: ByteArray): ByteArray {
-        check()
+        check(); tick(); macs++
         macHook?.invoke()
         val key = keys[alias] ?: throw io.github.rexstarbsv.simplysats.core.vault.KeyAbsent("no such key")
         return javax.crypto.Mac.getInstance("HmacSHA256").apply { init(SecretKeySpec(key.encoded, "HmacSHA256")) }.doFinal(data)
@@ -100,6 +119,7 @@ class VaultRig(
     kdf: SeedPassphraseWrap.Params = FAST_KDF,
     val files: MemoryFiles = MemoryFiles(),
 ) {
+    init { io.github.rexstarbsv.simplysats.core.vault.ProcessStarts.reset() }   // a new rig stands for a new run of the app
     val keys = SoftKeys()
     val throttleStore = MemoryThrottleStore()
     /** What the vault noted about a clean-up that failed. */

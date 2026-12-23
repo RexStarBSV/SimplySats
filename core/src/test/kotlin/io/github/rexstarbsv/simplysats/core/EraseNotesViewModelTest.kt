@@ -80,7 +80,7 @@ class EraseNotesViewModelTest {
         rig.keys.deleteFaultAliases += DeviceSeal.ALIAS
         rig.vault.eraseUnreadable(null)
         rig.keys.deleteFaultAliases.clear()
-        assertIs<VaultOutcome.Done<Unit>>(rig.vault.setLock(LockKind.PIN, pin, true))
+        assertIs<VaultOutcome.Done<Unit>>(rig.vault.setLock(LockKind.PIN, pin))
         assertFalse(rig.vault.takeResetKeysLeft())
     }
 

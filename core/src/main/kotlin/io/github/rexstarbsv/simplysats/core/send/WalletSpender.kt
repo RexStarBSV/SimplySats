@@ -608,10 +608,15 @@ class WalletSpender internal constructor(
     }
 
     override fun discard(walletId: String) {
-        if (walletId in inFlight) return
-        forget(walletId)
-        val h = held.remove(walletId) ?: return
-        ledgerOf(walletId)?.release(h.reservation)
+        // taking the in-flight mark is the check and the lock in one step: a payment being handed over is never released
+        if (!inFlight.add(walletId)) return
+        try {
+            forget(walletId)
+            val h = held.remove(walletId) ?: return
+            ledgerOf(walletId)?.release(h.reservation)
+        } finally {
+            inFlight.remove(walletId)
+        }
     }
 
     // ---- Level 3: sign on the offline signer ----------------------------------------------------------------------

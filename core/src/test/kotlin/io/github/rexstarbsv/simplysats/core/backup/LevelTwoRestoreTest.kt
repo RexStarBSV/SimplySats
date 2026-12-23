@@ -51,7 +51,7 @@ class LevelTwoRestoreTest {
         ) { rig.now }.also { it.backupVault = VaultBackup(rig.vault, rig.seals) }
     }
 
-    private fun phone(sdk: Int = 34) = Phone(VaultRig(sdk)).also { assertEquals(null, it.services.lock.setSecret(LockKind.PIN, pin, forKeys = true)) }
+    private fun phone(sdk: Int = 34) = Phone(VaultRig(sdk)).also { assertEquals(null, it.services.lock.setSecret(LockKind.PIN, pin)) }
 
     private fun Phone.addLevelTwo(name: String, words: String, pass: String?): String {
         val w = services.wallets.commitRestore(words.split(" "), pass, ColdLevel.TWO)

@@ -23,7 +23,14 @@ import io.github.rexstarbsv.simplysats.core.model.MemoryFeeRateStore
 import io.github.rexstarbsv.simplysats.core.model.MemoryFrozenCoinsStore
 import io.github.rexstarbsv.simplysats.core.model.MemoryTxNoteStore
 import io.github.rexstarbsv.simplysats.core.model.TxNoteStore
+import io.github.rexstarbsv.simplysats.core.model.AnyAmountStore
 import io.github.rexstarbsv.simplysats.core.model.HapticsStore
+import io.github.rexstarbsv.simplysats.core.model.IdleTimeoutStore
+import io.github.rexstarbsv.simplysats.core.model.MemoryIdleTimeoutStore
+import io.github.rexstarbsv.simplysats.app.ScreenGuard
+import io.github.rexstarbsv.simplysats.core.lock.IdleLock
+import io.github.rexstarbsv.simplysats.core.vm.Busy
+import io.github.rexstarbsv.simplysats.core.model.MemoryAnyAmountStore
 import io.github.rexstarbsv.simplysats.core.model.LanguageStore
 import io.github.rexstarbsv.simplysats.core.model.MemoryFiatRateStore
 import io.github.rexstarbsv.simplysats.core.model.MemoryHapticsStore
@@ -75,10 +82,18 @@ class AppSession(
     feeRate: FeeRateStore = MemoryFeeRateStore(),
     /** Where the last-backup marker is kept: the app's preferences, or memory for the gallery and the tests. */
     val backupFreshness: BackupFreshnessStore = MemoryBackupFreshnessStore(),
+    /** Where the "Receive any amount" choice is kept: the app's preferences, or memory for the gallery and the tests. */
+    anyAmount: AnyAmountStore = MemoryAnyAmountStore(),
+    /** Where the idle lock time is kept: the app's preferences, or memory for the gallery and the tests. */
+    idleStore: IdleTimeoutStore = MemoryIdleTimeoutStore(),
+    /** Where the theme choice is kept: the app's preferences, or memory for the gallery and the tests. */
+    themeStore: io.github.rexstarbsv.simplysats.core.model.ThemeStore = io.github.rexstarbsv.simplysats.core.model.MemoryThemeStore(),
+    /** A clock that only moves forward, for the idle timer. */
+    idleClock: () -> Long = { System.nanoTime() / 1_000_000 },
 ) {
     val policy = AccessPolicy(services.wallets, services.lock)
     val nav = Navigator(policy)
-    val settings = SettingsViewModel(services, languages, fiat, haptics, feeRate)
+    val settings = SettingsViewModel(services, languages, fiat, haptics, feeRate, anyAmount, idleStore, themeStore)
 
     /** The texts of the printed sheet and the PDF in the language of the screen (see the paper rule); the screens keep it current. */
     var sheetTexts: () -> SheetTexts = { SheetTexts.ENGLISH }
@@ -87,11 +102,12 @@ class AppSession(
     val frozenCoins = FrozenCoinsViewModel(frozenStore)
     val setup = SetupViewModel(services, addressBookStore, txNoteStore, frozenStore)
     val boot = BootViewModel(services, nav, policy)
-    val lockScreen = LockScreenViewModel(services, nav, policy) { secret ->
+    val lockScreen = LockScreenViewModel(services, nav, policy, background = { work -> Thread { work() }.apply { isDaemon = true }.start() }) { secret ->
         // opening the sealed rate costs one more key derivation: off the screen's thread, and dropped if the app locks first
         Thread { settings.fiat.unlockWith(secret) }.apply { isDaemon = true }.start()
     }
-    val home by lazy { HomeViewModel(services, settings) }
+    private val homeLazy = lazy { HomeViewModel(services, settings) }
+    val home by homeLazy
 
     /** "Add your own relay bridge" on the Network screen. The app sets the real one; the gallery's fakes keep this inert one. */
     var bridge: BridgeViewModel = BridgeViewModel(NetworkSettings()) { BridgeProbe.Failed(BridgeWhy.NO_ROUTE) }
@@ -125,6 +141,22 @@ class AppSession(
     /** A pass that nobody asked for (the screen opened): only when already online, never a question. */
     fun syncIfOnline() {
         if (net.mode.online) syncRequest()
+    }
+
+    /** Whether a send, a broadcast or a backup write is running on a screen: the idle lock waits until it ends. */
+    fun busy(): Boolean = scoped.values.any { (it as? Busy)?.busy == true } || setup.state.saving
+
+    /** The idle timer. Reset by a real touch or key press only, never by what is drawn on the screen. */
+    val idle = IdleLock(idleClock, { settings.state.idleTimeout.millis }, ::busy, { ScreenGuard.idleHeld })
+
+    /** Called about once a second while the app is in front: locks it when it has sat unlocked and untouched for the chosen time. */
+    fun idleTick() {
+        val lock = services.lock
+        val unlocked = lock.isSet && lock.isUnlocked && nav.top != Route.Boot
+        if (idle.tick(unlocked)) {
+            onBackground()
+            if (!services.lock.isUnlocked) idle.input()
+        }
     }
 
     /** Whatever is held in memory only for spending (the coin selection secrets) is wiped here, when the app locks. */
@@ -177,11 +209,14 @@ class AppSession(
     fun onBackground() {
         // the system file picker is another app on top of this one: for a short while that is not leaving
         if (picker.holding() || printJob.holding()) return
+        if (homeLazy.isInitialized()) home.stopFigures()
         printJob.expire()
         if (printJob.takeReminder()) printReminderDue = true
         picker.end()
+        net.dismissPrompt()
         scoped.values.forEach { (it as? Wipeable)?.wipe() }
         scoped.clear()
+        io.github.rexstarbsv.simplysats.core.print.QrFalseFinder.clear()
         setup.wipe()
         abandonSetup(leftScreen = true)
         val lock = services.lock
@@ -189,7 +224,7 @@ class AppSession(
         lock.relock()
         settings.fiat.lock()
         onLock()
-        lockScreen.refresh()
+        lockScreen.locked()
         nav.replaceAll(Route.Unlock)
     }
 }

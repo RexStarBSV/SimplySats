@@ -51,6 +51,9 @@ class LockLostGate(private val marker: LockLostMarker) {
         return verdict
     }
 
+    /** Takes the verdict this run already reached, so a second look in the same run (Back and open again) does not fall back. */
+    fun adopt(v: LockLostVerdict) { verdict = v }
+
     /** After an erase: the lock is gone, so nothing is lost any more. */
     fun reset() {
         verdict = LockLostVerdict.CLEAR

@@ -47,7 +47,13 @@ class UpgradeTruncationTest {
             } catch (e: Throwable) {
                 throw FuzzKit.Failure("truncate-$name", 0, n, cut, "cut at $n of ${bytes.size} bytes: ${e.javaClass.simpleName} ${e.message?.take(200)}", e)
             }
-            val ms = (System.nanoTime() - t0) / 1_000_000
+            var ms = (System.nanoTime() - t0) / 1_000_000
+            if (ms > FuzzKit.inputMs) {
+                // a hang is the same on a second try; a stall of the machine is not: only a cut that is slow twice fails
+                val again = System.nanoTime()
+                check(cut)
+                ms = (System.nanoTime() - again) / 1_000_000
+            }
             if (ms > FuzzKit.inputMs) throw FuzzKit.Failure("truncate-$name", 0, n, cut, "no answer within ${FuzzKit.inputMs} ms (took $ms)", null)
             done++
         }

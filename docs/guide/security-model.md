@@ -35,10 +35,49 @@ Everything rests on your recovery words (and the 25th word, if you chose one).
 | Someone who looks through the phone's files for your history and use | The scan state (coins, payments, times), the network choices and the unlock counters are sealed in fixed-size records under a key in the phone's secure hardware, so the files show none of it and a copy of them is useless on another device. See "What stays visible" below for what is left. |
 | Cloud backup or phone-to-phone transfer leaking your data | All app data is excluded from Android backup and device transfer. The other side of this: a new phone starts empty, and the words or a backup file are the only way back. |
 | Screenshots and screen recording of secrets | Secret screens block screenshots, recording and the recent-apps thumbnail. |
+| Another app drawing over the screen to make you tap the wrong thing | Touches that arrive while another window covers SimplySats are ignored, with a notice. On Android 12 and newer other apps' overlay windows are also hidden while it is open. See below. |
 | Keyboard learning | Fields for words, passwords and keys ask the keyboard to turn off suggestions, learning, autofill and copy and paste. A keyboard that ignores the request can still keep what you type. |
 | Other apps recording sound the app plays | Audio capture is turned off for the app. |
 | A tampered app file | Release hashes and release seals; reproducible builds; About shows the installed file's hash and seal. |
 | Telemetry | There is none. Logs hold no key, word, address or amount. |
+
+## Wrong PIN or password
+
+The first 4 wrong tries cost nothing. From the 5th, the app makes you wait before the next try: 1 second, then the
+wait doubles with each further wrong try, up to 5 minutes.
+
+| Wrong try | Wait before the next try |
+|---|---|
+| 1 to 4 | none |
+| 5 | 1 second |
+| 6 | 2 seconds |
+| 7 | 4 seconds |
+| 8 | 8 seconds |
+| 9 | 16 seconds |
+| 10 | 32 seconds |
+| 11 | about 1 minute |
+| 12 | about 2 minutes |
+| 13 | about 4 minutes |
+| 14 and every one after | 5 minutes |
+
+- Nothing is ever wiped and there is no lockout for good. The wait only slows guessing.
+- Changing the phone's clock does not shorten or lengthen the wait. After a restart the wait carries on and is never
+  longer than the one the last wrong try started.
+- The count survives closing the app and restarting the phone. A correct PIN or password clears it.
+- The same rule covers every place that asks for your PIN or password: unlock, send, print, the backup file, changing
+  the level and showing the words.
+
+## When the app locks itself
+
+The app locks when you leave it, when the screen goes off, and when it sits in front, unlocked, without a touch or a key press for the idle time. The idle time is 5 minutes unless you change it: menu > Auto-lock, with 1, 2, 5, 10 or 15 minutes. There is no "never". The timer restarts on every real touch or key press, in any screen, dialog or menu. What the screen draws does not count: a QR code that keeps moving on a screen, or a camera that keeps scanning, does not keep the app open.
+
+The idle lock is the same lock as leaving the app: every screen is cleared, anything held in memory for spending is wiped, and work that was still running cannot reopen the app.
+
+One exception: the app does not lock in the middle of a payment being sent or broadcast, a sweep or import being sent, or a backup file or PDF being written. The lock waits until that work ends, then locks at once. The wait is capped: if the work is still running 5 minutes after the idle time is up, the app locks anyway.
+
+While a screen that keeps the display awake for a paper step is shown (the signed payment, the restore scan), the idle time is at least 15 minutes, even if you chose less. It is never switched off.
+
+Typing in a field counts as use, including on the keyboard. Actions of an accessibility service that make no touch or key press are not counted.
 
 ## What SimplySats cannot do
 
@@ -59,7 +98,7 @@ back (for a level 2 wallet the file holds no words: only the paper can spend; a 
 QR codes, asked when you first scan) and `ACCESS_NETWORK_STATE` (a normal permission that lets it ask the phone whether any network is
 connected, so that "No network connection" is told apart from "this network blocks Tor"). The last one reads whether a network is
 there and nothing else: it does not read the network's name or address, it sends nothing, and it does not start the network. The
-fingerprint library adds the two biometric permissions it needs, and androidx.core adds `io.github.rexstarbsv.simplysats.DYNAMIC_RECEIVER_NOT_EXPORTED_PERMISSION` (a signature permission of the androidx.core library that guards the app's own receivers). The release build fails if any other permission appears.
+fingerprint library adds the two biometric permissions it needs, and androidx.core adds `io.github.rexstarbsv.simplysats.DYNAMIC_RECEIVER_NOT_EXPORTED_PERMISSION` (a signature permission of the androidx.core library that guards the app's own receivers). It also uses the normal permission `HIDE_OVERLAY_WINDOWS` (no prompt): on Android 12 and newer it asks the phone to hide other apps' overlay windows while SimplySats is open. The app also looks only for the two Tor Browser package names (a package query, not a permission) to tell whether Tor Browser is installed; it cannot see any other app. The release build fails if any other permission appears.
 
 **A copy of the app.** Android never lets two apps share a package name, so a second SimplySats is one of three things.
 - *A copy in another space of the phone, or the real app running inside a cloner or virtual-space app.* The app looks at its
@@ -98,7 +137,7 @@ installed in the wrong space, a cloner), not a defence against an attacker who r
 on the backup screen. The app marks those screens as sensitive where Android allows it. Do not grant such access to apps
 you do not trust.
 
-**The clipboard.** Other apps can read it. Copying an address or the xpub is your choice and the app warns about the
+**The clipboard.** Other apps can read it. What the app copies is marked private and is cleared after about two minutes, but not before another app or a clipboard history has had the chance to read it. Copying an address or the xpub is your choice and the app warns about the
 xpub. Words and keys can never be copied.
 
 **Screenshots taken another way.** A camera pointed at the screen, or a person looking over your shoulder, is not
@@ -113,7 +152,7 @@ it.
 **Your own server or bridge.** A server you add is trusted like any other source: it can hide things but not forge a
 proof.
 
-**Old phones.** Android 10 and older no longer get security updates. Level 1 is refused there; a paper spend is allowed
+**Old phones.** Level 1 keeps spendable keys on the phone, so it needs the stronger key protection in Android 11 and newer. Older versions lack it, and older phones often lack a secure chip. Level 1 is refused there; a paper spend is allowed
 after a warning.
 
 **Seals are for people.** A seal is a notice, never the only check before money moves. The app compares full values
@@ -121,6 +160,21 @@ wherever it compares anything itself.
 
 **A tampered app can lie about itself.** The hash and seal shown in About come from the app. Check the downloaded file
 on a computer before installing.
+
+## Another app drawing over the screen
+
+An app with the "display over other apps" permission can put a window over SimplySats, for example to make a button look
+like something else. SimplySats ignores any touch that arrives while another window covers it, in every screen, dialog,
+menu and sheet, and shows "Another app is drawing over SimplySats. Close it to continue." (at most once every few
+seconds). Close the other app and carry on.
+
+On Android 12 and newer SimplySats also asks the phone to hide other apps' overlay windows while it is in front. Screen
+dimmers, blue-light filters and chat bubbles are therefore hidden while SimplySats is open and come back when you leave
+it. On Android 11 and older only the ignoring of touches applies. Overlays cannot be hidden there, so a screen dimmer or
+blue-light filter app makes SimplySats ignore taps until that app is turned off.
+
+Accessibility services (screen readers, switch access and the like) are not overlay windows and are not affected: they
+keep working, and they can still read the screen, as described under "What SimplySats cannot do".
 
 ## What stays visible on the phone
 
@@ -150,7 +204,7 @@ phone, or a tool that reads the phone's storage, can see the following without a
   place and time are visible there, and a backup left in Downloads or in a synced folder is visible to the apps and the
   services that read that place. The file's content is sealed with its password; the file's existence is not.
 - **Downloads and clipboard.** The APK you installed from stays in Downloads until you delete it. Whatever you copied (an
-  address, the xpub) can sit in the keyboard's or the system's clipboard history. Backup files, PDFs and the
+  address, the xpub) is cleared from the clipboard after about two minutes, but it can still sit in the keyboard's or the system's clipboard history. Backup files, PDFs and the
   simplysats-decrypt folder stay after Erase and after you uninstall the app; delete them yourself.
 - **Play Protect.** A phone with Google services may check a sideloaded APK and, where you allow it, send it to Google. This is
   Android's check, not the app's, and the app cannot switch it off.

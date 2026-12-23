@@ -26,12 +26,14 @@ class VaultBackup(
     private val seals: SealProvider,
     /** The current receive address of a wallet, or null to use the first address of the account. */
     private val receive: (walletId: String) -> String? = { null },
+    /** Whether no receive address may be given out now (a sweep is on its way): the sheet then has no receive card, never a destination of the sweep. */
+    private val waiting: (walletId: String) -> Boolean = { false },
 ) : BackupVault {
     private fun sheetOf(m: WalletMeta, created: String): SheetInput {
-        val address = receive(m.id) ?: WatchOnly.receiveAddress(m.xpub, 0, Address.P2PKH_MAINNET)
+        val address = receive(m.id) ?: if (waiting(m.id)) null else WatchOnly.receiveAddress(m.xpub, 0, Address.P2PKH_MAINNET)
         return SheetInput(
             walletName = m.name, wordCount = if (words(m)) m.wordCount else 0, passphraseUsed = m.uses25thWord, created = created,
-            xpub = m.xpub, receiveAddress = address, walletSeal = seals.wallet(m.accountPub), addressSeal = seals.address(address),
+            xpub = m.xpub, receiveAddress = address, walletSeal = seals.wallet(m.accountPub), addressSeal = address?.let { seals.address(it) },
         )
     }
 

@@ -49,6 +49,15 @@ fun honestLineRes(line: HonestLine): Int = when (line) {
 fun honestLineText(line: HonestLine): String = stringResource(honestLineRes(line))
 
 @Composable
+fun levelShort(level: ColdLevel): String = stringResource(
+    when (level) {
+        ColdLevel.ONE -> R.string.level_one_short
+        ColdLevel.TWO -> R.string.level_two_short
+        ColdLevel.THREE -> R.string.level_three_short
+    },
+)
+
+@Composable
 fun levelBlurb(level: ColdLevel): String = stringResource(
     when (level) {
         ColdLevel.ONE -> R.string.level_one_blurb

@@ -30,8 +30,23 @@ import kotlinx.coroutines.delay
 import io.github.rexstarbsv.simplysats.core.model.ClipboardClaim
 import java.security.SecureRandom
 
+/** What is being copied: decides the wording of the notice and whether the clip is marked sensitive. */
+enum class CopyKind(val sensitive: Boolean) {
+    /** A receiving address. */
+    ADDRESS(true),
+
+    /** An xpub, a transaction id or anything else that should not linger in a keyboard history. */
+    PRIVATE(true),
+
+    /** A public web address (an update link, a relay link). Not secret, but still comes off the clipboard. */
+    LINK(false),
+}
+
 /**
- * Copy a receiving address, and take it off the clipboard again (owner ruling 2026-12-15). The rules,
+ * THE way to put anything on the clipboard in SimplySats (owner rulings 2026-12-15 and 2026-12-19): every copy, of an
+ * address, an xpub, a transaction id, a link, goes through [AddressClipboard.copy], and nothing else may call
+ * setPrimaryClip or a Compose clipboard manager (a source test enforces it). Any new copy action, such as the
+ * explorer lookup's "Copy full ID", calls it too, with [CopyKind.PRIVATE]. It takes the text off the clipboard again. The rules,
  * and what Android allows, are in [ClipboardClaim]; this is the part that touches Android.
  *
  * The clip is marked sensitive (keyboards with a clipboard history keep it out, Android 13+) and
@@ -60,12 +75,16 @@ object AddressClipboard {
     var lastRefused by mutableStateOf(false)
         private set
 
-    /** Put [address] on the clipboard. False if the phone refused it; nothing is then claimed. */
-    fun copy(context: Context, address: String): Boolean {
+    /** What the last copy was, so the notice can say it. */
+    var lastKind by mutableStateOf(CopyKind.ADDRESS)
+        private set
+
+    /** Put [text] on the clipboard. False if the phone refused it; nothing is then claimed. */
+    fun copy(context: Context, text: String, kind: CopyKind = CopyKind.ADDRESS): Boolean {
         val marker = ByteArray(16).also(random::nextBytes).joinToString("") { "%02x".format(it) }
-        val clip = ClipData.newPlainText("", address)
+        val clip = ClipData.newPlainText("", text)
         clip.description.extras = PersistableBundle().apply {
-            putBoolean(SENSITIVE_KEY, true)
+            if (kind.sensitive) putBoolean(SENSITIVE_KEY, true)
             putString(MARKER_KEY, marker)
             putLong(COPIED_AT_KEY, System.currentTimeMillis())
         }
@@ -77,6 +96,7 @@ object AddressClipboard {
             false
         }
         lastRefused = !ok
+        lastKind = kind
         lastCopyAt = SystemClock.elapsedRealtime()
         looked = true
         copies += 1
@@ -121,10 +141,10 @@ object AddressClipboard {
     private fun manager(context: Context) = context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
 }
 
-/** How long the notice after an address copy stays: long enough to read two lines. */
+/** How long the notice after a copy stays: long enough to read two lines. */
 private const val COPIED_NOTICE_MS = 8_000L
 
-/** Says what just happened to the address, and what will happen to it. Shown once per copy. */
+/** Says what just happened to the copied text, and what will happen to it. Shown once per copy. */
 @Composable
 fun AddressCopiedNotice(modifier: Modifier = Modifier) {
     val copies = AddressClipboard.copies
@@ -138,7 +158,14 @@ fun AddressCopiedNotice(modifier: Modifier = Modifier) {
         }
     }
     if (!shown) return
-    val text = stringResource(if (AddressClipboard.lastRefused) R.string.address_copy_refused else R.string.address_copied_clears)
+    val address = AddressClipboard.lastKind == CopyKind.ADDRESS
+    val text = stringResource(
+        when {
+            AddressClipboard.lastRefused -> if (address) R.string.address_copy_refused else R.string.copy_refused
+            address -> R.string.address_copied_clears
+            else -> R.string.copied_clears
+        },
+    )
     // A plain Box, not a Surface: touches pass through to the buttons under it.
     Box(modifier.fillMaxWidth().background(MaterialTheme.colorScheme.surfaceVariant)) {
         Text(

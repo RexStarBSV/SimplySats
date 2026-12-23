@@ -11,10 +11,9 @@ import io.github.rexstarbsv.simplysats.core.TestEnv
 import io.github.rexstarbsv.simplysats.core.Tx
 import io.github.rexstarbsv.simplysats.core.TxBuilder
 import io.github.rexstarbsv.simplysats.core.data.AddressBook
+import io.github.rexstarbsv.simplysats.core.data.WalletRepository
+import io.github.rexstarbsv.simplysats.core.model.RouteState
 import io.github.rexstarbsv.simplysats.core.data.Services
-import io.github.rexstarbsv.simplysats.core.model.AddressEntry
-import io.github.rexstarbsv.simplysats.core.model.ProofState
-import io.github.rexstarbsv.simplysats.core.model.Seal
 import io.github.rexstarbsv.simplysats.core.payment
 import io.github.rexstarbsv.simplysats.core.vm.ImportViewModel
 import io.github.rexstarbsv.simplysats.core.vm.SweepViewModel
@@ -24,23 +23,25 @@ import java.math.BigInteger
  * A wallet ledger and fake ElectrumX operators over a regtest chain, a sweep network on them (regtest address and key
  * versions), and the fixture services with the ledger's current receive address in place of the fixture's.
  */
-class SweepRig(val r: LedgerRig = LedgerRig()) : AutoCloseable {
+class SweepRig(val r: LedgerRig = LedgerRig(), seeded: Int = 1) : AutoCloseable {
     val chain = Chain.REGTEST
-    val env = TestEnv(seeded = 1)
+    val env = TestEnv(seeded = seeded)
     val wallet = r.ledger("w1")
     val net = LedgerSweepNetwork(chain, r.service, r.engine(), { r.now })
     private var tag = 7_000
 
-    private val book = object : AddressBook by env.backend {
-        override fun receiveAddress(walletId: String): AddressEntry {
-            val index = wallet.snapshot().receive.index
-            val address = wallet.address(0, index)
-            return AddressEntry(io.github.rexstarbsv.simplysats.core.model.Chain.RECEIVE, index.toInt(), address, ProofState.UNUSED, 0,
-                Seal("address", "ab".repeat(32)), false)
-        }
-    }
+    /** The real address book over the rig's ledger: every sweep test goes through the shipped reserve, peek, room and release. */
+    val walletId: String = env.backend.currentId()!!
+    val hub = io.github.rexstarbsv.simplysats.core.realBook(env, wallet, r.account.pubKey, r.xpub, r.store)
 
-    val services: Services = Services(env.backend, env.backend, env.backend, book, env.backend, env.backend, env.lock,
+    /** Runs each time the services ask whether the route is there (at the start of a confirm): a test uses it to hold one thread while another runs. */
+    var routeHook: () -> Unit = {}
+    private val wallets: WalletRepository = object : WalletRepository by env.backend {
+        override fun route(): RouteState { routeHook(); return env.backend.route() }
+    }
+    private val book: AddressBook = object : AddressBook by hub {}
+
+    val services: Services = Services(wallets, env.backend, env.backend, book, env.backend, env.backend, env.lock,
         env.services.words, env.seals, secrets = env.backend, clock = env.services.clock).also { it.sweepNet = net }
 
     fun sweepVm() = SweepViewModel(services)
@@ -74,6 +75,9 @@ class SweepRig(val r: LedgerRig = LedgerRig()) : AutoCloseable {
 
     /** The transaction the servers were sent, if any (the one that is not a funding transaction). */
     fun sent(): Tx? = r.rig.knownTxs().lastOrNull { tx -> tx.inputs.any { it.script.size > 40 } }
+
+    /** Every transaction the servers were sent that spends a signed input (a sweep's transactions), in the order they were first held. */
+    fun sentAll(): List<Tx> = r.rig.knownTxs().filter { tx -> tx.inputs.any { it.script.size > 40 } }
 
     fun hex(t: Tx) = Hex.encode(t.serialize())
 

@@ -45,17 +45,23 @@ class FiatRateTest {
     }
 
     @Test
-    fun `a non-zero amount that rounds to nothing is less than 0 01, never 0 00`() {
+    fun `a non-zero amount that rounds to nothing is less than the smallest step, never zero`() {
         val f = rate("0.005").figure(1_000, en)
         assertTrue(f.tiny)
         assertEquals("0.01", f.number)
+        assertEquals("< $0.01", f.text)
         val g = rate("50000").figure(1, en)
         assertTrue(g.tiny)
-        assertEquals("0,01", rate("50000").figure(1, de).number)
+        assertEquals("0.01", rate("50000").figure(1, de).number)
         assertFalse(rate("50000").figure(0, en).tiny)
         assertEquals("0.00", rate("50000").figure(0, en).number)
         assertFalse(rate("50000").figure(1_000, en).tiny)
         assertEquals("0.50", rate("50000").figure(1_000, en).number)
+        // the currency's own form: JPY has no decimals, KWD three
+        assertEquals("< \u00a51", rate("100", "JPY").figure(1, en).text)
+        assertEquals("< KWD 0.001", rate("100", "KWD").figure(1, en).text)
+        assertEquals("1,234", rate("1234", "JPY").figure(100_000_000, en).number)
+        assertEquals("1,234.500", rate("1234.5", "KWD").figure(100_000_000, en).number)
     }
 
     @Test
@@ -76,49 +82,33 @@ class FiatRateTest {
         val sats = 21_000_000L * 100_000_000L
         assertEquals(0, BigDecimal("20999999999999999999.79").compareTo(max.exactOf(sats)))
         assertEquals("20,999,999,999,999,999,999.79", max.figure(sats, en).number)
-        assertEquals("20.999.999.999.999.999.999,79", max.figure(sats, de).number)
+        assertEquals("20,999,999,999,999,999,999.79", max.figure(sats, de).number)
         assertNotNull(max.figure(Long.MAX_VALUE, en).number)
         assertNotNull(max.figure(Long.MIN_VALUE, en).number)
     }
 
     @Test
-    fun `grouping and decimal marks follow the language`() {
-        val r = rate("1234.5")
+    fun `one number format in every language`() {
         val sats = 100_000_000L
-        assertEquals("1,234.50", r.figure(sats, en).number)
-        assertEquals("1.234,50", r.figure(sats, de).number)
-        assertEquals("1,234.50", r.figure(sats, ja).number)
-        assertEquals("1,234.50", r.figure(sats, zh).number)
         val big = rate("1234567.89")
         for (l in all) {
-            val s = DecimalFormatSymbols.getInstance(l)
-            val shown = big.figure(sats, l).number
-            assertEquals("1${s.groupingSeparator}234${s.groupingSeparator}567${s.decimalSeparator}89", shown, l.toString())
-        }
-        assertEquals("1.234.567,89", big.figure(sats, es).number)
-        assertEquals("1.234.567,89", big.figure(sats, pt).number)
-        for (l in listOf(fr, ru)) {
-            val s = DecimalFormatSymbols.getInstance(l)
-            assertEquals(',', s.decimalSeparator, l.toString())
-            assertTrue(s.groupingSeparator in setOf('\u202f', '\u00a0', ' '), "${l} grouping is a space: ${s.groupingSeparator.code}")
+            assertEquals("1,234.50", rate("1234.5").figure(sats, l).number, l.toString())
+            assertEquals("1,234,567.89", big.figure(sats, l).number, l.toString())
         }
     }
 
     @Test
-    fun `parse accepts digits with one dot or the locale mark`() {
+    fun `parse accepts digits with one point and well formed thousands commas`() {
         assertEquals(BigDecimal("12.50"), parsed("12.50"))
         assertEquals(BigDecimal("12.50"), parsed(" 12.50 "))
         assertEquals(BigDecimal("12"), parsed("12"))
         assertEquals(BigDecimal("0.5"), parsed(".5"))
         assertEquals(BigDecimal("5"), parsed("5."))
         assertEquals(BigDecimal("5"), parsed("0005"))
-        assertEquals(BigDecimal("12.5"), parsed("12,5", de))
-        assertEquals(BigDecimal("12.5"), parsed("12.5", fr))
-        assertEquals(BigDecimal("12.5"), parsed("12.5", ru))
-        assertEquals(BigDecimal("12.5"), parsed("12,5", fr))
-        assertEquals(BigDecimal("12.5"), parsed("12,5", ru))
-        assertEquals(BigDecimal("12.5"), parsed("12,5", es))
-        assertEquals(BigDecimal("12.5"), parsed("12.5", ja))
+        assertEquals(BigDecimal("60000.5"), parsed("60,000.5"))
+        assertEquals(BigDecimal("1234"), parsed("1,234"))
+        assertEquals(BigDecimal("12345678"), parsed("12,345,678"))
+        for (l in all) assertEquals(BigDecimal("12.5"), parsed("12.5", l), "$l")
         assertEquals(BigDecimal("12.50000001"), parsed("12.50000001"))
         assertEquals(BigDecimal("999999999999"), parsed("999999999999"))
         assertEquals("12.50", parsed("12.50")!!.toPlainString())
@@ -131,14 +121,14 @@ class FiatRateTest {
         assertEquals(RateRefusal.ZERO, refused("0"))
         assertEquals(RateRefusal.ZERO, refused("0.00"))
         assertEquals(RateRefusal.ZERO, refused("000.0"))
-        for (bad in listOf("-5", "+5", "1e3", "1E3", "1e-3", "0x10", "abc", "1 000", "1,234", "1,5", "1.2.3", "1..2", ".", " . ", "1_000", "NaN", "Infinity", "\u0663", "\uff11\uff12", "1\u00a02", "1/2", "\$5", "5%")) {
+        for (bad in listOf("-5", "+5", "1e3", "1E3", "1e-3", "0x10", "abc", "1 000", "1.2.3", "1..2", ".", " . ", "1_000", "NaN", "Infinity", "\u0663", "\uff11\uff12", "1\u00a02", "1/2", "\$5", "5%")) {
             assertEquals(RateRefusal.NOT_A_NUMBER, refused(bad), bad)
         }
-        assertEquals(RateRefusal.AMBIGUOUS, refused("1.234,5", de))
-        assertEquals(RateRefusal.NOT_A_NUMBER, refused("1,2,3", de))
-        assertEquals(RateRefusal.AMBIGUOUS, refused("1.2,3", de))
+        // a comma is never a decimal point, and groups thousands only in groups of three
+        for (bad in listOf("1,5", "12,5", "60,00", ",5", "1,2,3", "1,00,000", "1234,567", "1,234,5", "60.5,0", "0,5")) {
+            assertEquals(RateRefusal.AMBIGUOUS, refused(bad), bad)
+        }
         assertEquals(RateRefusal.TOO_MANY_DECIMALS, refused("1.123456789"))
-        assertEquals(RateRefusal.TOO_MANY_DECIMALS, refused("1,123456789", de))
         assertEquals(RateRefusal.TOO_MANY_DIGITS, refused("1000000000000"))
         assertEquals(RateRefusal.TOO_MANY_DIGITS, refused("1234567890123.5"))
         assertEquals(BigDecimal("1.12345678"), parsed("1.12345678"))
@@ -184,8 +174,8 @@ class FiatRateTest {
         assertNull(StoredFiatRate.of("USD", null, "2026-12-05"))
         assertNull(StoredFiatRate.of("USD", "1", null))
         val bad = listOf(
-            good.copy(code = ""), good.copy(code = "TOOLONG1"), good.copy(code = "U SD"), good.copy(code = "x".repeat(100_000)),
-            good.copy(rate = ""), good.copy(rate = "0"), good.copy(rate = "-1"), good.copy(rate = "1e5"), good.copy(rate = "12,5"),
+            good.copy(code = ""), good.copy(code = "TOOLONG1"), good.copy(code = "U\u200bSD"), good.copy(code = "x".repeat(100_000)),
+            good.copy(rate = ""), good.copy(rate = "0"), good.copy(rate = "-1"), good.copy(rate = "1e5"), good.copy(rate = "12,5"), good.copy(rate = "1,234"),
             good.copy(rate = "1".repeat(50)), good.copy(rate = "1.123456789"), good.copy(rate = "abc"), good.copy(rate = "NaN"),
             good.copy(rate = " 12.5"), good.copy(rate = "9".repeat(100_000)),
             good.copy(date = ""), good.copy(date = "2026-13-01"), good.copy(date = "2026-02-30"), good.copy(date = "yesterday"),
@@ -208,45 +198,33 @@ class FiatRateTest {
     }
 
     @Test
-    fun `formatRate keeps every typed decimal`() {
-        assertEquals("12.50", Fiat.formatRate(BigDecimal("12.50"), en))
-        assertEquals("12,50", Fiat.formatRate(BigDecimal("12.50"), de))
+    fun `formatRate keeps every typed decimal and never rounds to the currency's decimals`() {
+        assertEquals("12.5", Fiat.formatRate(BigDecimal("12.50"), en))
+        assertEquals("12.5", Fiat.formatRate(BigDecimal("12.50"), de))
         assertEquals("0.00000001", Fiat.formatRate(BigDecimal("0.00000001"), en))
         assertEquals("1,234.5", Fiat.formatRate(BigDecimal("1234.5"), en))
+        assertEquals("0.004", Fiat.formatRate(BigDecimal("0.004"), en, 2))
+        assertEquals("60,000.00", Fiat.formatRate(BigDecimal("60000"), en, 2))
+        assertEquals("60,000", Fiat.formatRate(BigDecimal("60000"), en, 0))
+        assertEquals("0.12345", Fiat.formatRate(BigDecimal("0.12345"), en, 0))
     }
 
     @Test
-    fun `a mark that could be read as thousands is refused in every language, never read as a number`() {
+    fun `a comma is never a decimal point in any language`() {
         for (l in all) {
-            assertEquals(RateRefusal.AMBIGUOUS, refused("60.000", l), "60.000 in $l")
-            assertEquals(RateRefusal.AMBIGUOUS, refused("1.234", l), "1.234 in $l")
-            assertEquals(RateRefusal.AMBIGUOUS, refused("999.999", l), "999.999 in $l")
-            val dec = DecimalFormatSymbols.getInstance(l).decimalSeparator
-            assertEquals(RateRefusal.AMBIGUOUS, refused("60${dec}000", l), "60${dec}000 in $l")
-            // not ambiguous: four or more digits before, a leading zero, another count of decimals
-            assertEquals(BigDecimal("1234.567"), parsed("1234${dec}567", l), "$l")
-            assertEquals(BigDecimal("0.125"), parsed("0${dec}125", l), "$l")
-            assertEquals(BigDecimal("60.0000"), parsed("60${dec}0000", l), "$l")
-            assertEquals(BigDecimal("60.00"), parsed("60${dec}00", l), "$l")
-            assertEquals(BigDecimal("60.5"), parsed("60${dec}5", l), "$l")
-            assertEquals(BigDecimal("60"), parsed("60", l), "$l")
+            assertEquals(RateRefusal.AMBIGUOUS, refused("60,5", l), "$l")
+            assertEquals(RateRefusal.AMBIGUOUS, refused("12,50", l), "$l")
+            assertEquals(BigDecimal("60.000"), parsed("60.000", l), "a point is always the decimal point: $l")
+            assertEquals(BigDecimal("60000"), parsed("60,000", l), "$l")
         }
-        // where the dot groups thousands, any dot is refused, so it is never read as a decimal mark by mistake
-        for (l in listOf(de, es, pt)) {
-            assertEquals(RateRefusal.AMBIGUOUS, refused("60.5", l), "$l")
-            assertEquals(RateRefusal.AMBIGUOUS, refused("1.234.567", l), "$l")
-        }
-        for (l in listOf(en, ja, zh, fr, ru)) assertEquals(BigDecimal("60.5"), parsed("60.5", l), "$l")
-        for (l in listOf(en, ja, zh)) assertEquals(RateRefusal.NOT_A_NUMBER, refused("1,234", l), "$l")
     }
 
     @Test
-    fun `the typed form of a rate is accepted by the language that wrote it`() {
+    fun `the typed form of a rate is a plain point number every language reads back`() {
         for (l in all) for (r in listOf("12.5", "50", "0.00000001", "1234.567", "48.12345678", "0.125")) {
             val typed = Fiat.typedForm(BigDecimal(r), l)
             assertEquals(BigDecimal(r), parsed(typed, l), "$r in $l as $typed")
         }
-        assertEquals("12,5", Fiat.typedForm(BigDecimal("12.5"), de))
-        assertEquals("12.5", Fiat.typedForm(BigDecimal("12.5"), en))
+        assertEquals("12.5", Fiat.typedForm(BigDecimal("12.5"), de))
     }
 }

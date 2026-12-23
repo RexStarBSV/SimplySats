@@ -3,6 +3,7 @@
 package io.github.rexstarbsv.simplysats.core.vault
 
 import io.github.rexstarbsv.simplysats.core.model.FiatAccess
+import io.github.rexstarbsv.simplysats.core.model.FiatBook
 import io.github.rexstarbsv.simplysats.core.model.FiatRate
 import io.github.rexstarbsv.simplysats.core.model.FiatRateStore
 
@@ -11,6 +12,10 @@ class VaultFiat(private val vault: Vault) : FiatRateStore {
     override fun read(secret: String): FiatAccess<FiatRate?> = answer { vault.readFiat(secret) }
 
     override fun write(secret: String, rate: FiatRate?): FiatAccess<Unit> = answer { vault.writeFiat(secret, rate) }
+
+    override fun readBook(secret: String): FiatAccess<FiatBook> = answer { vault.readFiatBook(secret) }
+
+    override fun writeBook(secret: String, book: FiatBook): FiatAccess<Unit> = answer { vault.writeFiatBook(secret, book) }
 
     /** A full disk or any other fault is "not now": the rate stays hidden or as it was, and nothing is thrown. */
     private fun <T> answer(call: () -> VaultOutcome<T>): FiatAccess<T> = try { convert(call()) } catch (e: Exception) { FiatAccess.Unavailable }

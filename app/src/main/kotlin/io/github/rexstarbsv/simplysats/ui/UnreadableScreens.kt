@@ -4,9 +4,7 @@ package io.github.rexstarbsv.simplysats.ui
 
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.AlertDialog
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -24,6 +22,7 @@ fun storageProblemText(p: StorageProblem?): String = stringResource(
     when (p) {
         StorageProblem.NEWER_VERSION -> R.string.error_storage_newer
         StorageProblem.BUSY -> R.string.error_storage_busy
+        StorageProblem.CHANGED_NOW -> R.string.error_storage_changed
         else -> R.string.error_storage_lost
     },
 )
@@ -45,7 +44,7 @@ fun EraseUnreadable(needsSecret: Boolean, error: String?, onErase: (String?) -> 
             onDismissRequest = { open = false; phrase = ""; secret = "" },
             title = { Heading(stringResource(R.string.cannot_open_erase)) },
             text = {
-                Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Column(Modifier.verticalScroll(rememberProbedScroll("UnreadableScreens1")), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     AppField(phrase, { phrase = it }, stringResource(R.string.erase_phrase_label))
                     if (!needsSecret) Body(stringResource(R.string.cannot_open_erase_lock))
                     Body(stringResource(R.string.cannot_open_erase_body, word))

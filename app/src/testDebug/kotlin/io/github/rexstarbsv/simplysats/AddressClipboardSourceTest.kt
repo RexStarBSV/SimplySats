@@ -27,10 +27,11 @@ class AddressClipboardSourceTest {
     }
 
     @Test
-    fun theXpubAndTxidCopiesAreUnchanged() {
-        // The xpub keeps its two-step warning (the ruling says so); a txid is not an address.
+    fun theXpubAndTxidCopiesClearToo() {
+        assertTrue(root.contains("val copy: (String) -> Unit = { AddressClipboard.copy(context, it, CopyKind.PRIVATE) }"))
         assertTrue(root.contains("XpubScreen(holder.scoped(route, \"xpub\") { XpubViewModel(services) }, { nav.back() }, copy)"))
         assertTrue(root.contains("HistoryScreen(vm, { nav.back() }, copy, holder.addressBook)"))
+        assertFalse("the old non-clearing helper is gone", root.contains("copyToClipboard"))
     }
 
     @Test

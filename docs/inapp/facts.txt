@@ -1,0 +1,441 @@
+# Facts that the GitHub README and the in-app manual (app/src/main/assets/help/README.en.md) must both state.
+# Checked by InAppManualTest. Text is compared after removing bold marks, code ticks, link syntax and extra spaces.
+# A change to the README that removes or rewords one of these facts fails the test until the in-app manual follows.
+#
+# Every second-level README heading maps to the id of the manual section that carries it.
+# The Screens panels, the badges and the repo-only build steps are not carried; the facts of the screens are folded into
+# Receiving, Sending, Balance and History, Backups, Restoring and importing and Sweeping a paper key.
+section: What SimplySats is, and what it is not => about
+section: BRC standards used => brc
+section: Works with other wallets => interop
+section: The three cold levels => levels
+section: What the phone verifies, and what it trusts => verifies
+section: Privacy => privacy
+section: Backups => backups
+section: Open your backup file without SimplySats => backups
+section: Install and verify => install
+section: Build from source => install
+section: Gold vectors and the format ledger => install
+section: Differences from SimplyCash => simplycash
+section: Screens => history
+section: Languages => languages
+section: Reporting a security issue => security-report
+section: No warranty, and your responsibility => warranty
+section: Credits and licences => credits
+section: Documentation => docs
+section: Contents => contents
+
+fact: either one erases every wallet on the phone, and only your recovery words bring them back
+fact: A simple Android wallet for holding BSV in cold storage
+fact: Your backup words restore every coin
+fact: The phone can be watch-only, so it receives and shows the balance while the keys stay on paper or on a separate offline device
+fact: Deposits are proven on the phone against block headers it checks itself
+fact: Lookups go over Tor, spread across public servers run by different operators, and your extended public key (xpub) never leaves the phone
+fact: SimplySats is a maintained fork and redesign of the SimplyCash wallet (MIT)
+fact: SimplyCash has not been maintained for more than six years:
+fact: its last code change was on 2020-08-19 UTC (commit 773d541 on its main branch;
+fact: the source says version 0.0.99, its last tagged release is v0.0.98)
+fact: Its app also depended on its own sync server
+fact: SimplySats keeps the simple shape that made SimplyCash good, rebuilds it natively for Android, and needs no server of its own:
+fact: it asks public servers over Tor and proves every deposit on the phone
+fact: SimplySats is an independent project
+fact: It is not affiliated with or endorsed by Simply Cash Limited
+fact: It began from the MIT-licensed SimplyCash source, whose copyright notice is kept
+fact: It is not produced by the Tor Project and carries no guarantee from it
+fact: The built-in servers (GorillaPool and Satoshi.io) are public servers of third parties, with no agreement with this project, and may stop serving at any time
+fact: Free, open source under the MIT licence, BSV only
+fact: several wallets per phone, each with its own words, its own backup check and its own seal, so they are never confused;
+fact: 24 BIP 39 words by default (12 as a choice), with an optional 25th word;
+fact: a backup check before the first receive:
+fact: sweeps of old paper keys (WIF and BIP 38) and a one-way import of coins from other wallets (SimplyCash, other BIP 39 words, Electrum and ElectrumSV, old Electrum 1.x);
+fact: an optional rate you type yourself, shown as a second figure beside your amounts (display only;
+fact: SimplySats never looks up a price);
+fact: an encrypted backup file in the open age format, which any computer opens with the bundled decryption tool, and a printable paper backup sheet
+fact: a wallet for tokens or ordinals (outputs of 1 satoshi are never spent, so an ordinal sent to you is not burned as a fee);
+fact: a phone kept offline has no secure chip;
+fact: SimplySats supports BSV only:
+fact: no other networks, address formats, balances, scans or sweeps
+fact: There are no accounts, no email, no analytics, no crash reporter, no announcement or update call, no fee and no paid activation
+fact: More > About, or watch the repository's releases
+fact: There is no server of ours, and you do not need to run a node or a server either
+fact: ## BRC standards used A BRC is a Bitcoin Request for Comments:
+fact: the open specifications of the BSV ecosystem, maintained in the BRCs repository
+fact: IMPLEMENTED and PARTIAL say how much of it the code does
+fact: Merkle proof standardised format
+fact: Uses the proof shape (index, sibling nodes, target) to check a payment against a block header;
+fact: the proof is built from the merkle branch an Electrum server sends, and the BRC-10 JSON of an indexer is not read
+fact: the proof shape and check only
+fact: Paymail Payment Destinations
+fact: Asks a PayMail host where to send, for PayMail send;
+fact: a host with only the basic destination is paid only to one plain address
+fact: one read-only live probe over Tor reached four public hosts (see below), no payment sent
+fact: Background Evaluation Extended Format (BEEF) Transactions
+fact: Builds the BEEF handed to a PayMail host;
+fact: incoming BEEF is not read by the app (the reader exists for tests only)
+fact: core/.../Beef.kt, paymail/PaymentBeef.kt
+fact: Sends a payment to a PayMail host as BEEF
+fact: one read-only live probe over Tor reached four public hosts (see below), no payment sent
+fact: core/.../paymail/PaymentBeef.kt
+fact: BSV Unified Merkle Path (BUMP) Format
+fact: Builds the merkle proofs inside the BEEF and checks each against a header the phone holds before it is sent;
+fact: the reader exists for tests only
+fact: Registry-Free Typed Content Anchor with On-Chain Code Provenance
+fact: Draws the wallet, address and release seals (Inkan)
+fact: anchor layer IMPLEMENTED, checked against the standard's vectors
+fact: inkan/, core/.../data/InkanSeals.kt
+fact: Deterministic, Order-Independent Coin Selection for Privacy Wallets
+fact: Picks which coins to spend, the same way on every device
+fact: IMPLEMENTED, checked against the standard's vectors
+fact: Animated-QR Air-Gap Transport for Arbitrary Payloads
+fact: Carries a send to the offline signer and the signature back
+fact: IMPLEMENTED (draws 160-byte frames, reads any size)
+fact: core/.../signer/AnimatedQr.kt
+fact: on 2026-12-06 a one-off, opt-in probe ran the production PayMail client over Tor against the public hosts simply.cash, relayx.io, twetch.com and handcash.io, using made-up aliases
+fact: It read each host's capability document and SRV record and asked for a payment destination
+fact: Three hosts (simply.cash, relayx.io, handcash.io) answered with a clean "not found" or "bad request" for the unknown alias, and the client reported each as a typed refusal;
+fact: twetch.com served a web page instead of a PayMail document and the lookup ended in a typed refusal
+fact: Every request went through Tor with no direct connection
+fact: any signed request, sender validation, public-key lookup, receiving a transaction or BEEF, the success path for an existing alias, redirects (no host redirected, so those rules are covered by unit tests only), onion hosts and TLS failures
+fact: Hosts change, so this is a dated observation, not a guarantee that any host will accept a payment
+fact: The probe is LivePayMailProof in core/src/test/.../paymail/ and runs only when asked (SIMPLYSATS_LIVE=1);
+fact: it is not part of the normal test run
+fact: The second DNS-over-HTTPS resolver (Quad9) answers without a stated length;
+fact: that path is covered by unit tests, not by a live run
+fact: Not supported, although the specifications exist:
+fact: payments are sent as plain BEEF) and BRC-30 (extended format, removed from the code)
+fact: ## Works with other wallets What is known to work, each with where it is described
+fact: Nothing here names a particular wallet as able to open SimplySats words:
+fact: that is claimed only after a hands-on test
+fact: Any BIP 39 tool that takes a custom path
+fact: Your words, the path m/44'/0'/0', ordinary P2PKH addresses, a look-ahead of 20 unused addresses
+fact: SimplySats does not search other paths
+fact: Its coins move into a SimplySats wallet, with both of its derivations scanned
+fact: A sweep reads WIF keys (compressed or not) and BIP 38 keys (both kinds)
+fact: Receiving by PayMail is not supported
+fact: They open Send with the address and amount filled in
+fact: Any offline signer that speaks the cold-signer wire format, carried by animated QR (BRC-225)
+fact: Level 3 is switched off in release builds
+fact: The paper sheet carries an xpub QR that other watch tools can read, and SimplySats can watch any account xpub
+fact: Any Inkan checker can verify the seals SimplySats draws
+fact: Electrum and ElectrumSV seeds as a restored wallet:
+fact: detected and explained, not opened
+fact: Other address types or paths, for example BIP 84
+fact: ## The three cold levels You pick a level for each wallet when you make it
+fact: The app names the level of the wallet on screen
+fact: Anyone who takes over this phone can spend
+fact: Needs Android 11 or newer and a strong lock:
+fact: a password of 8 or more characters or a PIN of 10 or more digits
+fact: The words are made on the phone, shown once and typed back for the backup check, then the phone keeps only the public account key (xpub)
+fact: To spend you type your words, with every radio off, for one payment
+fact: Spends are signed on your offline device
+fact: A phone kept offline keeps your words away from the internet, but it has no secure chip like a dedicated hardware wallet
+fact: Payments go back and forth by animated QR code
+fact: Level 3 is switched off for now:
+fact: release builds show the choice greyed out and disabled with "Not available yet"
+fact: Levels 2 and 3 work on Android 7.0 and newer
+fact: Level 1 keeps spendable keys on the phone, so it needs the stronger key protection in Android 11 and newer
+fact: On a phone with Android 10 or older the app says so when you make or restore a wallet: level 1 is greyed out and level 2 is already chosen.
+fact: its level 1 wallets are left out, and each can be restored at level 2 by typing its words from paper.
+fact: Older versions lack it, and older phones often lack a secure chip
+fact: The app ships a checkpoint and a ladder of hashes from the genesis block, and checks every new header for proof of work, linkage, the difficulty rule and the time rules
+fact: The chain with the most work wins
+fact: A server can offer headers, and every header must carry real proof of work, but a header from one source is taken at once:
+fact: the phone does not wait for a second source or for blocks on top
+fact: For a large amount wait for several more blocks before you rely on it
+fact: A payment counts as Proven only when its bytes hash to its transaction id and its Merkle proof folds to the Merkle root of a header the phone holds
+fact: Anything else is Reported, shown smaller and never spent
+fact: Every payment you make, before it leaves:
+fact: the signed transaction is compared with what you reviewed, byte for byte (outputs, amounts, change key, fee, coins), and checked again for scripts, signatures and fee caps
+fact: Level 3 signatures (level 3 is switched off in this release)
+fact: Every signature from the offline signer is checked against the key the phone derives itself, over the transaction the phone built
+fact: At the backup check, at restore and at every paper spend, the phone derives the account key from what you typed and compares it with the wallet's
+fact: A wrong word or a wrong 25th word signs nothing
+fact: That a coin is still unspent
+fact: Before every spend a second, independent operator is asked about each coin;
+fact: if it says spent or does not know it, nothing is signed (unless you set the minimum of independent sources to 1, where a coin no second source could answer for needs your tick for that payment)
+fact: A server can leave a payment out
+fact: A restore from words and a restore from a backup file ask two operators about every address and name any operator that left out what another reported;
+fact: A server learns which addresses it is asked about
+fact: The full list of what the app defends against, and what it cannot, is in the security model
+fact: The last proven balance shows with its age, and the receive address and QR still work
+fact: Anything that needs the network asks "Go online?" first
+fact: Online lasts until you close the app
+fact: Tor (Arti, the Tor Project's Rust client) is built into the app
+fact: "Connect without Tor" exists for when you need it:
+fact: off at every start, never saved, behind a plain warning, with a banner on every screen while on
+fact: The xpub never leaves the phone
+fact: Lookups go one address at a time, as ElectrumX script hashes, never as one "here is my wallet" call
+fact: Each address is assigned to one operator by a keyed hash, so in routine use no single operator sees the whole wallet
+fact: Each operator's share is cut into small batches, each on its own Tor circuit
+fact: Broadcasts, header downloads, sweeps and PayMail use circuits of their own
+fact: Logs hold no key, word, address or amount
+fact: A transaction id is cut to 8 characters, and error texts are kept as the system gives them
+fact: How SimplySats closes the gap
+fact: A lookup operator, routine use
+fact: Every request goes through Tor, so the operator sees an exit address, not yours
+fact: Addresses are asked one at a time as script hashes, never as a wallet
+fact: A keyed hash splits them between operators, and each batch uses its own circuit with pauses between batches
+fact: Timing can still hint that batches belong together;
+fact: the pauses reduce this and do not remove it
+fact: A transaction is fetched once, on the first group that listed it, so an operator may see that two of its groups belong to one wallet
+fact: If an operator cannot give a transaction, the other operator is asked for it and learns its id
+fact: The same, during a restore from words or from a backup file
+fact: Same Tor circuits and batching
+fact: Asking two operators is deliberate:
+fact: one lying operator cannot hide coins
+fact: The cost is that each of the two sees the addresses, so a restore is the least private moment
+fact: The second operator, before a spend
+fact: Only the coins being spent are asked, on a circuit of their own
+fact: This check is what stops a single operator from feeding you a false coin
+fact: Headers are public data and carry no address
+fact: The request runs on its own Tor circuit, and headers are accepted only by the most-work rule, so a source cannot pass off headers without real proof of work
+fact: One block of real work from the first source is enough to extend the chain, so a large payment is worth waiting several blocks for
+fact: Broadcast uses a fresh Tor circuit, separate from lookups, so a server cannot tie the transaction to the lookups by the circuit
+fact: The broadcast servers are the lookup operators, so an operator that also answered your lookups sees which of its addresses are in the transaction and can guess by timing
+fact: The transaction itself is public by nature
+fact: PayMail runs over Tor on its own circuit
+fact: Without Tor the app asks first, once per payment, and says plainly that the host and your network will see each other
+fact: Your relay bridge, if you add one
+fact: It runs through Tor like every other server
+fact: Your own bridge is the only way a server of your choosing sees your sends
+fact: Tor hides which servers and what is asked
+fact: "Connect without Tor" is off at every start, never saved, and shows a banner on every screen while on
+fact: There is no account, no analytics and no update check
+fact: The About button only hands the releases link to your browser, after asking;
+fact: the app itself sends nothing
+fact: Logs hold no key, word, address or amount
+fact: ## Backups The words are the backup
+fact: The BIP 39 words (and the 25th word, if you chose one) restore every coin
+fact: No feature may create state the words cannot recover:
+fact: there are no labels, contacts, notes, handles or extra accounts for a coin to depend on
+fact: Under the words you write one line, the path line:
+fact: BIP39 m/44'/0'/0' P2PKH gap 20 BSV With the words and that line, any BIP 39 tool that takes a custom path finds your coins
+fact: many Bitcoin (BTC) wallets also open m/44'/0' by default
+fact: The coins of this wallet are BSV
+fact: It holds everything except the words:
+fact: numbered empty boxes to write them in by hand, the wallet seal and code, the path, the word count, whether a 25th word is used (never the word itself), and a watch-only card with the xpub QR
+fact: A receive card with an address QR can be added
+fact: Save as PDF writes the same sheet as a file (each save gets a fresh Print ID and page seals)
+fact: Printing the words themselves is an opt-in with a typed confirmation
+fact: The app never saves a page showing your words as an ordinary PDF file that anyone could open;
+fact: such a page is kept only inside the encrypted backup file
+fact: Every PDF the app does save carries no metadata:
+fact: no date, no device, no name or other identifying information
+fact: More > Backup file writes your wallets into one file in the open age format, locked with a separate backup password (12 or more characters, or a 6-word phrase the app makes)
+fact: The app writes it, reads it back and checks every wallet before it says it is done
+fact: The file also carries each wallet's backup sheet as a PDF
+fact: Also save the decryption tool (ticked by default) writes a simplysats-decrypt folder, through the folder picker, with the age tool for Windows, Linux and macOS, its licence, a short how-to and the hashes, and checks every file it wrote
+fact: Test backup file opens a file and shows each wallet with its seal, changing nothing
+fact: Setup offers Restore from backup file
+fact: Restoring a file only adds wallets
+fact: It never replaces or erases a wallet that is already on the phone
+fact: A wallet of the file that is already here is skipped and keeps its name and level
+fact: A different wallet is added next to the ones you have, up to 100 wallets on one phone
+fact: The file's address book and notes are added to yours; where both have the same entry, yours stays
+fact: A coin that is frozen in the file is frozen on the phone too, even if you unfroze it after making that file
+fact: You can unfreeze it again
+fact: An older file does not hold wallets you added later, so make a new backup file after adding one
+fact: A file whose wallets are all on the phone already still brings back its frozen coins, notes and address book
+fact: This also works when the phone holds 100 wallets
+fact: The 25th word is never in any file or on any printed sheet
+fact: Clearing the app's data, or uninstalling the app, erases every wallet and the unlock (the PIN or password) from the phone
+fact: On Android that is Settings > Apps > SimplySats > Storage > Clear data (or Clear storage), or Uninstall
+fact: Only the words, or a backup file, bring a wallet back (for a level 2 wallet the file holds no words:
+fact: a 25th word is never in the file)
+fact: Android's own cloud backup and phone-to-phone transfer carry none of the app's data, by design (every domain is excluded in the manifest), so a new phone starts empty and is restored from the words or a backup file
+fact: ## Open your backup file without SimplySats The backup file is a standard age file, so you never need SimplySats to read it
+fact: Use the bundled tool (in the simplysats-decrypt folder, if you kept the choice ticked at export;
+fact: the same files are in the repository under app/src/main/assets/decrypt/) or any age v1 tool:
+fact: age -d -o backup.json simplysats-backup-2026-12-01.age Type the backup password
+fact: It is used in Unicode NFC form, which most keyboards already give
+fact: A 6-word phrase from the app is typed in lower case with one space between the words, exactly as shown
+fact: In backup.json, words are your BIP 39 words, has_passphrase says whether a 25th word is also needed (it is never in the file), path is m/44'/0'/0', and watch-only records hold an xpub instead of words
+fact: Level 2 and level 3 wallets never keep their words on the phone, so the backup file holds only their public key, never the words
+fact: A level 2 wallet comes back as level 2:
+fact: you spend by typing the words from your paper, as before
+fact: A level 3 wallet comes back watch-only:
+fact: you see its addresses and balance, and to spend you pair your offline signer again, because the pairing is not stored in the backup
+fact: Your coins are not moved either way
+fact: the decrypted backup.json holds your words
+fact: Anyone who reads it can spend your coins
+fact: Delete it when you are done, and never leave it in a cloud folder
+fact: ### The PDF sheets inside the file Every backup file also carries each wallet's standard sheet as a PDF (no words, so you can print it again from a computer), in the optional attachments list of backup.json
+fact: To write the PDFs out as files, from the folder that holds backup.json:
+fact: while IFS=$'\t' read -r n d;
+fact: done Any JSON viewer works too:
+fact: each entry has a name and its data as Base64
+fact: If you ticked "Include a printable words sheet" when you made the file, a kind:
+fact: "words" PDF is there as well
+fact: That PDF is as secret as the words:
+fact: it shows them, with the private key
+fact: level 1 needs Android 11 or newer)
+fact: It is published on the repository's release page (https://github.com/RexStarBSV/SimplySats/releases) as simplysats-universal.apk (phones:
+fact: one file for both arm64-v8a and armeabi-v7a) and simplysats-emulator-x86_64.apk (emulators only, not for phones)
+fact: The page lists each APK's SHA-256 and carries its release seal from the open Inkan seal standard (BRC-145)
+fact: Before you install, on a computer:
+fact: Download simplysats-universal.apk
+fact: Use the x86_64 file only inside an emulator
+fact: Compute its SHA-256 and compare it with the release page:
+fact: sha256sum <file>.apk - macOS:
+fact: shasum -a 256 <file>.apk - Windows:
+fact: certutil -hashfile <file>.apk SHA256 3
+fact: Compare the release seal's full ik1 code (ik1 and 64 more hex digits)
+fact: The release carries a sidecar (<apk>.inkan.json) and the seal image (<apk>.inkan.png)
+fact: The seal is computed from the SHA-256 of the APK
+fact: The picture and the shorter short_code in the sidecar are labels to recognise a file by, never a check:
+fact: they hold few bits, and someone who can grind a changed file could make one that matches
+fact: The SHA-256 (step 2) and the full code are the real check
+fact: An Inkan verifier recomputes the seal from the downloaded file:
+fact: the web verifier runs in a browser and needs no account
+fact: Check the signing certificate:
+fact: run apksigner verify --print-certs simplysats-universal.apk (apksigner is in the Android SDK build-tools folder, which is usually not on the PATH)
+fact: The line Signer #1 certificate SHA-256 digest must equal the line in releases/signing-certificate.sha256.txt in this repository at the release's tag
+fact: That file is the one value that is kept apart from the release page and does not change from one release to the next, so someone who can replace the files on the release page cannot also change it
+fact: If the file holds no value yet, no release has been signed with the key
+fact: Nobody from this project will ever ask for your recovery words, your keys or your PIN
+fact: After installing, More > About and licences shows the package name (it must be io.github.rexstarbsv.simplysats;
+fact: Android's App info does not show it), the version name and code, the installed app file's SHA-256, its seal code and seal, the signing certificate's SHA-256 and the source commit
+fact: A tampered app, or a copy of it, can lie about itself, so the strong check is the one on the computer, before you install
+fact: The app also warns, and refuses to create wallets, take words or keys, or spend, when it finds it runs inside a cloner or a virtual-space app (an existing wallet can still be shown, backed up and erased);
+fact: in another user space (a second user, a work profile, Secure Folder) it only says so and refuses nothing
+fact: A lookalike with another package name cannot be seen from inside (the app does not ask for the permission to list other apps), so only the checks above catch that
+fact: INTERNET (only used after you go online), CAMERA (scanning QR codes), ACCESS_NETWORK_STATE (a normal permission:
+fact: it lets the app ask the phone whether any network is connected, to tell "no network" from "Tor is blocked";
+fact: it reads nothing else and sends nothing) the fingerprint library's biometric permissions and io.github.rexstarbsv.simplysats.DYNAMIC_RECEIVER_NOT_EXPORTED_PERMISSION (a signature permission of the androidx.core library that guards the app's own receivers)
+fact: It also uses the normal permission HIDE_OVERLAY_WINDOWS (no prompt): on Android 12 and newer it asks the phone to hide other apps' overlay windows while SimplySats is open
+fact: The app also looks only for the two Tor Browser package names (a package query, not a permission) to tell whether Tor Browser is installed; it cannot see any other app
+fact: The release build fails on any other permission
+fact: A tagged tree cannot hold its own hashes
+fact: The seal picture and the short code are labels only;
+fact: the SHA-256 and the full code are the check
+fact: A format version is never redefined;
+fact: a change is a new version, and every release must still open every old one
+fact: The restore constants (m/44'/0'/0', chains 0 and 1, P2PKH, compressed keys, address version 0x00, gap limit 20) can never be changed
+fact: ## Differences from SimplyCash SimplyCash was a BSV wallet by Simply Cash Limited, published under the MIT licence
+fact: It had a short, clear shape:
+fact: one balance, one large receive QR, a small menu, and a cold wallet flow between two phones
+fact: Its last code change was on 2020-08-19 UTC (commit 773d541;
+fact: the source says version 0.0.99, its last tagged release is v0.0.98), more than six years ago, and its stack (Ionic 3, Angular 5, Cordova Android 8.1) can no longer ship on current Android
+fact: It also depended on its own sync server
+fact: SimplySats exists to give that shape a maintained, redesigned home for BSV cold storage
+fact: The screens, layout, navigation and flow are kept
+fact: SimplySats is written again in Kotlin, and no upstream source file, style sheet, image or string ships
+fact: SimplyCash (last release line 0.0.99)
+fact: Last code change 2020-08-19 UTC;
+fact: Ionic 3, Angular 5, Cordova (keys in a web view)
+fact: Native Kotlin and Jetpack Compose
+fact: the wallet's xpub was sent to it on connect
+fact: Public ElectrumX servers of different operators, over Tor;
+fact: the xpub never leaves the phone
+fact: Proven on the phone against checked block headers
+fact: Offline at every start, Tor by default
+fact: m/44'/145'/0', free-text path field, a non-standard derivation before 0.0.80
+fact: m/44'/0'/0' for life, no path field
+fact: Wallet made silently, could receive at once
+fact: Every word typed back before the first receive
+fact: Key taken straight from the password, no salt, no integrity check;
+fact: a constant key when protection was off
+fact: Argon2id plus the phone's secure hardware;
+fact: A second phone running the app
+fact: Paper (level 2) or a compatible offline signer (level 3)
+fact: No limit on unused addresses
+fact: Never more than 20 unused addresses past the last proven payment
+fact: An age file, readable on any computer
+fact: Sweep of WIF and BIP 38 (both kinds), proven coins only
+fact: Send and receive (handle@simply.cash)
+fact: Merchant (BIP 270) payments, contacts and notes, private key export, social sharing, clipboard quick-send, block explorer links on by default (an optional, off-by-default Open in explorer now exists
+fact: announcements and update prompts, notifications, the automatic fiat price feed (you can type your own rate instead), iOS
+fact: Your SimplyCash words do not open as a SimplySats wallet, because the path is different
+fact: Import from another wallet moves the coins instead:
+fact: it derives the old keys under both the standard and the pre-0.0.80 derivation, scans over Tor, shows what it found, and sweeps the BSV into your SimplySats wallet, by default as one transaction per old address, each to its own unused receive address, so the old addresses are never linked on the chain (or in one payment, if you choose)
+fact: ## Languages The app is in English, German, Spanish, French, Japanese, Portuguese, Russian and Chinese (Simplified)
+fact: The translations are new, and the app says so
+fact: The BIP 39 words of a new wallet are always English
+fact: ## Reporting a security issue Please report security issues privately, through GitHub's private vulnerability reporting on this repository (Security, then Report a vulnerability)
+fact: If you cannot use it, email SimplySats@protonmail.com (or the author at RexStarBSV@protonmail.com)
+fact: Do not open a public issue for a security problem
+fact: Include the version or commit, what you found and how to reproduce it
+fact: Never send your words, keys or a backup file that holds real coins
+fact: ## No warranty, and your responsibility SimplySats is free software provided as it is, with no warranty of any kind, as the MIT licence says
+fact: You are responsible for your recovery words, your password and your payments
+fact: Lost words cannot be recovered by anyone, and payments cannot be reversed
+fact: Check every address and amount before you send, keep the paper backup safe, test your restore with a small amount before you rely on it, and read what the app does not do in the security model
+fact: The app shows the same notice under More
+fact: Copyright (c) 2018 Simply Cash Limited Copyright (c) 2026 RexStarBSV - SimplyCash (MIT, Copyright (c) 2018 Simply Cash Limited):
+fact: SimplySats is a fork and redesign of it
+fact: Screen layout and flow based on the Simply Cash wallet
+fact: "Simply Cash" and "SimplyCash" are names of their owner, used here only to say where the design came from
+fact: No upstream brand art, app id or signing key is used
+fact: The open Inkan seal standard (BRC-145):
+fact: the Kotlin engine is vendored unchanged under inkan/ under the Apache License 2.0, with its LICENSE and NOTICE
+fact: Its conformance vectors are CC0
+fact: age v1.2.1 (filippo.io/age, BSD-3-Clause):
+fact: the bundled decryption tool, built from source, with its licence in app/src/main/assets/decrypt/AGE-LICENSE.txt and the licences of the Go code compiled into it in GO-LICENSES.txt
+fact: Arti (the Tor Project, MIT OR Apache-2.0) and every crate it links, each under its own licence;
+fact: the list and every text are in THIRD-PARTY-NOTICES, made from tor-shim/Cargo.lock by tools/third_party_notices.py
+fact: Bouncy Castle (MIT-style licence);
+fact: AndroidX, Jetpack Compose, CameraX, Kotlin, kotlinx.coroutines, ZXing (Apache-2.0);
+fact: desugar_jdk_libs (GPL-2.0 with the Classpath Exception);
+fact: libyuv inside CameraX (BSD-3-Clause)
+fact: The BIP 39 English word list, from python-mnemonic (MIT, Pavol Rusnak), and the nine other official BIP 39 word lists from bitcoin/bips (MIT), read only by the import from another wallet.
+fact: hbgnostic/simplycash-recovery (MIT):
+fact: the SimplyCash key layout, including the pre-0.0.80 derivation and the identity key at /2/0, was cross-checked against its write-up and code
+fact: No code of it is in SimplySats
+fact: The full list of third-party notices is in NOTICE, the licence texts are in THIRD-PARTY-NOTICES, and the app carries both files with LICENSE:
+fact: More > About and licences shows them when you tap the licence and library lines
+fact: keys and paths, headers, proofs and states, lookups and privacy, gap rules, spending, backup file format, level 3 wire format (switched off in this release), storage formats, gold vectors, building and releases, maintaining
+fact: A change that breaks one fails the build
+fact: Changing a gold file needs a dated decision there, or the build fails
+fact: a one-way import of coins from other wallets (SimplyCash, other BIP 39 words, Electrum and ElectrumSV, old Electrum 1.x)
+fact: Electrum and ElectrumSV words, one way.
+fact: Segwit and two-factor Electrum words are not read.
+fact: A phrase that fits two kinds of wallet is looked up both ways and you pick.
+fact: Other BIP 39 wallets, one way.
+fact: Their words at m/44'/0'/0', m/44'/236'/0', m/44'/145'/0' or a path you type, swept the same way.
+fact: Electrum and ElectrumSV seeds as a restored wallet: detected and explained, not opened (the import from another wallet sweeps their coins in)
+fact: Covering the screen with another app
+fact: SimplySats ignores every touch that arrives while another window covers it
+fact: Another app is drawing over SimplySats. Close it to continue.
+fact: On Android 12 and newer it also asks the phone to hide other apps' overlay windows
+fact: the normal permission HIDE_OVERLAY_WINDOWS, no prompt
+fact: Accessibility services are not overlays and are not affected.
+fact: On Android 7 to 11, where overlays cannot be hidden, a screen dimmer or blue-light filter app makes SimplySats ignore taps until that app is turned off.
+fact: Block explorer: off, and Tor Browser only.
+fact: the whole transaction id goes to the clipboard, marked private, and comes off it again after about two minutes
+fact: Open in explorer is off until you set your own explorer in the menu
+fact: It then hands the page to Tor Browser, and to no other browser
+fact: If Tor Browser is not installed, nothing opens and the address is shown to copy.
+fact: the app checks that the installed Tor Browser is signed with the Tor Project's certificate
+fact: Nothing contacts an explorer unless you turned it on and tapped.
+fact: One app lock (PIN or password) covers every wallet on the phone.
+fact: A wallet's optional 25th word and the password of each backup file are separate secrets of their own.
+fact: a PIN of 10 or more digits or a password of 8 or more characters
+fact: A shorter lock from an older version still opens the app, then the app asks for a new one before going on (the wallet data is untouched).
+fact: the first 4 tries are free, then the wait doubles from 1 second up to 5 minutes
+fact: Nothing is ever wiped.
+fact: The app also locks itself when it sits in front, unlocked, for 5 minutes without a touch or a key press.
+fact: Menu > Auto-lock sets it to 1, 2, 5, 10 or 15 minutes; there is no "never".
+fact: A moving QR code or a running scan does not count as use
+fact: a payment being sent or a backup file being written finishes before the lock, for at most 5 more minutes
+fact: Scan screens on a phone with a flash have a light button for reading a code in the dark.
+fact: It goes off when you leave the screen, when the app goes to the background and when it locks.
+fact: The camera size follows the largest code a screen can receive. Animated and Home scans start small and step up if nothing reads, and a steady 30 frames a second is requested.
+fact: A frame that does not read is tried again turned 90 degrees
+fact: Battery saver slows the camera: turn it off while scanning a moving code.
+fact: the scan and code screens show a one-line hint with a button that opens the phone's battery saver settings
+fact: An address seal is drawn at least 48 dp tall beside an address and 96 dp tall on the review of a send or a sweep
+fact: Everything the app copies (an address, an xpub, a transaction id, a link) is marked private and comes off the clipboard after about two minutes.
+fact: While a restore or import check is unfinished (running, cancelled, failed or deferred), no receive address is shown
+fact: Check again on Home starts the check again.
+fact: Import from another wallet
+fact: From wallet import, part 3 of 50
+fact: The Electrum 1.x word list (1626 words, MIT, Copyright (C) 2011 thomasv@gitorious)
+fact: Theme: every install starts in Dark
+fact: The menu, then Theme, offers Follow the phone, Light and Dark, and the app remembers your choice
+fact: Android has a phone-wide dark theme only from Android 10, so on Android 7, 8 and 9 Follow the phone always shows the light theme
+fact: Clearing the app's data resets the choice to Dark
+fact: Copy and paste: a long press copies a seal code (the full code), a shown address (the full address), a PayMail name or the code of a payment request (the payment link)
+fact: A long press on an enlarged seal offers Copy code, Share image and Save image, a PNG named by the short code with no metadata
+fact: Paste works in the public fields (xpub, Inkan Checker, address book, PayMail, send address and amounts) and is blocked in recovery words, private keys and passwords
+fact: A BSV amount with more than 8 decimal places is refused
+fact: A point is the decimal mark; a comma only groups thousands (1,000) and any other comma is refused

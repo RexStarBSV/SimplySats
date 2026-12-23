@@ -1,7 +1,7 @@
 # <img src="docs/icon.png" width="36" alt=""> SimplySats
 
-> **Beta.** SimplySats 0.1.0-rc3 is a release candidate for testing. Use small amounts only, keep your recovery words on
-> paper, and try a restore before you trust it with more. [Release notes](docs/release-notes/0.1.0-rc3.md).
+> **Beta.** SimplySats 0.1.0-rc4 is a release candidate for testing. Use small amounts only, keep your recovery words on
+> paper, and try a restore before you trust it with more. [Release notes](docs/release-notes/0.1.0-rc4.md).
 >
 > **Already running an earlier version? Install the new APK OVER the old app and tap Update. Do NOT uninstall it first,
 > and do NOT clear its data: either one erases every wallet on the phone, and only your recovery words bring them back.**
@@ -32,6 +32,7 @@ Free, open source under the MIT licence, BSV only. By RexStarBSV.
 
 - [What SimplySats is, and what it is not](#what-simplysats-is-and-what-it-is-not)
 - [BRC standards used](#brc-standards-used)
+- [Works with other wallets](#works-with-other-wallets)
 - [The three cold levels](#the-three-cold-levels)
 - [What the phone verifies, and what it trusts](#what-the-phone-verifies-and-what-it-trusts)
 - [Privacy](#privacy)
@@ -58,7 +59,7 @@ Free, open source under the MIT licence, BSV only. By RexStarBSV.
 - one derivation path for life, `m/44'/0'/0'`, so any BIP 39 tool that takes a custom path can open your coins
   without SimplySats;
 - a backup check before the first receive: you type every word back, and no address appears until they match;
-- sweeps of old paper keys (WIF and BIP 38) and a one-way import of coins from a SimplyCash wallet;
+- sweeps of old paper keys (WIF and BIP 38) and a one-way import of coins from other wallets (SimplyCash, other BIP 39 words, Electrum and ElectrumSV, old Electrum 1.x);
 - PayMail send;
 - an optional rate you type yourself, shown as a second figure beside your amounts (display only; SimplySats never looks up a price);
 - an encrypted backup file in the open [age](https://age-encryption.org) format, which any computer opens with the
@@ -69,7 +70,7 @@ Free, open source under the MIT licence, BSV only. By RexStarBSV.
 - a wallet for tokens or ordinals (outputs of 1 satoshi are never spent, so an ordinal sent to you is not burned as a fee);
 - a BRC-100 app wallet: it connects to no apps;
 - a PayMail receiver: it has no handle;
-- a hardware wallet: an old phone in flight mode is not one;
+- a hardware wallet: a phone kept offline has no secure chip;
 - a BCH or BTC wallet. SimplySats supports BSV only: no other networks, address formats, balances, scans or sweeps.
 
 There are no accounts, no email, no analytics, no crash reporter, no announcement or update call, no fee and no paid
@@ -96,6 +97,30 @@ PayMail against real hosts: on 2026-12-06 a one-off, opt-in probe ran the produc
 
 Not supported, although the specifications exist: BRC-100 (the app wallet interface, see above), BRC-95 (Atomic BEEF: payments are sent as plain BEEF) and BRC-30 (extended format, removed from the code).
 
+## Works with other wallets
+
+What is known to work, each with where it is described. Nothing here names a particular wallet as able to open SimplySats words: that is claimed only after a hands-on test.
+
+- **Any BIP 39 tool that takes a custom path.** Your words, the path `m/44'/0'/0'`, ordinary P2PKH addresses, a look-ahead of 20 unused addresses. SimplySats does not search other paths. See [Importing a wallet from its words](docs/guide/importing-a-wallet.md) and [Keys, derivation and paths](docs/reference/keys-and-paths.md).
+- **SimplyCash, one way.** Its coins move into a SimplySats wallet, with both of its derivations scanned. See [Import from another wallet](docs/guide/import-from-another-wallet.md).
+- **Electrum and ElectrumSV words, one way.** Words of the standard kind (Electrum 2 and later, ElectrumSV), with their seed extension if they have one, and the old Electrum 1.x words, are read by More > Import from another wallet, and their coins are swept into a SimplySats wallet. Segwit and two-factor Electrum words are not read. A phrase that fits two kinds of wallet is looked up both ways and you pick. See [Import from another wallet](docs/guide/import-from-another-wallet.md#electrum-and-electrumsv-words).
+- **Other BIP 39 wallets, one way.** Their words at `m/44'/0'/0'`, `m/44'/236'/0'`, `m/44'/145'/0'` or a path you type, swept the same way.
+- **Paper keys from any wallet.** A sweep reads WIF keys (compressed or not) and BIP 38 keys (both kinds). See [Sweep a paper key](docs/guide/sweep.md).
+- **PayMail, sending only.** Payment destinations (BRC-28) and BEEF payments (BRC-70), checked against four public hosts on 2026-12-06 with no payment sent (see BRC standards used above). Receiving by PayMail is not supported. See [Sending](docs/guide/sending.md).
+- **`bitcoin:` links and QR codes (BIP 21).** They open Send with the address and amount filled in. See [Sending](docs/guide/sending.md).
+- **An offline signer.** Any offline signer that speaks the cold-signer wire format, carried by animated QR (BRC-225). Level 3 is switched off in release builds. See the [wire format](docs/reference/signer-wire-format.md) and the [offline signer guide](docs/guide/offline-signer.md).
+- **Watch-only.** The paper sheet carries an xpub QR that other watch tools can read, and SimplySats can watch any account xpub. See [Backups](docs/guide/backups.md) and [Restore](docs/guide/restore.md#watch-a-wallet).
+- **Public ElectrumX servers.** Protocol 1.4, over Tor. See [Network and privacy](docs/guide/network.md).
+- **Inkan seals (BRC-145).** Any Inkan checker can verify the seals SimplySats draws. See [Inkan Checker](docs/guide/inkan-checker.md).
+
+Known not to work:
+
+- Electrum and ElectrumSV seeds as a restored wallet: detected and explained, not opened (the import from another wallet sweeps their coins in).
+- BRC-100 apps.
+- Other address types or paths, for example BIP 84.
+- Receiving by PayMail.
+- Atomic BEEF (BRC-95).
+
 ## The three cold levels
 
 You pick a level for each wallet when you make it. The app names the level of the wallet on screen.
@@ -104,14 +129,13 @@ You pick a level for each wallet when you make it. The app names the level of th
 |---|---|---|
 | **1. Phone** | On the phone, sealed under your PIN or password and the phone's secure hardware. Words on paper. | Not cold. Anyone who takes over this phone can spend. Simplest to use. Needs Android 11 or newer and a strong lock: a password of 8 or more characters or a PIN of 10 or more digits. |
 | **2. Paper** | On paper. The words are made on the phone, shown once and typed back for the backup check, then the phone keeps only the public account key (xpub). | This phone cannot spend. To spend you type your words, with every radio off, for one payment. |
-| **3. Offline signer** | On a separate offline device running a compatible offline signer. The phone keeps the xpub. | Spends are signed on your offline device. An old phone in flight mode is not a hardware wallet. Payments go back and forth by animated QR code. |
+| **3. Offline signer** | On a separate offline device running a compatible offline signer. The phone keeps the xpub. | Spends are signed on your offline device. A phone kept offline keeps your words away from the internet, but it has no secure chip like a dedicated hardware wallet. Payments go back and forth by animated QR code. |
 
 Level 3 is switched off for now: release builds show the choice greyed out and disabled with "Not available yet". Its
 documentation stays in this repository so it can be audited alongside its code: see the
 [offline signer guide](docs/guide/offline-signer.md) and the [level 3 wire format](docs/reference/signer-wire-format.md).
 
-Levels 2 and 3 work on Android 7.0 and newer. Level 1 is refused on Android 10 and older, because those phones no
-longer get security updates. See [Choosing a level](docs/guide/getting-started.md#choosing-a-level).
+Levels 2 and 3 work on Android 7.0 and newer. Level 1 keeps spendable keys on the phone, so it needs the stronger key protection in Android 11 and newer. Older versions lack it, and older phones often lack a secure chip. On a phone with Android 10 or older the app says so when you make or restore a wallet: level 1 is greyed out and level 2 is already chosen. A backup file made on a newer phone still opens there, and its level 2 and watch-only wallets restore; its level 1 wallets are left out, and each can be restored at level 2 by typing its words from paper. See [Choosing a level](docs/guide/getting-started.md#choosing-a-level).
 
 ## What the phone verifies, and what it trusts
 
@@ -140,6 +164,25 @@ longer get security updates. See [Choosing a level](docs/guide/getting-started.m
 The full list of what the app defends against, and what it cannot, is in the
 [security model](docs/guide/security-model.md).
 
+### Covering the screen with another app
+
+Some apps can draw over other apps, and a hostile one could try to make you tap something other than what you see.
+SimplySats ignores every touch that arrives while another window covers it, and says so: "Another app is drawing over
+SimplySats. Close it to continue." On Android 12 and newer it also asks the phone to hide other apps' overlay windows
+while SimplySats is open (the normal permission HIDE_OVERLAY_WINDOWS, no prompt), so screen dimmers, blue-light filters
+and chat bubbles disappear while you use it and return when you leave. Accessibility services are not overlays and are
+not affected. On Android 7 to 11, where overlays cannot be hidden, a screen dimmer or blue-light filter app makes
+SimplySats ignore taps until that app is turned off. See the [security model](docs/guide/security-model.md#another-app-drawing-over-the-screen).
+
+### Scanning, copying and the receive hold
+
+- **Light.** Scan screens on a phone with a flash have a light button for reading a code in the dark. It goes off when you leave the screen, when the app goes to the background and when it locks.
+- **Speed.** The camera size follows the largest code a screen can receive. Animated and Home scans start small and step up if nothing reads, and a steady 30 frames a second is requested. A frame that does not read is tried again turned 90 degrees, and every code the app shows is first checked with the scanner's own reader and drawn again if it would not read.
+- **Battery saver.** Battery saver slows the camera: turn it off while scanning a moving code. When it is on, the scan and code screens show a one-line hint with a button that opens the phone's battery saver settings.
+- **Seals.** An address seal is drawn at least 48 dp tall beside an address and 96 dp tall on the review of a send or a sweep, so it can be compared with the paper.
+- **Clipboard.** Everything the app copies (an address, an xpub, a transaction id, a link) is marked private and comes off the clipboard after about two minutes.
+- **Receive hold.** While a restore or import check is unfinished (running, cancelled, failed or deferred), no receive address is shown on Home, in the receive list, on a backup or print sheet, or as a sweep or own-wallet destination. **Check again** on Home starts the check again.
+
 ## Privacy
 
 - **Offline at every start.** Each launch is offline: no Tor, no network at all. The last proven balance shows with its
@@ -152,6 +195,15 @@ The full list of what the app defends against, and what it cannot, is in the
 - **Spreading.** Each address is assigned to one operator by a keyed hash, so in routine use no single operator sees
   the whole wallet. Each operator's share is cut into small batches, each on its own Tor circuit. Broadcasts, header
   downloads, sweeps and PayMail use circuits of their own.
+- **Block explorer: off, and Tor Browser only.** On a payment you can always **Copy full ID**: the whole transaction id goes
+  to the clipboard, marked private, and comes off it again after about two minutes. **Open in explorer** is off until you
+  set your own explorer in the menu (**Block explorer**: an address such as `https://whatsonchain.com/tx/` (the app adds the transaction ID), `https://`, or `http://` for a
+  `.onion` address). It then hands the page to Tor Browser, and to no other browser, because the app's own Tor cannot
+  carry another app's page. If Tor Browser is not installed, nothing opens and the address is shown to copy. The explorer
+  learns which transaction you looked at and that you care about it; it can link several lookups in one Tor Browser
+  session (use New Identity between lookups), and a lookup soon after a payment suggests you sent or received it. Before it hands the link over, the app checks that the installed Tor Browser is signed with the Tor Project's certificate
+  (pinned in the app; see [Block explorer](docs/guide/network.md#block-explorer-off-by-default)). If that cannot be confirmed, nothing opens and the address is shown to copy. Nothing contacts an explorer unless you turned it on
+  and tapped.
 - **No logs that matter.** Logs hold no key, word, address or amount. A transaction id is cut to 8 characters, and error texts are kept as the system gives them.
 
 What each party learns:
@@ -188,8 +240,10 @@ Extra copies, all optional:
 - **The paper backup sheet.** Printed from the app. It holds everything except the words: numbered empty boxes to
   write them in by hand, the wallet seal and code, the path, the word count, whether a 25th word is used (never the
   word itself), and a watch-only card with the xpub QR. A receive card with an address QR can be added. **Save as PDF**
-  writes the same sheet as a file with no metadata (each save gets a fresh Print ID and page seals). Printing the words themselves is an opt-in with a typed
-  confirmation, and is never written as a plain PDF.
+  writes the same sheet as a file (each save gets a fresh Print ID and page seals). Printing the words themselves is an opt-in with a typed
+  confirmation. The app never saves a page showing your words as an ordinary PDF file that anyone could open; such a
+  page is kept only inside the encrypted backup file. Every PDF the app does save carries no metadata: no date, no
+  device, no name or other identifying information.
 - **The encrypted backup file.** More > Backup file writes your wallets into one file in the open age format, locked
   with a separate backup password (12 or more characters, or a 6-word phrase the app makes). The app writes it, reads it
   back and checks every wallet before it says it is done. The file also carries each wallet's backup sheet as a PDF.
@@ -197,6 +251,13 @@ Extra copies, all optional:
   the age tool for Windows, Linux and macOS, its licence, a short how-to and the hashes, and checks every file it wrote.
 - **Test backup file** opens a file and shows each wallet with its seal, changing nothing. Setup offers
   **Restore from backup file**.
+- **Restoring a file only adds wallets.** It never replaces or erases a wallet that is already on the phone. A wallet
+  of the file that is already here is skipped and keeps its name and level. A different wallet is added next to the
+  ones you have, up to 100 wallets on one phone. The file's address book and notes are added to yours; where both have
+  the same entry, yours stays. A coin that is frozen in the file is frozen on the phone too, even if you unfroze it
+  after making that file. You can unfreeze it again. An older file does not hold wallets you added later, so make a
+  new backup file after adding one. A file whose wallets are all on the phone already still brings back its frozen coins,
+  notes and address book: tick nothing and press Restore. This also works when the phone holds 100 wallets.
 
 The 25th word is never in any file or on any printed sheet. See [Backups](docs/guide/backups.md).
 
@@ -219,8 +280,11 @@ age -d -o backup.json simplysats-backup-2026-12-01.age
 Type the backup password. It is used in Unicode NFC form, which most keyboards already give. A 6-word phrase from the app
 is typed in lower case with one space between the words, exactly as shown. In `backup.json`, `words`
 are your BIP 39 words, `has_passphrase` says whether a 25th word is also needed (it is never in the file), `path` is
-`m/44'/0'/0'`, and watch-only records hold an `xpub` instead of words. Level 2 and level 3 wallets hold no words on the
-phone, so their records hold the xpub and no words: a level 2 record restores as level 2 (you spend from paper), a level 3 record restores for watching only.
+`m/44'/0'/0'`, and watch-only records hold an `xpub` instead of words. Level 2 and level 3 wallets never keep their words on the phone,
+so the backup file holds only their public key, never the words. A level 2 wallet comes back as level 2: you spend by
+typing the words from your paper, as before. A level 3 wallet comes back watch-only: you see its addresses and balance,
+and to spend you pair your offline signer again, because the pairing is not stored in the backup. Your coins are not
+moved either way.
 
 **Warning: the decrypted `backup.json` holds your words. Anyone who reads it can spend your coins. Delete it when you
 are done, and never leave it in a cloud folder.**
@@ -269,6 +333,15 @@ Before you install, on a computer:
 
 Nobody from this project will ever ask for your recovery words, your keys or your PIN.
 
+One app lock (PIN or password) covers every wallet on the phone. A wallet's optional 25th word and the password of
+each backup file are separate secrets of their own.
+
+The lock: one rule for every wallet, watch-only included: a PIN of 10 or more digits or a password of 8 or more characters. A shorter lock from an
+older version still opens the app, then the app asks for a new one before going on (the wallet data is untouched). Wrong PIN or password: the first 4 tries are free, then the wait doubles from 1 second up to 5 minutes. Nothing is
+ever wiped. The full table is in the [security model](docs/guide/security-model.md#wrong-pin-or-password).
+
+The app also locks itself when it sits in front, unlocked, for 5 minutes without a touch or a key press. Menu > Auto-lock sets it to 1, 2, 5, 10 or 15 minutes; there is no "never". A moving QR code or a running scan does not count as use, and a payment being sent or a backup file being written finishes before the lock, for at most 5 more minutes ([details](docs/guide/security-model.md#when-the-app-locks-itself)).
+
 After installing, More > About and licences shows the package name (it must be
 `io.github.rexstarbsv.simplysats`; Android's App info does not show it), the version name and code, the
 installed app file's SHA-256, its seal code and seal, the signing certificate's SHA-256 and the source commit. A tampered
@@ -280,11 +353,11 @@ from inside (the app does not ask for the permission to list other apps), so onl
 
 Permissions: `INTERNET` (only used after you go online), `CAMERA` (scanning QR codes), `ACCESS_NETWORK_STATE` (a normal permission:
 it lets the app ask the phone whether any network is connected, to tell "no network" from "Tor is blocked"; it reads nothing else
-and sends nothing) the fingerprint library's biometric permissions and `io.github.rexstarbsv.simplysats.DYNAMIC_RECEIVER_NOT_EXPORTED_PERMISSION` (a signature permission of the androidx.core library that guards the app's own receivers). The release build fails on any other permission.
+and sends nothing) the fingerprint library's biometric permissions and `io.github.rexstarbsv.simplysats.DYNAMIC_RECEIVER_NOT_EXPORTED_PERMISSION` (a signature permission of the androidx.core library that guards the app's own receivers). It also uses the normal permission `HIDE_OVERLAY_WINDOWS` (no prompt): on Android 12 and newer it asks the phone to hide other apps' overlay windows while SimplySats is open. The app also looks only for the two Tor Browser package names (a package query, not a permission) to tell whether Tor Browser is installed; it cannot see any other app. The release build fails on any other permission.
 
 A step-by-step guide for non-technical readers: [Installing SimplySats](docs/guide/install.md). When a new beta arrives: [Updating and migrating](docs/guide/updating.md).
 
-Release notes for the current candidate: [0.1.0-rc3](docs/release-notes/0.1.0-rc3.md).
+Release notes for the current candidate: [0.1.0-rc4](docs/release-notes/0.1.0-rc4.md).
 
 ### Latest release
 
@@ -364,29 +437,36 @@ ships.
 | Encrypted backup | None | An age file, readable on any computer |
 | Paper keys | Sweep | Sweep of WIF and BIP 38 (both kinds), proven coins only |
 | PayMail | Send and receive (`handle@simply.cash`) | Send only, no handle |
-| Removed | | Merchant (BIP 270) payments, contacts and notes, private key export, social sharing, clipboard quick-send, block explorer links, announcements and update prompts, notifications, the automatic fiat price feed (you can type your own rate instead), iOS |
+| Removed | | Merchant (BIP 270) payments, contacts and notes, private key export, social sharing, clipboard quick-send, block explorer links on by default (an optional, off-by-default Open in explorer now exists, see Privacy), announcements and update prompts, notifications, the automatic fiat price feed (you can type your own rate instead), iOS |
 
-Your SimplyCash words do not open as a SimplySats wallet, because the path is different. **Import from SimplyCash**
+Your SimplyCash words do not open as a SimplySats wallet, because the path is different. **Import from another wallet**
 moves the coins instead: it derives the old keys under both the standard and the pre-0.0.80 derivation, scans over Tor,
-shows what it found, and sweeps the BSV into your SimplySats wallet. See
-[Import from SimplyCash](docs/guide/import-from-simplycash.md).
+shows what it found, and sweeps the BSV into your SimplySats wallet, by default as one transaction per old address, each to its own unused receive address, so the old addresses are never linked on the chain (or in one payment, if you choose). See
+[Import from another wallet](docs/guide/import-from-another-wallet.md).
 
 ## Screens
 
-Pictures are from the 0.1.0-rc3 app on an emulator sized like a Galaxy Note20 Ultra (1080 by 2400 pixels), in dark mode, with sample data. The app also has a light theme. Three of them show the printed paper pages (the backup sheet and the two cards).
+Pictures are from the 0.1.0-rc4 app on an emulator with a Pixel 6 profile (1080 by 2400 pixels), in dark mode, with sample data. The app also has a light theme. Three of them show the printed paper pages (the backup sheet and the two cards).
 
 <table>
-<tr><td valign="top" width="33%"><img src="docs/screens/01-home.png" width="220" alt="Home"><br><b>Home</b><br>The proven balance, the amount that is reported but not yet proven, and your receive address as a QR code. The seal under the code lets you compare the address with the one on paper. Press and hold to scan.</td><td valign="top" width="33%"><img src="docs/screens/02-set-up.png" width="220" alt="Set up a wallet"><br><b>Set up a wallet</b><br>Five ways to begin: a new wallet, restore from words, import from SimplyCash, restore from a backup file, or watch a wallet from its public key. Nothing can receive money until the backup is proven.</td><td valign="top" width="33%"><img src="docs/screens/03-your-words.png" width="220" alt="Your words"><br><b>Your words</b><br>The 24 words of a new wallet are shown once, with the path line and a seal. You write them on paper. On a real phone this screen blocks screenshots; this picture uses sample words.</td></tr>
-<tr><td valign="top" width="33%"><img src="docs/screens/04-prove-the-backup.png" width="220" alt="Prove the backup"><br><b>Prove the backup</b><br>You type every word back from your paper, in order, before the wallet opens.</td><td valign="top" width="33%"><img src="docs/screens/05-request-an-amount.png" width="220" alt="Request an amount"><br><b>Request an amount</b><br>Puts an amount into the QR code so the payer does not have to type it.</td><td valign="top" width="33%"><img src="docs/screens/06-check-this-payment.png" width="220" alt="Check this payment"><br><b>Check this payment</b><br>Before anything is signed: who gets paid, the fee, where the change goes and the total leaving the wallet.</td></tr>
-<tr><td valign="top" width="33%"><img src="docs/screens/07-history.png" width="220" alt="History"><br><b>History</b><br>Every payment with its date and amount, marked Proven or Reported.</td><td valign="top" width="33%"><img src="docs/screens/08-network.png" width="220" alt="Network"><br><b>Network</b><br>Tor is on by default. Connect without Tor is off at every start. You also choose how many independent sources must check your coins.</td><td valign="top" width="33%"><img src="docs/screens/09-sweep.png" width="220" alt="Sweep"><br><b>Sweep</b><br>Moves the coins of an old paper key into this wallet. Shows what was found, what is listed but not swept and the fee. Warns when the paper key was typed into an online phone.</td></tr>
+<tr><td valign="top" width="33%"><img src="docs/screens/01-home.png" width="220" alt="Home"><br><b>Home</b><br>The proven balance, the amount that is reported but not yet proven, and your receive address as a QR code. The seal under the code lets you compare the address with the one on paper. Press and hold to scan.</td><td valign="top" width="33%"><img src="docs/screens/02-set-up.png" width="220" alt="Set up a wallet"><br><b>Set up a wallet</b><br>Five ways to begin: a new wallet, restore from words, import from another wallet, restore from a backup file, or watch a wallet from its public key. Nothing can receive money until the backup is proven.</td><td valign="top" width="33%"><img src="docs/screens/03-your-words.png" width="220" alt="Your words"><br><b>Your words</b><br>The 24 words of a new wallet are shown once, with the path line and a seal. You write them on paper. On a real phone this screen blocks screenshots; this picture uses sample words.</td></tr>
+<tr><td valign="top" width="33%"><img src="docs/screens/04-prove-the-backup.png" width="220" alt="Prove the backup"><br><b>Prove the backup</b><br>You type every word back from your paper, in order, before the wallet opens.</td><td valign="top" width="33%"><img src="docs/screens/05-request-an-amount.png" width="220" alt="Request an amount"><br><b>Request an amount</b><br>Puts an amount into the QR code so the payer does not have to type it, or, with Receive any amount ticked, shows a plain address code with no amount.</td><td valign="top" width="33%"><img src="docs/screens/06-check-this-payment.png" width="220" alt="Check this payment"><br><b>Check this payment</b><br>Before anything is signed: who gets paid, the fee, where the change goes and the total leaving the wallet.</td></tr>
+<tr><td valign="top" width="33%"><img src="docs/screens/07-history.png" width="220" alt="History"><br><b>History</b><br>Every payment with its date and amount, marked Proven or Reported.</td><td valign="top" width="33%"><img src="docs/screens/08-network.png" width="220" alt="Network"><br><b>Network</b><br>Tor is on by default. Connect without Tor is off at every start. You also choose how many independent sources must check your coins.</td><td valign="top" width="33%"><img src="docs/screens/09-sweep.png" width="220" alt="Sweep"><br><b>Sweep</b><br>Moves the coins of an old paper key into this wallet. Shows what was found, what is listed but not swept and the fee, and lets you choose Keep apart or One payment. Warns when the paper key was typed into an online phone.</td></tr>
 <tr><td valign="top" width="33%"><img src="docs/screens/10-restore-from-words.png" width="220" alt="Restore from words"><br><b>Restore from words</b><br>Type the words of a wallet you already have, and pick its level and its number of words.</td><td valign="top" width="33%"><img src="docs/screens/11-backup-wallet.png" width="220" alt="Backup wallet"><br><b>Backup wallet</b><br>The path line, the wallet seal and its picture, the words of a level 1 wallet, and the buttons to print or save the backup sheet.</td><td valign="top" width="33%"><img src="docs/screens/12-print-backup-sheet.png" width="220" alt="Print backup sheet"><br><b>Print backup sheet</b><br>A sheet with empty boxes for your words and a watch-only card with a receive code. Save it as a PDF that holds no words and no private key.</td></tr>
-<tr><td valign="top" width="33%"><img src="docs/screens/13-backup-file.png" width="220" alt="Backup file"><br><b>Backup file</b><br>A second copy of your wallets, locked with a backup password, as an age file you can open on any computer.</td><td valign="top" width="33%"><img src="docs/screens/14-change-cold-level.png" width="220" alt="Change cold level"><br><b>Change cold level</b><br>Moves a wallet to a colder level without moving coins or changing addresses.</td><td valign="top" width="33%"><img src="docs/screens/15-unlock.png" width="220" alt="Unlock"><br><b>Unlock</b><br>Your PIN or password. Each wrong try waits longer than the one before.</td></tr>
+<tr><td valign="top" width="33%"><img src="docs/screens/13-backup-file.png" width="220" alt="Backup file"><br><b>Backup file</b><br>A second copy of your wallets, locked with a backup password, as an age file you can open on any computer.</td><td valign="top" width="33%"><img src="docs/screens/14-change-cold-level.png" width="220" alt="Change cold level"><br><b>Change cold level</b><br>Moves a wallet to a colder level without moving coins or changing addresses.</td><td valign="top" width="33%"><img src="docs/screens/15-unlock.png" width="220" alt="Unlock"><br><b>Unlock</b><br>Your PIN or password. The first 4 wrong tries are free, then each wrong try waits longer than the one before.</td></tr>
 <tr><td valign="top" width="33%"><img src="docs/screens/16-about.png" width="220" alt="About and licences"><br><b>About and licences</b><br>The app's package name, version, signing certificate and file fingerprints and its own Inkan seal, to compare with the release page. A copy of the app cannot vouch for itself, so the check that matters is the APK before you install it. This picture is from a test build, so its values differ from a release.</td><td valign="top" width="33%"><img src="docs/screens/17-inkan-checker.png" width="220" alt="Inkan Checker"><br><b>Inkan Checker</b><br>Type a kind and some data, or a Print ID and page number, and see the seal and code as you type, to compare with a seal on paper or on another screen.</td><td valign="top" width="33%"><img src="docs/screens/18-paper-backup-sheet.png" width="220" alt="Paper backup sheet"><br><b>Paper backup sheet</b><br>The sheet you write your words on: empty boxes, the path line, the wallet seal, a small label under each seal saying its kind and what it covers, and at the foot a Print ID, the page number and a page seal.</td></tr>
 <tr><td valign="top" width="33%"><img src="docs/screens/19-paper-watch-card.png" width="220" alt="Watch-only card"><br><b>Watch-only card</b><br>The card to keep with the sheet. It lets a phone watch the wallet and compare its seal; it cannot spend.</td><td valign="top" width="33%"><img src="docs/screens/20-paper-receive-card.png" width="220" alt="Receive card"><br><b>Receive card</b><br>A card with the full address to hand to a payer, so its address seal can be recreated from the paper. Its Print ID and page seal never carry the wallet seal.</td></tr>
 <tr><td valign="top" width="33%"><img src="docs/screens/21-show-to-payer.png" width="220" alt="Show to payer"><br><b>Show to payer</b><br>After you request an amount, a full-screen view you turn to the payer: the amount and the QR code only, in a green frame with a soft ripple. Your balance, wallet name, seals and route are not shown. Double-tap to close.</td></tr>
+<tr><td valign="top" width="33%"><img src="docs/screens/22-request-any-amount.png" width="220" alt="Receive any amount"><br><b>Receive any amount</b><br>The Request an amount window with Receive any amount ticked. Nothing is asked for, and the payer chooses the amount.</td><td valign="top" width="33%"><img src="docs/screens/23-pay-me-any-amount.png" width="220" alt="Pay me, any amount"><br><b>Pay me, any amount</b><br>The full-screen view for a request with no amount: a plain address code in the green frame, and nothing that identifies you. Double-tap to close.</td><td valign="top" width="33%"><img src="docs/screens/24-restore-gap-notice.png" width="220" alt="Restore gap notice"><br><b>Restore gap notice</b><br>When a restore could miss coins because of a run of unused addresses, Home says how many more addresses are left before that point.</td></tr>
+<tr><td valign="top" width="33%"><img src="docs/screens/25-sweep-keep-apart-review.png" width="220" alt="Keep apart review"><br><b>Keep apart review</b><br>With Keep apart chosen, each old address is swept in its own transaction. The review lists the fee of both choices, then each transaction with its amount, its fee and the fresh address and seal it pays. Nothing on the chain links the old addresses together.</td><td valign="top" width="33%"><img src="docs/screens/26-sweep-partly-sent.png" width="220" alt="Partly sent sweep"><br><b>Partly sent sweep</b><br>When only some transactions of a sweep went out, this says how many, and why each of the others did not. Send again is offered only where it can help. The paper or the words stay safe until every transaction is settled.</td><td valign="top" width="33%"><img src="docs/screens/27-home-waiting-for-sweep.png" width="220" alt="Home waiting for a sweep"><br><b>Home waiting for a sweep</b><br>While a sweep is not yet confirmed, Home shows no receive address, so that nobody who pays you can be linked to the coins you moved.</td></tr>
+<tr><td valign="top" width="33%"><img src="docs/screens/28-history-automatic-notes.png" width="220" alt="History notes"><br><b>Automatic History notes</b><br>Payments made by a sweep or an import carry a note of their own, such as From paper key or From wallet import, part 3 of 50. A note you write is never replaced.</td><td valign="top" width="33%"><img src="docs/screens/29-send-my-wallets.png" width="220" alt="Send to my wallets"><br><b>Send to my wallets</b><br>Send can pick another wallet of this app from a list, so the address never passes through the clipboard. The review names the wallet and shows its seal.</td></tr>
 </table>
 
-A standalone Inkan Checker app, for checking seals without a wallet, is planned for the Inkan repository at <https://github.com/RexStarBSV/Inkan>. It is not available yet; the checker in this app and the Inkan web verifier do the same job today.
+To check seals without a wallet, use the [Inkan web verifier](https://rexstarbsv.github.io/Inkan/web/inkan-verify.html).
+
+Theme: every install starts in Dark. The menu, then Theme, offers Follow the phone, Light and Dark, and the app remembers your choice. Android has a phone-wide dark theme only from Android 10, so on Android 7, 8 and 9 Follow the phone always shows the light theme. Clearing the app's data resets the choice to Dark.
+
+Copy and paste: a long press copies a seal code (the full code), a shown address (the full address), a PayMail name or the code of a payment request (the payment link). A long press on an enlarged seal offers Copy code, Share image and Save image, a PNG named by the short code with no metadata. Paste works in the public fields (xpub, Inkan Checker, address book, PayMail, send address and amounts) and is blocked in recovery words, private keys and passwords. A BSV amount with more than 8 decimal places is refused. A point is the decimal mark; a comma only groups thousands (1,000) and any other comma is refused.
 
 ## Languages
 
@@ -433,7 +513,8 @@ Copyright (c) 2026 RexStarBSV
 - **Bouncy Castle** (MIT-style licence); **AndroidX, Jetpack Compose, CameraX, Kotlin, kotlinx.coroutines, ZXing**
   (Apache-2.0); **desugar_jdk_libs** (GPL-2.0 with the Classpath Exception); **libyuv** inside CameraX (BSD-3-Clause).
 - **The BIP 39 English word list**, from python-mnemonic (MIT, Pavol Rusnak), and **the nine other official BIP 39 word
-  lists** from bitcoin/bips (MIT), read only by the SimplyCash import.
+  lists** from bitcoin/bips (MIT), read only by the import from another wallet. **The Electrum 1.x word list** (1626
+  words, MIT, Copyright (C) 2011 thomasv@gitorious), from Electrum, read only by that import for old Electrum phrases.
 - **hbgnostic/simplycash-recovery** (MIT): the SimplyCash key layout, including the pre-0.0.80 derivation and the
   identity key at `/2/0`, was cross-checked against its write-up and code. No code of it is in SimplySats.
 
@@ -448,8 +529,8 @@ and the app carries both files with LICENSE: More > About and licences shows the
   [changing a wallet's level](docs/guide/change-level.md), [receiving](docs/guide/receiving.md), [your balance](docs/guide/balance.md), [sending](docs/guide/sending.md),
   [my coins are held](docs/guide/held-coins.md),
   [spend from paper](docs/guide/spend-from-paper.md), [offline signer](docs/guide/offline-signer.md) (switched off in this release),
-  [backups](docs/guide/backups.md), [reading your paper backup](docs/guide/reading-your-paper-backup.md), [Inkan Checker](docs/guide/inkan-checker.md), [restore](docs/guide/restore.md), [sweep a paper key](docs/guide/sweep.md),
-  [import from SimplyCash](docs/guide/import-from-simplycash.md), [network](docs/guide/network.md),
+  [backups](docs/guide/backups.md), [reading your paper backup](docs/guide/reading-your-paper-backup.md), [Inkan Checker](docs/guide/inkan-checker.md), [restore](docs/guide/restore.md), [importing a wallet](docs/guide/importing-a-wallet.md), [sweep a paper key](docs/guide/sweep.md),
+  [import from another wallet](docs/guide/import-from-another-wallet.md), [network](docs/guide/network.md),
   [languages](docs/guide/languages.md), [security model](docs/guide/security-model.md),
   [troubleshooting and FAQ](docs/guide/troubleshooting.md)
 - Technical reference: [keys and paths](docs/reference/keys-and-paths.md), [headers](docs/reference/headers.md),

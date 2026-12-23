@@ -102,6 +102,9 @@ class ChainRig(val chain: TestChain, val operatorCount: Int = 3, val spreadConfi
 
     fun add(vararg txs: Tx) { known.addAll(txs) }
 
+    /** The servers forget these unmined transactions (dropped from every mempool). */
+    fun drop(txids: Set<String>) { synchronized(known) { known.removeAll { it.txidHex() in txids } } }
+
     /** The transactions the servers have been shown or sent, in the order they came. */
     fun knownTxs(): List<Tx> = synchronized(known) { known.toList() }
 

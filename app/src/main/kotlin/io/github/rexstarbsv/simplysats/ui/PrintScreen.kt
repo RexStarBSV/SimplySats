@@ -18,6 +18,7 @@ import io.github.rexstarbsv.simplysats.core.vm.PrintError
 import io.github.rexstarbsv.simplysats.core.vm.PrintPhase
 import io.github.rexstarbsv.simplysats.core.vm.PrintViewModel
 import io.github.rexstarbsv.simplysats.core.backup.PrintGuard
+import io.github.rexstarbsv.simplysats.core.model.FieldKind
 import io.github.rexstarbsv.simplysats.print.startPrint
 
 @Composable
@@ -34,8 +35,10 @@ fun PrintScreen(vm: PrintViewModel, printJob: PrintGuard, onBack: () -> Unit,
 
     ScreenScaffold(stringResource(R.string.print_title), onBack) {
         Body(stringResource(R.string.print_intro))
+        if (!vm.receiveWaiting) Muted(stringResource(R.string.print_intro_receive))
         if (vm.wallet.hasPassphrase) Muted(stringResource(R.string.print_intro_passphrase))
         PaperLanguageNote()
+        if (vm.receiveWaiting) Muted(stringResource(if (vm.receiveScanHeld) R.string.receive_held_neutral else R.string.receive_waiting))
         val secretButtons = st.phase == PrintPhase.CONFIRM || st.phase == PrintPhase.PASSWORD || st.phase == PrintPhase.PDF_NOTICE || st.phase == PrintPhase.DONE
         val printSheet: @Composable () -> Unit = {
             AppButton(
@@ -44,8 +47,10 @@ fun PrintScreen(vm: PrintViewModel, printJob: PrintGuard, onBack: () -> Unit,
                     // The system print UI is another app's activity on top of this one: hold the
                     // print guard (longer than the picker's) so onBackground() does not take this
                     // screen away underneath the job.
-                    printJob.begin(secret = false)
-                    startPrint(context, jobSheet, vm.standardJob()) { printJob.finish() }
+                    printJob.tryStart(secret = false) {
+                        startPrint(context, jobSheet, vm.standardJob()) { printJob.finish() }
+                        true
+                    }
                 },
                 Modifier.fillMaxWidth(),
             )
@@ -80,7 +85,7 @@ fun PrintScreen(vm: PrintViewModel, printJob: PrintGuard, onBack: () -> Unit,
                 AppField(password, { password = it }, stringResource(R.string.pin_or_password), password = !pin, numeric = pin)
                 if (vm.needsPassphrase) {
                     Muted(stringResource(R.string.print_passphrase_intro))
-                    AppField(passphrase, { passphrase = it }, stringResource(R.string.passphrase), password = true)
+                    AppField(passphrase, { passphrase = it }, stringResource(R.string.passphrase), password = true, kind = FieldKind.PASSPHRASE)
                 }
                 ErrorText(printError(st.error, st.waitSeconds))
                 PinnedBottom {
@@ -103,14 +108,15 @@ fun PrintScreen(vm: PrintViewModel, printJob: PrintGuard, onBack: () -> Unit,
                     DangerButton(
                         stringResource(R.string.print_open_dialog),
                         {
-                            if (vm.startPrinting()) {
-                                // The secret sheet is the one that crashed: leaving this screen
-                                // disposes the view model, and the framework then asks for a
-                                // document the view model no longer holds.
-                                printJob.begin(secret = true)
+                            // The secret sheet is the one that crashed: leaving this screen
+                            // disposes the view model, and the framework then asks for a
+                            // document the view model no longer holds.
+                            printJob.tryStart(secret = true, onFail = { vm.reset() }) {
+                                if (!vm.startPrinting()) return@tryStart false
                                 startPrint(context, jobSecret, { paper -> vm.secretDocument(paper) }) {
                                     printJob.finish(); vm.finished()
                                 }
+                                true
                             }
                         },
                         Modifier.fillMaxWidth(),
@@ -135,7 +141,7 @@ private fun printError(e: PrintError?, wait: Int): String? = when (e) {
     PrintError.PASSWORD_WRONG -> stringResource(R.string.error_password_wrong)
     PrintError.PASSPHRASE_WRONG -> stringResource(R.string.print_passphrase_wrong)
     PrintError.PASSPHRASE_EMPTY -> stringResource(R.string.print_passphrase_empty)
-    PrintError.THROTTLED -> stringResource(R.string.error_throttled, wait)
+    PrintError.THROTTLED -> pluralText(R.plurals.error_throttled, wait)
     PrintError.NO_PASSWORD -> stringResource(R.string.print_no_password)
     PrintError.NOT_AVAILABLE -> stringResource(R.string.print_secret_unavailable)
     PrintError.STORAGE -> stringResource(R.string.error_storage_lost)

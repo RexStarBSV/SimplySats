@@ -87,7 +87,31 @@ data class GapStatus(
     val warn: Boolean = false,
     val stopped: Boolean = remaining <= 0,
     val mayHaveBeenUsed: Boolean = false,
-)
+    /** Receive addresses claimed for a sweep whose payment did not go out: the lowest is the one shown. */
+    val holes: Int = 0,
+    /** A restore from the words could miss payments: 20 or more unused addresses in a row lie before a used one. */
+    val gapRisk: Boolean = false,
+    /** No receive address is given now: the only one available belongs to a sweep that has not confirmed. */
+    val waiting: Boolean = false,
+    /** No receive address is given: the restore or import check of this wallet has not completed (running, cancelled, failed or deferred). It ends when a check completes. */
+    val scanWait: Boolean = false,
+) {
+    /**
+     * The one gap notice to show when several are true at once, so they never stack: a payment possibly already made to the
+     * address on screen, then the restore risk (its text already covers holes and waiting), then unpaid sweep addresses,
+     * the 15-out warning, and last the wait for a sweep to confirm.
+     */
+    fun primaryNotice(): GapNotice = when {
+        mayHaveBeenUsed -> GapNotice.MAY_BE_USED
+        gapRisk -> GapNotice.RESTORE_RISK
+        holes > 0 -> GapNotice.HOLES
+        warn -> GapNotice.NEARING_LIMIT
+        waiting -> GapNotice.WAITING
+        else -> GapNotice.NONE
+    }
+}
+
+enum class GapNotice { NONE, MAY_BE_USED, RESTORE_RISK, HOLES, NEARING_LIMIT, WAITING }
 
 data class HistoryRow(
     val txid: String,

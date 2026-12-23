@@ -24,6 +24,8 @@ Not in scope: a phone that is already controlled by malware or by someone who kn
 app asks, which are run by others. What the app does and does not defend against is written down in the
 [security model](docs/guide/security-model.md).
 
+For the release candidate, a bug bounty may apply: see the scope and exclusions in the [rc4 release notes](docs/release-notes/0.1.0-rc4.md).
+
 ## Supported versions
 
 The latest release, and the latest release candidate while it is the newest build. Fixes are made on the main line and
@@ -33,7 +35,7 @@ published as a new release. An old build is not patched.
 
 CodeQL runs on this repository on every push and pull request to `main`, and weekly
 (`.github/workflows/codeql.yml`). It covers **Python**, **Rust**, and the Kotlin in **`:core`** and
-**`:inkan`** — roughly 32,000 lines, holding the keys, the signing, the wire formats, the seals and
+**`:inkan`**, roughly 32,000 lines, holding the keys, the signing, the wire formats, the seals and
 the backup.
 
 **`:app` is not scanned.** Those 10,000 lines are the Android screens. CodeQL can only analyse

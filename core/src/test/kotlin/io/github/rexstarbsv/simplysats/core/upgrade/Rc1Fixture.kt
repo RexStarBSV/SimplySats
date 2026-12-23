@@ -36,8 +36,8 @@ object Rc1Fixture {
     const val BOOT = "b1"
 
     fun dir(): File = File(GoldFiles.dir(), "g12-upgrade")
-    fun deviceFile(): File = File(dir(), "rc1-device.json")
-    fun backupFile(): File = File(dir(), "rc1-backup.age")
+    fun deviceFile(name: String = "rc1-device.json"): File = File(dir(), name)
+    fun backupFile(name: String = "rc1-backup.age"): File = File(dir(), name)
 
     /** What the scan state of the first wallet holds. These numbers are the ones the fixture was made with. */
     val txA = "aa".repeat(32)
@@ -111,7 +111,7 @@ object Rc1Fixture {
         fun bytes(path: String): ByteArray = files.map[path]!!.copyOf()
     }
 
-    fun load(): Map<String, Any?> = JsonReader.parseObject(deviceFile().readText(Charsets.UTF_8), 8 * 1024 * 1024)
+    fun load(name: String = "rc1-device.json"): Map<String, Any?> = JsonReader.parseObject(deviceFile(name).readText(Charsets.UTF_8), 8 * 1024 * 1024)
 
     /** Every file of the device in the order a truncation run takes them. */
     fun paths(d: Device): List<String> = d.files.map.keys.sorted()

@@ -17,6 +17,7 @@ import androidx.compose.ui.unit.dp
 import io.github.rexstarbsv.simplysats.R
 import io.github.rexstarbsv.simplysats.core.data.LedgerStatus
 import io.github.rexstarbsv.simplysats.core.ledger.Notice
+import io.github.rexstarbsv.simplysats.core.model.GapNotice
 import io.github.rexstarbsv.simplysats.core.model.GapStatus
 import io.github.rexstarbsv.simplysats.core.tor.TorProblem
 import io.github.rexstarbsv.simplysats.ui.theme.LocalSatsColors
@@ -48,6 +49,13 @@ fun ageText(millis: Long): String {
         seconds < 36 * 3600 -> stringResource(R.string.age_hours, (seconds / 3600).toInt())
         else -> stringResource(R.string.age_days, (seconds / 86_400).toInt())
     }
+}
+
+/** A counted phrase in the right plural form of the current language. With no arguments the count itself is the one format argument. */
+@Composable
+fun pluralText(id: Int, count: Int, vararg args: Any): String {
+    val formatArgs: Array<out Any> = if (args.isEmpty()) arrayOf(count) else args
+    return LocalContext.current.resources.getQuantityString(id, count, *formatArgs)
 }
 
 /** "3 hours", "1 minute": the age of the last proven figures in words. */
@@ -104,6 +112,8 @@ fun LedgerNotices(
     onReleaseHeld: (() -> Unit)? = null,
     onAcknowledgeUnread: (() -> Unit)? = null,
     unit: io.github.rexstarbsv.simplysats.core.model.AmountUnit = io.github.rexstarbsv.simplysats.core.model.AmountUnit.SATS,
+    /** Opens a request for the address shown (the lowest reserved one while a gap is open), so a payment to it can be asked for. */
+    onRequest: (() -> Unit)? = null,
 ) {
     var asking by androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf(false) }
     val warning = LocalSatsColors.current.warning
@@ -123,19 +133,22 @@ fun LedgerNotices(
             }
             if (st.badSources > 0) {
                 Text(
-                    if (st.badSources == 1) stringResource(R.string.notice_bad_source, st.badSources) else stringResource(R.string.notice_bad_sources, st.badSources),
+                    pluralText(R.plurals.notice_bad_sources, st.badSources, st.badSources),
                     style = androidx.compose.material3.MaterialTheme.typography.bodyMedium, color = warning,
                 )
             }
         }
         gap?.let { g ->
-            if (g.warn) Text(stringResource(R.string.gap_warn, g.remaining), style = androidx.compose.material3.MaterialTheme.typography.bodyMedium, color = warning)
+            val shown = g.primaryNotice()
+            if (shown != GapNotice.NONE && shown != GapNotice.WAITING) {
+                Text(gapNoticeText(g, shown), style = androidx.compose.material3.MaterialTheme.typography.bodyMedium, color = warning)
+                if (shown == GapNotice.RESTORE_RISK && g.holes > 0 && !g.waiting && onRequest != null) QuietButton(stringResource(R.string.receive_gap_request), onRequest)
+            }
             if (g.stopped) QuietButton(stringResource(R.string.guard_show_list), onShowList)
-            if (g.mayHaveBeenUsed) Text(stringResource(R.string.gap_may_be_used), style = androidx.compose.material3.MaterialTheme.typography.bodyMedium, color = warning)
         }
     }
     if (asking && onReleaseHeld != null) {
-        androidx.compose.material3.AlertDialog(
+        AlertDialog(
             onDismissRequest = { asking = false },
             title = { Text(stringResource(R.string.release_held_title)) },
             text = { DialogColumn { Text(stringResource(R.string.release_held_body)) } },
@@ -167,10 +180,34 @@ fun SetAsideLines(st: LedgerStatus, unit: io.github.rexstarbsv.simplysats.core.m
 /** The set-aside list in a dialog, from the progress line's link. */
 @Composable
 fun SetAsideListDialog(st: LedgerStatus, unit: io.github.rexstarbsv.simplysats.core.model.AmountUnit, onClose: () -> Unit) {
-    androidx.compose.material3.AlertDialog(
+    AlertDialog(
         onDismissRequest = onClose,
         title = { Text(stringResource(R.string.progress_list_title)) },
         text = { DialogColumn { SetAsideLines(st, unit) } },
         confirmButton = { QuietButton(stringResource(R.string.close), onClose) },
     )
+}
+
+/**
+ * The gap-risk notice that is true for the state: an address to pay is shown (holes, not waiting), one is coming once the sweep
+ * confirms (holes, waiting), a sweep is awaited (no holes, waiting), or the wallet cannot name one (no holes, nothing awaited).
+ */
+internal fun gapRiskText(holes: Boolean, waiting: Boolean): Int = when {
+    holes && !waiting -> R.string.receive_gap_risk
+    holes -> R.string.receive_gap_risk_none
+    waiting -> R.string.receive_gap_risk_wait
+    else -> R.string.receive_gap_risk_rebuilt
+}
+
+internal fun gapNoticeTextId(g: GapStatus): GapNotice? = g.primaryNotice().takeIf { it != GapNotice.NONE }
+
+/** The words of the one gap notice [which] chosen by [GapStatus.primaryNotice]. */
+@Composable
+internal fun gapNoticeText(g: GapStatus, which: GapNotice): String = when (which) {
+    GapNotice.MAY_BE_USED -> stringResource(R.string.gap_may_be_used)
+    GapNotice.RESTORE_RISK -> stringResource(gapRiskText(g.holes > 0, g.waiting))
+    GapNotice.HOLES -> stringResource(R.string.receive_holes_notice, g.holes)
+    GapNotice.NEARING_LIMIT -> stringResource(R.string.gap_warn, g.remaining)
+    GapNotice.WAITING -> stringResource(R.string.receive_waiting)
+    GapNotice.NONE -> ""
 }

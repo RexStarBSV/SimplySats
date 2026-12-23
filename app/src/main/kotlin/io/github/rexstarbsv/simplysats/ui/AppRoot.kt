@@ -17,6 +17,7 @@ import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.collectAsState
+import androidx.compose.material3.Text
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
@@ -32,7 +33,11 @@ import io.github.rexstarbsv.simplysats.core.data.current
 import io.github.rexstarbsv.simplysats.core.nav.Route
 import io.github.rexstarbsv.simplysats.core.startup.StartupTimeline
 import io.github.rexstarbsv.simplysats.core.tor.TorStatus
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.async
+import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.flow.first
 import io.github.rexstarbsv.simplysats.core.vm.AddressesViewModel
 import io.github.rexstarbsv.simplysats.core.vm.CoinsViewModel
@@ -56,6 +61,7 @@ import io.github.rexstarbsv.simplysats.core.vm.SendOutcome
 import io.github.rexstarbsv.simplysats.core.vm.SendPhase
 import io.github.rexstarbsv.simplysats.core.vm.SendViewModel
 import io.github.rexstarbsv.simplysats.core.vm.SetupStep
+import io.github.rexstarbsv.simplysats.core.vm.leavesSetup
 import io.github.rexstarbsv.simplysats.core.vm.ImportViewModel
 import io.github.rexstarbsv.simplysats.core.vm.SweepViewModel
 import io.github.rexstarbsv.simplysats.core.vm.XpubViewModel
@@ -74,7 +80,7 @@ fun AppRoot(holder: AppSession, onExit: () -> Unit, onFingerprint: () -> Unit = 
     val openChecker: ((CheckerPrefill) -> Unit)? = if (route != Route.InkanChecker && holder.canOpenChecker()) ({ p -> holder.openChecker(p) }) else null
     val networkReturns = rememberNetworkReturns()
     val torShown = rememberTimedNotice(torProblem != null, torProblem, returns = networkReturns)
-    CompositionLocalProvider(LocalHapticsOn provides holder.settings.observe().haptics, LocalFiat provides holder.settings.fiat, LocalCheckerOpener provides openChecker, LocalTorProblem provides (if (torShown) torProblem else null), LocalTorProblemRaw provides torProblem, LocalNetworkReturns provides networkReturns) {
+    CompositionLocalProvider(LocalPickerGuard provides holder.picker, LocalHapticsOn provides holder.settings.observe().haptics, LocalFiat provides holder.settings.fiat, LocalCheckerOpener provides openChecker, LocalTorProblem provides (if (torShown) torProblem else null), LocalTorProblemRaw provides torProblem, LocalNetworkReturns provides networkReturns) {
       SealHost(locked = route == Route.Unlock) {
         val copy = holder.services.copy
         val copyBanner = !copy.clear && route != Route.Boot
@@ -95,7 +101,7 @@ fun AppRoot(holder: AppSession, onExit: () -> Unit, onFingerprint: () -> Unit = 
         }
       }
     }
-    prompt?.let { GoOnlineDialog(it.viaTor, onYes = { net.accept() }, onNo = { net.decline() }) }
+    if (route != Route.Unlock && route != Route.Boot) prompt?.let { GoOnlineDialog(it.viaTor, onYes = { net.accept() }, onNo = { net.decline() }) }
 }
 
 /**
@@ -113,17 +119,6 @@ private fun offerMove(holder: AppSession) {
     holder.nav.navigate(Route.Send)
 }
 
-/**
- * Copy text to the system clipboard, marking the clip sensitive so a keyboard with clipboard history (for example Gboard)
- * does not keep an xpub, address or txid in its on-disk history. The IS_SENSITIVE extra is honored from Android 13; on older
- * systems the key is simply ignored.
- */
-private fun copyToClipboard(context: android.content.Context, text: String) {
-    val clip = android.content.ClipData.newPlainText("", text)
-    clip.description.extras = android.os.PersistableBundle().apply { putBoolean("android.content.extra.IS_SENSITIVE", true) }
-    (context.getSystemService(android.content.Context.CLIPBOARD_SERVICE) as android.content.ClipboardManager).setPrimaryClip(clip)
-}
-
 @Composable
 private fun Screens(holder: AppSession, onExit: () -> Unit, onFingerprint: () -> Unit) {
     val stack = holder.nav.observe()
@@ -132,10 +127,21 @@ private fun Screens(holder: AppSession, onExit: () -> Unit, onFingerprint: () ->
     val version = remember { context.packageManager.getPackageInfo(context.packageName, 0).versionName.orEmpty() }
     val services = holder.services
     val nav = holder.nav
-    val copy: (String) -> Unit = { copyToClipboard(context, it) }
+    val copy: (String) -> Unit = { AddressClipboard.copy(context, it, CopyKind.PRIVATE) }
     val copyAddress: (String) -> Unit = { AddressClipboard.copy(context, it) }
     val sheetTexts = rememberSheetTexts()
     SideEffect { holder.sheetTexts = { sheetTexts } }
+    SideEffect {
+        services.autoNote = { txid, kind, part, total ->
+            val base = context.getString(when (kind) {
+                io.github.rexstarbsv.simplysats.core.vm.NoteKind.IMPORT -> R.string.note_from_import
+                io.github.rexstarbsv.simplysats.core.vm.NoteKind.IMPORT_ELECTRUM -> R.string.note_from_electrum
+                io.github.rexstarbsv.simplysats.core.vm.NoteKind.IMPORT_ELECTRUM_OLD -> R.string.note_from_electrum_old
+                io.github.rexstarbsv.simplysats.core.vm.NoteKind.PAPER -> R.string.note_from_paper
+            })
+            holder.addressBook.addNoteIfAbsent(txid, if (part > 0) context.getString(R.string.note_part, base, part, total) else base)
+        }
+    }
 
     LaunchedEffect(stack) { holder.prune(stack) }
 
@@ -153,6 +159,7 @@ private fun Screens(holder: AppSession, onExit: () -> Unit, onFingerprint: () ->
             }
             Route.Erase -> {
                 val vm = holder.scoped(route, "erase") { EraseViewModel(services, erasePhrase) }
+                SealShare.clearAll(context)
                 if (vm.state.keysLeft.isNotEmpty()) vm.finish() else nav.back()
             }
             Route.ChangeLevel -> if (!holder.scoped(route, "changelevel") { ChangeLevelViewModel(services) }.back()) nav.back()
@@ -160,6 +167,13 @@ private fun Screens(holder: AppSession, onExit: () -> Unit, onFingerprint: () ->
         }
     }
 
+    // said before anything is typed: the phone holds the most wallets it takes
+    var limitNotice by remember { mutableStateOf(false) }
+    if (limitNotice) AlertDialog(
+        onDismissRequest = { limitNotice = false },
+        text = { androidx.compose.material3.Text(stringResource(R.string.error_wallet_limit)) },
+        confirmButton = { QuietButton(stringResource(R.string.close), { limitNotice = false }) },
+    )
     val settings = holder.settings.observe()
     when (route) {
         Route.Boot -> {
@@ -167,8 +181,18 @@ private fun Screens(holder: AppSession, onExit: () -> Unit, onFingerprint: () ->
             LaunchedEffect(Unit) {
                 // errors show at once; a good start waits until the animation has played, unless animations are off
                 val began = System.nanoTime()
-                if (holder.boot.check()) {
-                    val hold = if (animate) (StartupTimeline.TOTAL * 1000).toLong() else 0L
+                val hold = if (animate) (StartupTimeline.TOTAL * 1000).toLong() else 0L
+                // the check opens every wallet: off the main thread, so the animation plays; one at a time, and a
+                // rotation that restarts this effect joins it (checkOnce) instead of counting a second start
+                val ok = coroutineScope {
+                    val check = async(Dispatchers.IO) { holder.boot.checkOnce() }
+                    val line = launch {
+                        delay(hold + OPENING_LINE_AFTER_MS - (System.nanoTime() - began) / 1_000_000)
+                        if (check.isActive) holder.boot.showOpening()
+                    }
+                    check.await().also { line.cancel() }
+                }
+                if (ok) {
                     delay(hold - (System.nanoTime() - began) / 1_000_000)
                     // every start is offline: Tor is not started here, so there is nothing to wait for
                     holder.boot.proceed()
@@ -179,7 +203,7 @@ private fun Screens(holder: AppSession, onExit: () -> Unit, onFingerprint: () ->
         Route.Unlock -> UnlockScreen(holder.lockScreen, onFingerprint)
         Route.Setup -> {
             val st = holder.setup.observe()
-            if (st.step == SetupStep.DONE && st.fileNoWordShape.isEmpty()) {
+            if (st.leavesSetup) {
                 LaunchedEffect(Unit) {
                     val toImport = st.thenImport
                     holder.home.refresh()
@@ -197,9 +221,23 @@ private fun Screens(holder: AppSession, onExit: () -> Unit, onFingerprint: () ->
         }
         Route.Home -> {
             val homeNet = holder.net.observe()
-            LaunchedEffect(homeNet.mode, homeNet.singleSource) { holder.home.refresh() }
+            LaunchedEffect(homeNet.mode, homeNet.singleSource) { holder.home.refresh(); holder.home.loadFigures() }
             LaunchedEffect(Unit) { if (holder.printReminderDue) nav.navigate(Route.Print) }
             LaunchedEffect(Unit) { holder.syncIfOnline() }
+            // a file restore that was stopped halfway (the app was left, the lock came): said until the person closes it
+            var noteClosed by remember { mutableStateOf(0) }
+            val halfway = remember(noteClosed) { holder.setup.interrupted }
+            halfway?.let { n ->
+                AlertDialog(
+                    onDismissRequest = { holder.setup.clearInterrupted(); noteClosed++ },
+                    text = {
+                        DialogColumn {
+                            Text(if (n.saved >= n.total) stringResource(R.string.setup_file_interrupted_all) else stringResource(R.string.setup_file_interrupted, n.saved, n.total))
+                        }
+                    },
+                    confirmButton = { QuietButton(stringResource(R.string.close), { holder.setup.clearInterrupted(); noteClosed++ }) },
+                )
+            }
             HomeScreen(
                 holder.home, holder.settings,
                 onHistory = { nav.navigate(Route.History) },
@@ -278,6 +316,7 @@ private fun Screens(holder: AppSession, onExit: () -> Unit, onFingerprint: () ->
                     MoreRow.SWITCH_WALLET -> { nav.popToHome(); holder.home.openPicker() }
                     MoreRow.ADD_WALLET -> { holder.abandonSetup(); nav.popToHome(); nav.navigate(Route.Setup) }
                     MoreRow.GUIDE -> nav.navigate(Route.Guide)
+                    MoreRow.HELP -> nav.navigate(Route.Help)
                     MoreRow.DISCLAIMER -> nav.navigate(Route.Disclaimer)
                     MoreRow.NETWORK -> nav.navigate(Route.Network)
                     MoreRow.SIGNER -> nav.navigate(Route.Signer)
@@ -297,7 +336,7 @@ private fun Screens(holder: AppSession, onExit: () -> Unit, onFingerprint: () ->
             LaunchedEffect(Unit) { if (holder.printReminderDue) { holder.printReminderDue = false; printVm.showReminder() } }
             PrintScreen(printVm, holder.printJob, { nav.back() }) { SaveAsPdf(pdf, holder.picker) }
         }
-        Route.BackupFile -> BackupFileScreen(holder.scoped(route, "backupfile") { BackupExportViewModel(services, defaultPaper = defaultPaper(), sheetTexts = { holder.sheetTexts() }, addressBook = holder.addressBookStore, txNotes = holder.txNoteStore, frozen = holder.frozenStore, freshness = holder.backupFreshness) }, holder.picker) { nav.back() }
+        Route.BackupFile -> BackupFileScreen(holder.scoped(route, "backupfile") { BackupExportViewModel(services, defaultPaper = defaultPaper(), sheetTexts = { holder.sheetTexts() }, addressBook = holder.addressBookStore, txNotes = holder.txNoteStore, frozen = holder.frozenStore, freshness = holder.backupFreshness, freshnessBackground = { w -> Thread { w() }.apply { isDaemon = true }.start() }) }, holder.picker) { nav.back() }
         Route.TestBackup ->
             TestBackupScreen(holder.scoped(route, "testbackup") { BackupOpenViewModel(services, keepRecords = false) }, holder.picker) { nav.back() }
         Route.Addresses -> {
@@ -315,7 +354,12 @@ private fun Screens(holder: AppSession, onExit: () -> Unit, onFingerprint: () ->
             val job = stringResource(R.string.print_job_receive)
             val pdf = entry?.let { e -> holder.scoped(route, "pdf") { printer.receivePdfSaver(e, defaultPaper()) } }
             AddressScreen(entry, { nav.back() }, copyAddress, {
-                entry?.let { e -> startPrint(context, job, printer.receiveJob(e)) }
+                entry?.let { e ->
+                    holder.printJob.tryStart(secret = false) {
+                        startPrint(context, job, printer.receiveJob(e)) { holder.printJob.finish() }
+                        true
+                    }
+                }
             }) { pdf?.let { SaveAsPdf(it, holder.picker, receiveCard = true) } }
         }
         Route.Xpub -> XpubScreen(holder.scoped(route, "xpub") { XpubViewModel(services) }, { nav.back() }, copy)
@@ -325,17 +369,24 @@ private fun Screens(holder: AppSession, onExit: () -> Unit, onFingerprint: () ->
         }
         Route.ImportCash -> {
             val vm = holder.scoped(route, "importcash") { ImportViewModel(services) }
-            ImportScreen(vm, settings.unit, { nav.back() }) { nav.back() }
+            ImportScreen(vm, settings.unit, holder.net.observe().mode == NetworkMode.OFFLINE, { nav.back() }) { nav.back() }
         }
         Route.InkanChecker -> {
             InkanCheckerScreen(holder.checker()) { nav.back() }
         }
         Route.Guide -> GuideScreen { nav.back() }
+        Route.Help -> HelpScreen({ nav.back() }, onHome = { nav.popToHome() })
         Route.Disclaimer -> DisclaimerScreen { nav.back() }
-        Route.About -> AboutScreen(version, { nav.back() }, services.copy)
+        Route.About -> AboutScreen(version, { nav.back() }, services.copy, { nav.navigate(Route.Help) })
         Route.Network -> {
             val ns = holder.net.observe()
             var kept by remember { mutableStateOf(0) }
+            // decided once, on entering the page, and never again while it is open: typing must not move the field under the finger
+            val (bridgeFirst, attention) = remember {
+                val b = bridgeBusy(holder.bridge.state)
+                val sv = serversBusy(holder.servers.state)
+                (b && !sv) to (b || sv)
+            }
             NetworkScreen(
                 routeName(services.wallets.route()), ns.mode, ns.withoutTor,
                 onGoOnline = { holder.net.goOnline() }, onGoOffline = { holder.net.goOffline() },
@@ -343,6 +394,8 @@ private fun Screens(holder: AppSession, onExit: () -> Unit, onFingerprint: () ->
                 onRetry = { services.wallets.retryRoute() },
                 bridge = { BridgeSection(holder.bridge) },
                 servers = { ServersSection(holder.servers) },
+                bridgeFirst = bridgeFirst,
+                attention = attention,
                 choicesReset = kept >= 0 && holder.net.choicesReset,
                 onKeepChoices = { holder.net.keepChoices(); kept++ },
             )
@@ -352,7 +405,7 @@ private fun Screens(holder: AppSession, onExit: () -> Unit, onFingerprint: () ->
             val vm = holder.scoped(route, "changelevel") { ChangeLevelViewModel(services) }
             ChangeLevelScreen(
                 vm,
-                onFresh = { holder.abandonSetup(); holder.move.begin(services.wallets.currentId()); nav.popToHome(); nav.navigate(Route.Setup) },
+                onFresh = { if (services.wallets.walletRoom() <= 0) limitNotice = true else { holder.abandonSetup(); holder.move.begin(services.wallets.currentId()); nav.popToHome(); nav.navigate(Route.Setup) } },
                 onDone = { holder.home.refresh(); nav.back() },
                 onBack = { nav.back() },
             )
@@ -363,8 +416,10 @@ private fun Screens(holder: AppSession, onExit: () -> Unit, onFingerprint: () ->
             val erased = vm.observe().erased
             LaunchedEffect(erased) {
                 if (erased) {
+                    SealShare.clearAll(context)
                     holder.home.refresh()
                     holder.abandonSetup()
+                    holder.setup.clearInterrupted()
                     nav.replaceAll(holder.policy.landing())
                 }
             }
@@ -372,3 +427,6 @@ private fun Screens(holder: AppSession, onExit: () -> Unit, onFingerprint: () ->
         }
     }
 }
+
+/** How long after the start-up animation a check that is still running says what it is doing. */
+private const val OPENING_LINE_AFTER_MS = 1000L

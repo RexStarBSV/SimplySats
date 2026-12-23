@@ -172,7 +172,13 @@ class LedgerSweepNetwork(
                     try { x.send(Hex.encode(raw), txid) } catch (e: Exception) { BridgeBroadcast.Failed(BridgeWhy.UNREACHABLE) }
                 }.also { Thread(it, "relay-bridge").apply { isDaemon = true }.start() }
             }
-            val outcome = viaOperators(raw, txid)
+            val outcome = try { viaOperators(raw, txid) } catch (e: SweepUnavailable) {
+                // No operator could be reached, but the bridge may have taken it: that is not "no route".
+                val note = bridge?.get()
+                if (note != null) onBridge(note)
+                if (bridgeGotIt(note)) return BroadcastOutcome.Lost
+                throw e
+            }
             val note = bridge?.get()
             if (note != null) onBridge(note)
             // The bridge took it although the operators did not: it is out, so "not taken" would be wrong.
@@ -195,8 +201,8 @@ class LedgerSweepNetwork(
                         taken++
                         if (taken + knew >= need) return BroadcastOutcome.Accepted
                     } catch (e: Transport.EgressBlocked) {
-                        // An earlier answer was lost: the transaction may be out, so it is not "not sent".
-                        if (lost || taken > 0) return BroadcastOutcome.Lost
+                        // An earlier answer was lost, or one source refused it after seeing it: the transaction may be out, so it is not "not sent".
+                        if (lost || taken > 0 || refused) return BroadcastOutcome.Lost
                         throw SweepUnavailable(Notice.NO_ROUTE)
                     } catch (e: ServerRefused) {
                         if (Broadcaster.saysAlreadyKnown(e.said?.toString())) {

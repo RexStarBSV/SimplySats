@@ -2,6 +2,8 @@
 
 package io.github.rexstarbsv.simplysats.ui
 
+import io.github.rexstarbsv.simplysats.app.ScreenGuard
+import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -19,14 +21,12 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -47,6 +47,8 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.compositionLocalOf
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateListOf
@@ -88,9 +90,6 @@ import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import com.google.zxing.BarcodeFormat
-import com.google.zxing.EncodeHintType
-import com.google.zxing.qrcode.QRCodeWriter
 import io.github.rexstarbsv.simplysats.R
 import io.github.rexstarbsv.simplysats.core.model.ProofState
 import io.github.rexstarbsv.simplysats.core.model.Seal
@@ -175,7 +174,7 @@ fun PinnedBottom(content: @Composable ColumnScope.() -> Unit) {
 @Composable
 private fun PinnedHost(slot: PinnedSlot) {
     val c = slot.content ?: return
-    val scroll = rememberScrollState()
+    val scroll = rememberProbedScroll("Components1")
     val fade = MaterialTheme.colorScheme.onBackground.copy(alpha = 0.16f)
     Surface(Modifier.fillMaxWidth().atMostHalf(), color = MaterialTheme.colorScheme.background, tonalElevation = 3.dp) {
         Column(
@@ -211,7 +210,7 @@ fun CenteredScroll(modifier: Modifier = Modifier, horizontalAlignment: Alignment
             val min = maxHeight
             CompositionLocalProvider(LocalPinned provides pinned) {
                 Column(
-                    Modifier.fillMaxWidth().heightIn(min = min).verticalScroll(rememberScrollState()).padding(horizontal = 24.dp, vertical = 16.dp),
+                    Modifier.fillMaxWidth().heightIn(min = min).verticalScroll(rememberProbedScroll("Components2")).padding(horizontal = 24.dp, vertical = 16.dp),
                     verticalArrangement = Arrangement.spacedBy(10.dp, Alignment.CenterVertically),
                     horizontalAlignment = horizontalAlignment,
                     content = content,
@@ -225,7 +224,7 @@ fun CenteredScroll(modifier: Modifier = Modifier, horizontalAlignment: Alignment
 /** The text of a dialog: it scrolls when the dialog is shorter than the text (a small screen, a large font), so no line is cut off. */
 @Composable
 fun DialogColumn(spacing: Dp = 8.dp, content: @Composable ColumnScope.() -> Unit) {
-    Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(spacing), content = content)
+    Column(Modifier.verticalScroll(rememberProbedScroll("Components3")), verticalArrangement = Arrangement.spacedBy(spacing), content = content)
 }
 
 /**
@@ -257,25 +256,36 @@ fun ScreenScaffold(
     onBack: (() -> Unit)?,
     modifier: Modifier = Modifier,
     scroll: Boolean = true,
+    /** A camera screen: the bar is black like the rest of the area round the picture, not the brand colour. */
+    cameraBar: Boolean = false,
     actions: @Composable RowScope.() -> Unit = {},
     content: @Composable ColumnScope.() -> Unit,
 ) {
     val pinned = remember { PinnedSlot() }
-    val scrollState = rememberScrollState()
+    val scrollState = rememberProbedScroll("Components4")
     val viewport = remember { Viewport(scrollState) }
+    // every screen with a bar hides the keyboard when it is left, and the back arrow hides it before it goes back
+    HideKeyboardOnLeave()
+    val keyboard = androidx.compose.ui.platform.LocalSoftwareKeyboardController.current
+    val focus = androidx.compose.ui.platform.LocalFocusManager.current
     Surface(modifier = Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
         Column(Modifier.safeDrawingPadding()) {
             TopAppBar(
                 title = { Text(title, maxLines = 1) },
                 navigationIcon = {
                     if (onBack != null) {
-                        IconButton(onClick = onBack) {
+                        IconButton(onClick = { keyboard?.hide(); focus.clearFocus(); onBack() }) {
                             Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = stringResource(R.string.back))
                         }
                     }
                 },
                 actions = actions,
-                colors = TopAppBarDefaults.topAppBarColors(
+                colors = if (cameraBar) TopAppBarDefaults.topAppBarColors(
+                    containerColor = Color.Black,
+                    titleContentColor = Color.White,
+                    navigationIconContentColor = Color.White,
+                    actionIconContentColor = Color.White,
+                ) else TopAppBarDefaults.topAppBarColors(
                     containerColor = LocalSatsColors.current.banner,
                     titleContentColor = LocalSatsColors.current.onBrand,
                     navigationIconContentColor = LocalSatsColors.current.onBrand,
@@ -288,7 +298,8 @@ fun ScreenScaffold(
             }
             val body = if (scroll) measured.verticalScroll(scrollState) else measured
             CompositionLocalProvider(LocalPinned provides pinned, LocalViewport provides viewport) {
-                Column(body.padding(horizontal = 16.dp, vertical = 8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                val tight = LocalDensity.current.fontScale > 1.15f
+                Column(body.padding(horizontal = 16.dp, vertical = if (tight) 2.dp else 6.dp), verticalArrangement = Arrangement.spacedBy(if (tight) 1.dp else 6.dp)) {
                     content()
                 }
                 PinnedHost(pinned)
@@ -325,11 +336,13 @@ fun DangerButton(text: String, onClick: () -> Unit, modifier: Modifier = Modifie
 
 @Composable
 fun QuietButton(text: String, onClick: () -> Unit, modifier: Modifier = Modifier, enabled: Boolean = true) {
-    TextButton(
+    // The secondary pill: the same shape as the main button, outlined in the brand colour instead of filled.
+    androidx.compose.material3.OutlinedButton(
         onClick = onClick,
         enabled = enabled,
         modifier = modifier,
-        colors = ButtonDefaults.textButtonColors(contentColor = MaterialTheme.colorScheme.onBackground),
+        border = androidx.compose.foundation.BorderStroke(1.5.dp, LocalSatsColors.current.brand),
+        colors = ButtonDefaults.outlinedButtonColors(contentColor = MaterialTheme.colorScheme.onBackground),
     ) { Text(text) }
 }
 
@@ -358,18 +371,21 @@ fun AppField(
     keepWhenHidden: Boolean = false,
     /** Takes focus (and the keyboard) when it appears, or lets the caller focus it later. */
     focus: FieldFocus? = null,
+    /** A key or code that is checked against paper: shown over several lines, so the whole of it is in view. */
+    wrap: Boolean = false,
 ) {
     val fieldKind = kind ?: if (numeric) FieldKind.PIN else if (password) FieldKind.PASSWORD else FieldKind.TEXT
     if (fieldKind.privateKeyboard) {
-        PrivateField(value, onChange, label, modifier, fieldKind, mono, error, readOnly, hideable, focus, keepWhenHidden)
+        PrivateField(value, onChange, label, modifier, fieldKind, mono, error, readOnly, hideable, focus, keepWhenHidden, wrap)
         return
     }
     val c = MaterialTheme.colorScheme
+    var focused by androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf(false) }
     OutlinedTextField(
         value = value,
-        onValueChange = onChange,
+        onValueChange = { if (focused) ScreenGuard.input(); onChange(it) },
         label = { Text(label) },
-        modifier = (if (focus != null) modifier.focusRequester(focus.requester) else modifier).fillMaxWidth(),
+        modifier = (if (focus != null) modifier.focusRequester(focus.requester) else modifier).onFocusChanged { focused = it.isFocused }.fillMaxWidth(),
         singleLine = singleLine,
         readOnly = readOnly,
         isError = error != null,
@@ -410,7 +426,7 @@ fun ScanLayout(
 ) {
     Column(Modifier.fillMaxSize(), verticalArrangement = Arrangement.spacedBy(12.dp)) {
         Column(
-            Modifier.weight(1f, fill = false).heightIn(min = 96.dp).verticalScroll(rememberScrollState()),
+            Modifier.weight(1f, fill = false).heightIn(min = 96.dp).verticalScroll(rememberProbedScroll("Components5")),
             verticalArrangement = Arrangement.spacedBy(12.dp),
             content = top,
         )
@@ -433,6 +449,52 @@ fun ScanInline(
     }
 }
 
+/** Whether a marker of [markerHeightPx] at [markerTopPx] (window coordinates) lies inside, or above, the visible part of a scrolling page. */
+fun markerInView(markerTopPx: Float, markerHeightPx: Int, viewTopPx: Float, viewHeightPx: Int): Boolean =
+    viewHeightPx > 0 && markerTopPx + markerHeightPx <= viewTopPx + viewHeightPx
+
+/**
+ * A one-pixel line placed after text the person must have read before going on: [onSeen] runs once the line has been scrolled
+ * into view (at once on a page that does not scroll). A new [key] starts again.
+ */
+@Composable
+fun SeenMarker(key: Any?, onSeen: () -> Unit) {
+    val vp = LocalViewport.current
+    var y by remember { mutableFloatStateOf(Float.NaN) }
+    val inView by remember(key) { derivedStateOf { !y.isNaN() && (vp == null || markerInView(y, 1, vp.topPx, vp.heightPx)) } }
+    // it must stay in view for a moment: while a page is first laid out, the room for its text is briefly larger than it ends up
+    LaunchedEffect(key, inView) {
+        if (inView) {
+            kotlinx.coroutines.delay(300)
+            onSeen()
+        }
+    }
+    Box(Modifier.fillMaxWidth().height(1.dp).onGloballyPositioned { y = it.positionInWindow().y })
+}
+
+/**
+ * A part of a page folded to one slim row: its title, its state in one line (in the error colour when the state needs
+ * attention) and Show or Hide. A part that has something to say (a problem, a question, a typed value) opens by itself.
+ */
+@Composable
+fun FoldSection(title: String, summary: String, startOpen: Boolean = false, alert: Boolean = false, content: @Composable ColumnScope.() -> Unit) {
+    var open by remember { mutableStateOf(false) }
+    val shown = open || startOpen
+    Row(
+        // a part held open by its own problem or question cannot be closed, so it shows neither Hide nor a tap that does nothing
+        Modifier.fillMaxWidth().heightIn(min = 48.dp).then(if (startOpen) Modifier else Modifier.clickable { open = !shown }),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+    ) {
+        Column(Modifier.weight(1f)) {
+            Text(title, style = MaterialTheme.typography.bodyLarge, color = MaterialTheme.colorScheme.onBackground)
+            if (alert) ErrorText(summary) else Muted(summary)
+        }
+        if (!startOpen) Text(stringResource(if (shown) R.string.fold_hide else R.string.fold_show), color = MaterialTheme.colorScheme.primary)
+    }
+    if (shown) Column(verticalArrangement = Arrangement.spacedBy(6.dp), content = content)
+}
+
 @Composable
 fun Heading(text: String) {
     Text(text, style = MaterialTheme.typography.headlineLarge.copy(fontSize = 22.sp, lineHeight = 28.sp), color = MaterialTheme.colorScheme.onBackground)
@@ -446,6 +508,18 @@ fun Body(text: String, modifier: Modifier = Modifier) {
 @Composable
 fun Muted(text: String, modifier: Modifier = Modifier) {
     Text(text, style = MaterialTheme.typography.bodyMedium.copy(fontSize = 13.sp, lineHeight = 18.sp), color = LocalSatsColors.current.muted, modifier = modifier)
+}
+
+/**
+ * The release version as a bare, muted string on the first screens (unlock, first setup). A quiet label
+ * only: a lookalike app can print any string, so it is never styled as a check and carries no seal. The
+ * real check is the SHA-256 and signing certificate compared before installing (More, About has the detail).
+ */
+@Composable
+fun VersionLabel() {
+    val context = androidx.compose.ui.platform.LocalContext.current
+    val version = remember { runCatching { context.packageManager.getPackageInfo(context.packageName, 0).versionName.orEmpty() }.getOrDefault("") }
+    if (version.isNotEmpty()) Muted(version)
 }
 
 @Composable
@@ -489,16 +563,17 @@ fun HistoryUnavailableNote(onRetry: () -> Unit) {
 @Composable
 fun InfoCard(content: @Composable ColumnScope.() -> Unit) {
     Surface(modifier = Modifier.fillMaxWidth(), color = MaterialTheme.colorScheme.surface, shape = RoundedCornerShape(12.dp)) {
-        Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(4.dp), content = content)
+        Column(Modifier.padding(if (LocalDensity.current.fontScale > 1.15f) 8.dp else 12.dp), verticalArrangement = Arrangement.spacedBy(4.dp), content = content)
     }
 }
 
 @Composable
-fun Fact(label: String, value: String, mono: Boolean = false) {
+fun Fact(label: String, value: String, mono: Boolean = false, copyText: String? = null, copyLabel: String? = null, copyKind: CopyKind = CopyKind.ADDRESS) {
     Column {
         Muted(label)
         Text(
             value,
+            modifier = if (copyText != null && copyLabel != null) Modifier.copyOnLongPress(copyText, copyLabel, copyKind) else Modifier,
             style = MaterialTheme.typography.bodyLarge,
             fontFamily = if (mono) FontFamily.Monospace else FontFamily.SansSerif,
             color = MaterialTheme.colorScheme.onSurface,
@@ -516,12 +591,18 @@ fun proofLabel(state: ProofState): String = stringResource(
     },
 )
 
+/** Minimum seal sizes: 48 dp wherever an address seal is drawn, 96 dp on confirmation surfaces (BRC-271 proposal). */
+object SealSizes {
+    val ADDRESS = 48.dp
+    val CONFIRM = 96.dp
+}
+
 /**
  * A seal at its small size. Tapping it opens the sheet with the seal large (see [SealSheet]); this holds for every seal
  * in the app. [subject] is the address text behind an address seal.
  */
 @Composable
-fun SealView(seal: Seal, size: Dp = 40.dp, modifier: Modifier = Modifier, subject: String? = null, generic: Boolean = false) {
+fun SealView(seal: Seal, size: Dp = SealSizes.ADDRESS, modifier: Modifier = Modifier, subject: String? = null, generic: Boolean = false) {
     var open by remember { mutableStateOf(false) }
     val label = stringResource(R.string.seal_open)
     val host = LocalSealOpener.current
@@ -551,20 +632,22 @@ fun sealImage(seal: Seal): ImageBitmap {
 }
 
 @Composable
-fun SealLine(seal: Seal, size: Dp = 32.dp, subject: String? = null) {
+fun SealLine(seal: Seal, size: Dp = SealSizes.ADDRESS, subject: String? = null) {
     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
         SealView(seal, size, subject = subject)
-        Text(seal.code, fontFamily = FontFamily.Monospace, color = MaterialTheme.colorScheme.onBackground)
+        Text(seal.code, Modifier.copySealCode(seal), fontFamily = FontFamily.Monospace, color = MaterialTheme.colorScheme.onBackground)
     }
 }
 
 @Composable
-fun QrCode(text: String, size: Dp = 200.dp, modifier: Modifier = Modifier, onClick: (() -> Unit)? = null) {
+/** [copyText], when set (an address or a payment link the code shows), is copied on a long press. */
+fun QrCode(text: String, size: Dp = 200.dp, modifier: Modifier = Modifier, onClick: (() -> Unit)? = null, copyText: String? = null, copyIsLink: Boolean = true, onDoubleClick: (() -> Unit)? = null) {
     val matrix = remember(text) {
-        QRCodeWriter().encode(text, BarcodeFormat.QR_CODE, 0, 0, mapOf(EncodeHintType.MARGIN to 0))
+        io.github.rexstarbsv.simplysats.core.print.QrFalseFinder.encode(text)
     }
     val base = modifier.size(size).background(Color.White, RoundedCornerShape(8.dp)).padding(8.dp)
-    Canvas(if (onClick != null) base.clickable(onClick = onClick) else base) {
+    val shown = if (copyText != null) base.copyOnLongPress(copyText, stringResource(if (copyIsLink) R.string.copy_link_label else R.string.copy_address_label), CopyKind.ADDRESS, onClick, onDoubleClick) else if (onClick != null) base.clickable(onClick = onClick) else base
+    Canvas(shown) {
         val cell = this.size.width / matrix.width
         for (y in 0 until matrix.height) for (x in 0 until matrix.width) {
             if (matrix.get(x, y)) drawRect(Color.Black, Offset(x * cell, y * cell), Size(cell + 0.5f, cell + 0.5f))
@@ -581,32 +664,43 @@ fun <T> ChoiceDialog(
     onDismiss: () -> Unit,
     /** A line under the list. */
     note: String? = null,
+    /** A tap only marks the choice; it applies, and the window closes, when Apply is pressed. Close drops it. */
+    withApply: Boolean = false,
 ) {
+    var marked by androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf(selected) }
+    val choose = { value: T -> if (withApply) marked = value else { onSelect(value); onDismiss() } }
     AlertDialog(
         onDismissRequest = onDismiss,
         title = { Text(title) },
         text = {
-            Column(Modifier.verticalScroll(rememberScrollState())) {
+            Column(Modifier.verticalScroll(rememberProbedScroll("Components6"))) {
                 for ((value, label) in options) {
                     Row(
-                        Modifier.fillMaxWidth().clickable { onSelect(value); onDismiss() }.padding(vertical = 4.dp),
+                        Modifier.fillMaxWidth().clickable { choose(value) }.padding(vertical = 4.dp),
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
-                        RadioButton(selected = value == selected, onClick = { onSelect(value); onDismiss() })
+                        RadioButton(selected = value == (if (withApply) marked else selected), onClick = { choose(value) })
                         Text(label, color = MaterialTheme.colorScheme.onSurface)
                     }
                 }
                 if (note != null) Muted(note, Modifier.padding(top = 12.dp))
             }
         },
-        confirmButton = { QuietButton(stringResource(R.string.close), onDismiss) },
+        confirmButton = {
+            if (withApply) {
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    QuietButton(stringResource(R.string.close), onDismiss)
+                    AppButton(stringResource(R.string.apply), { onSelect(marked); onDismiss() })
+                }
+            } else QuietButton(stringResource(R.string.close), onDismiss)
+        },
     )
 }
 
 @Composable
 fun ListRow(text: String, modifier: Modifier = Modifier, value: String? = null, onClick: () -> Unit) {
     Row(
-        modifier.fillMaxWidth().heightIn(min = 48.dp).clickable(onClick = onClick).padding(vertical = 8.dp),
+        modifier.fillMaxWidth().heightIn(min = 48.dp).clickable(onClick = onClick).padding(vertical = if (LocalDensity.current.fontScale > 1.15f) 4.dp else 8.dp),
         horizontalArrangement = Arrangement.SpaceBetween,
         verticalAlignment = Alignment.CenterVertically,
     ) {

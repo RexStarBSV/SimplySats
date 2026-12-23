@@ -88,7 +88,15 @@ class LedgerSnapshot(
     /** How old the figures are, or null when no pass has ever read everything. */
     val ageMillis: Long? get() = state.completeMillis?.let { (nowMillis - it).coerceAtLeast(0) }
 
-    val receive: ReceiveView get() = ReceiveGuard.view(state.knownReceive, state.seenReceive, state.cursor)
+    val receive: ReceiveView
+        get() = ReceiveGuard.view(
+            state.knownReceive, state.seenReceive, state.cursor,
+            if (state.reserved.isEmpty()) emptyList() else ReceiveGuard.holes(state.reserved, state.usedReceive(false), state.outgoing.keys),
+            ReceiveGuard.gapRisk(state.usedReceive(true)),
+            hidden = if (state.reserved.isEmpty()) emptySet() else state.outgoing.keys + state.reserved.intersect(state.usedReceive(false)),
+            reserved = state.reserved,
+            reach = ReceiveGuard.reachTop(state.usedReceive(true)),
+        )
 
     /** The restore check a kept wallet still owes: it runs at the next online moment. */
     val restorePending: Boolean get() = state.restorePending
@@ -141,8 +149,8 @@ class WalletLedger(
     private var setAside: List<WatchOnlyScan.SetAside> = emptyList()
 
     /** Set when a kept wallet's restore check ran to its end or was stopped by unproven claims: that is not repeated at every pass. A check that never reached the sources is tried again. */
-    private var restoreCheckTried = false
-    private var restoreRetried = false
+    @Volatile private var restoreCheckTried = false
+    @Volatile private var restoreRetried = false
     private var retryCheck = false
     private val addresses = HashMap<Pair<Long, Long>, String>()
     private val lock = Any()
@@ -378,11 +386,90 @@ class WalletLedger(
     /** The wallet was kept though its restore could not finish: the two-operator check runs at the next pass. */
     fun deferRestore() = mutate { it.copy(restorePending = true) }
 
+    /**
+     * "Check again" on Home: the user asks for the restore check to run once more. The once-per-process limit of [restoreCheckTried]
+     * and the single retry of [restoreRetried] stop unattended refreshes from asking both operators about every address again and again;
+     * a tap is not unattended, so it lifts both. Nothing else changes: the check still has to complete to clear [restorePending].
+     */
+    fun forceRestoreCheck() { restoreCheckTried = false; restoreRetried = false }
+
     /** "New address": moves the receive address on by one, inside the limit. False when the limit is reached. */
     fun newAddress(): Boolean = synchronized(lock) {
         val next = ReceiveGuard.next(snapshot().receive) ?: return false
         mutate { it.copy(cursor = next) }
         true
+    }
+
+    /** The reserved receive indices nobody has paid yet, lowest first: each is the next address given out, before any new one. */
+    fun receiveHoles(): List<Long> = synchronized(lock) { ReceiveGuard.holes(state.reserved, state.usedReceive(false), state.outgoing.keys) }
+
+    /**
+     * The receive indices a batch of [count] destinations would use: the unpaid reserved ones first (lowest first), then new ones in a
+     * row from where the receive screen would go on. Null when the batch could leave a restore from the words short of a payment
+     * ([ReceiveGuard.batchReachable]). Nothing is claimed.
+     */
+    fun peekBatch(count: Int, prefer: Set<Long> = emptySet()): List<Long>? = synchronized(lock) {
+        if (count < 1) return null
+        val pool = (receiveHoles() + lapsedFree().filter { it in prefer && it < freshStart() }).distinct()
+        val take = (pool.filter { it in prefer } + pool.filter { it !in prefer }).take(count).sorted()
+        val start = freshStart()
+        val all = take + (0 until count - take.size).map { start + it }
+        // reachability counts only the proven use a restore reaches from nothing: a proven coin past a gap it cannot cross lends no reach to a new batch
+        if (!ReceiveGuard.batchReachable(all, reachableUsed())) return null
+        all
+    }
+
+    /** The proven receive indices a restore from the words reaches, following the used ones up from nothing. */
+    fun reachableUsed(): Set<Long> = synchronized(lock) {
+        val top = ReceiveGuard.reachTop(state.usedReceive(true))
+        state.usedReceive(true).filter { it <= top }.toSet()
+    }
+
+    /** Reserved indices whose hold ran out, each with the old coins it was to take: a batch sweeping any of them pays that index again. */
+    fun lapsedHolds(): Map<Long, List<String>> = synchronized(lock) { lapsedFree().toSet().let { free -> state.lapsed.filterKeys { it in free } } }
+
+    /** Lapsed indices no proof has paid and no sweep holds (a source may still list a payment to one): a batch sweeping their coins may take them again, even if they are no longer holes. */
+    private fun lapsedFree(): List<Long> = state.lapsed.keys.filter { it !in state.outgoing && it !in state.usedReceive(true) }.sorted()
+
+    /** How many of [indices] lie before where new addresses are given from: the reserved or lapsed ones of a batch. */
+    fun heldIn(indices: List<Long>): Int = synchronized(lock) { indices.count { it < freshStart() } }
+
+    /** Where new receive addresses are given from: the receive screen's own cursor, whatever the limit has held the shown address at. */
+    private fun freshStart(): Long = maxOf(state.cursor, state.seenReceive + 1, state.knownReceive + 1, 0L)
+
+    /**
+     * Claims a batch at once, the destinations of the transactions of one sweep and nothing else: [indices] are the batch [peekBatch]
+     * gave ([holes] of them reserved ones, lowest first, the rest new ones in a row from where addresses are given). False, nothing
+     * moved, when that is no longer what the wallet would give. A claimed address stays reserved until a proven payment uses it, so
+     * one whose transaction fails is paid by the next send and is the next address shown.
+     */
+    fun reserveBatch(indices: List<Long>, holes: Int, prefer: Set<Long> = emptySet()): Boolean = synchronized(lock) {
+        if (peekBatch(indices.size, prefer) != indices) return false
+        val fresh = indices.drop(holes)
+        val open = receiveHoles()
+        if (holes != heldIn(indices) || !(open + lapsedFree()).toSet().containsAll(indices.take(holes))) return false
+        // every address of the batch counts as on its way from this moment, saved with the claim: a restart mid-batch does not forget it
+        val now = clock()
+        mutate { it.copy(reserved = it.reserved + indices, cursor = maxOf(it.cursor, (fresh.lastOrNull() ?: -1L) + 1), outgoing = it.outgoing + indices.map { i -> i to OutRec(null, now) }) }
+        true
+    }
+
+    /**
+     * What became of the transactions of a batch: [sent] are the indices whose transaction went out or may have (with its id and the old
+     * coins it takes), [notOut] those that certainly did not and will not be sent. An address whose transaction is on its way is not a hole, is
+     * not shown and is not offered to a batch, until a proof pays it, a proven transaction takes the sweep's coins, or a day passes with
+     * no source listing it. Addresses in neither list stay held (a Send again may still reach them).
+     */
+    fun batchSent(sent: Map<Long, OutRec>, notOut: List<Long> = emptyList()) = synchronized(lock) {
+        if (sent.isEmpty() && notOut.isEmpty()) return@synchronized
+        val now = clock()
+        mutate { s -> s.copy(outgoing = (s.outgoing - notOut.toSet()) + sent.mapValues { (_, o) -> OutRec(o.txid, now, o.spends) }) }
+    }
+
+    /** Takes the new addresses of a claim back when none of the batch went out and the screen has not moved on since. */
+    fun releaseBatch(fresh: List<Long>) = synchronized(lock) {
+        if (fresh.isEmpty()) return@synchronized
+        mutate { it.copy(reserved = it.reserved - fresh.toSet(), outgoing = it.outgoing - fresh.toSet(), cursor = if (it.cursor == fresh.last() + 1) fresh.first() else it.cursor) }
     }
 
     /** The history was opened now: rows seen from here on are new. */
@@ -443,9 +530,21 @@ class WalletLedger(
         finish(Notice.INCOMPLETE)
     }
 
-    private fun mutate(f: (LedgerState) -> LedgerState) = synchronized(lock) {
-        state = f(state)
-        store.save(id, state)
+    /** Set when the wallet is erased: nothing is written for it again, whatever a pass still under way does. */
+    @Volatile private var closed = false
+
+    /** The wallet is being erased: the pass under way stops and the history file is never written again. */
+    fun close() {
+        synchronized(lock) { closed = true }
+        cancelled = true
+    }
+
+    private fun mutate(f: (LedgerState) -> LedgerState) {
+        synchronized(lock) {
+            if (closed) return
+            state = f(state)
+            store.save(id, state)
+        }
     }
 
     private fun finish(n: Notice): LedgerSnapshot = synchronized(lock) {
@@ -467,7 +566,7 @@ class WalletLedger(
         runStarted = clock(); scanRead = 0; scanWanted = 0; wasCancelled = false; finishedAt = 0
         checkedReceive = 0
         checkedChange = 0
-        cancelled = false
+        cancelled = closed
         clockNotice = Notice.NONE
         val start = headers.start()
         if (start !is HeaderStart.Ready) return finish(Notice.CHECKPOINT_MISSING)
@@ -552,13 +651,14 @@ class WalletLedger(
             source, start.store, xpub, chain.addressVersion, random = random, older = older,
             olderFallbacks = { headers.olderFeeds().drop(1) },
             knownUsed = state.knownReceive to state.knownChange, cancelled = { cancelled },
+            searchFloor = { synchronized(lock) { state.reserved.maxOrNull() ?: -1L } },
             proveSpendsOf = { heldOutpoints() },
             onProgress = { r, w -> scanRead = r; scanWanted = w },
         )
     }
 
     private fun heldOutpoints(): Set<String> = synchronized(lock) {
-        state.pending.flatMap { p -> p.spent.map { "${it.first}:${it.second}" } }.toSet()
+        state.pending.flatMap { p -> p.spent.map { "${it.first}:${it.second}" } }.toSet() + state.outgoing.values.flatMap { it.spends }
     }
 
     private var engine: LookupEngine? = null
@@ -605,6 +705,22 @@ class WalletLedger(
             t.state == WatchOnlyScan.State.CONFIRMED && t.txid != p.txid && t.spends.any { o -> p.spent.any { "${it.first}:${it.second}" == o } }
         }
 
+    /**
+     * A sweep transaction is let go of only when: its address is proven paid, a complete pass shows a confirmed transaction taking the
+     * coins it takes (the same rule as [beaten]), or a day has passed and no source lists it. Until then it may be on the network.
+     */
+    private fun keepOutgoing(index: Long, o: OutRec, r: WatchOnlyScan.Complete, proven: Set<Long>, now: Long): Boolean = when {
+        index in proven -> false
+        o.spends.isNotEmpty() && r.transactions.any { t -> t.state == WatchOnlyScan.State.CONFIRMED && t.txid != o.txid && t.spends.any { it in o.spends } } -> false
+        aged(o, r, now) -> false
+        else -> true
+    }
+
+    /** A day with no source listing it, or the hard limit whatever is listed: a listing proves nothing, and one source can keep a dropped transaction for ever. */
+    private fun aged(o: OutRec, r: WatchOnlyScan.Complete, now: Long): Boolean =
+        now - o.sinceMillis >= PendingSpend.HARD_LIMIT_MS ||
+            now - o.sinceMillis >= PendingSpend.MAX_AGE_MS && (o.txid == null || r.transactions.none { it.txid == o.txid })
+
     /** A busy address read by its unspent list left smaller coins unread: a coin proven earlier that is not among those read is held, not lost from view. */
     private fun unreadAt(r: WatchOnlyScan.Complete, chain: Long, index: Long): WatchOnlyScan.SetAside? =
         r.setAside.firstOrNull { it.reason == WatchOnlyScan.SetAsideReason.COINS_NOT_READ && it.chain == chain && it.index == index }
@@ -643,12 +759,22 @@ class WalletLedger(
             if (why == null || key in fresh || key in gone) null else priorHeld.getValue(key).let { HeldCoin(it.txid, it.vout, it.sats, it.chain, it.index, it.height, it.pin, it.lastProvenMillis, why.reason, it.immature) }
         }).distinctBy { it.txid to it.vout }
         val knownReceive = maxOf(s.knownReceive, r.knownReceive)
+        val provenNow = provenReceive(coins, txs)
+        val outgoing = s.outgoing.filter { (i, o) -> keepOutgoing(i, o, r, provenNow, now) }
+        // a hold that ran out by age (not by proof) keeps the old coins it was to take, so a later batch sweeping them pays the same address
+        val takenByProof = r.transactions.filter { it.state == WatchOnlyScan.State.CONFIRMED }.flatMap { it.spends }.toSet()
+        val lapsed = (s.lapsed + s.outgoing.filter { (i, o) -> i !in outgoing && i !in provenNow && o.spends.isNotEmpty() && aged(o, r, now) }.mapValues { it.value.spends })
+            .filter { (i, sp) -> i !in provenNow && i !in outgoing && sp.none { it in takenByProof } }
         // The stored cursor follows proven use only; what is merely reported moves the screen live (seenReceive), never this.
         val view = ReceiveGuard.view(knownReceive, -1, s.cursor)
         return s.copy(
             knownReceive = knownReceive, knownChange = maxOf(s.knownChange, r.knownChange),
             cursor = maxOf(s.cursor, view.index), seenReceive = r.seenReceive, usedChange = r.usedChangeIndices,
             coins = coins, txs = txs, completeMillis = now, restorePending = false, held = held,
+            reserved = if (s.reserved.isEmpty()) s.reserved else ReceiveGuard.keepReserved(
+                s.reserved - provenNow, outgoing.keys, provenNow + knownReceive, usedAny(coins, txs) + provenNow + knownReceive + r.seenReceive,
+            ),
+            outgoing = outgoing, lapsed = lapsed,
             pending = s.pending.mapNotNull { p ->
                 when {
                     settled(p, r) || beaten(p, r) -> null
@@ -659,4 +785,20 @@ class WalletLedger(
             },
         )
     }
+}
+
+/** The receive indices any transaction (mined or not) paid, from the coins and transactions of a pass. */
+private fun usedAny(coins: List<StoredCoin>, txs: List<StoredTx>): Set<Long> {
+    val out = HashSet<Long>()
+    for (c in coins) if (c.chain == 0L) out += c.index
+    for (t in txs) for (p in t.paid) if (p.first == 0L) out += p.second
+    return out
+}
+
+/** The receive indices a proof backs a payment to, from the coins and transactions of a pass. */
+private fun provenReceive(coins: List<StoredCoin>, txs: List<StoredTx>): Set<Long> {
+    val out = HashSet<Long>()
+    for (c in coins) if (c.chain == 0L && c.state != CoinState.REPORTED) out += c.index
+    for (t in txs) if (t.state != CoinState.REPORTED) for (p in t.paid) if (p.first == 0L) out += p.second
+    return out
 }

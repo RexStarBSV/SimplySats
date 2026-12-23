@@ -64,10 +64,82 @@ counted past it, and never as proven use: the proven depth moves only by a prove
 
 ## Sweeps and imports
 
-- A sweep or an import pays the wallet's **current** receive address (`AddressBook.receiveAddress`) and never calls
-  "New address", so it never moves the cursor, also at the limit.
-- The SimplyCash import scans with a gap of 30 per chain (then 60 and 100 with "Scan deeper", the most `WatchOnlyScan`
-  takes), to match upstream. That is the import's own scan of the old wallet, not the SimplySats wallet's limit.
+- A One payment sweep or a paper-key sweep of one transaction pays the wallet's **current** receive address
+  (`AddressBook.receiveAddress`) and never calls "New address", so it never moves the cursor, also at the limit. When a
+  reserved address is unpaid (below) the current address is that one. While the receive side is waiting for a sweep to
+  confirm there is no current address, and these sweeps are refused with that reason.
+- The import from another wallet scans with a gap of 30 per chain (then 60 and 100 with "Scan deeper", the most `WatchOnlyScan`
+  takes), to match upstream. That is the import's own scan of the old wallet, not the SimplySats wallet's limit. An old
+  Electrum wallet's chains are scanned one at a time, the window moving out to the gap past the highest used index, at most
+  100 keys per lookup.
+
+### Keep apart in one round: what keeps a restore safe
+
+A Keep apart batch of N transactions reserves N receive addresses even when N is more than the 20 the limit allows,
+because a restore walks consecutive used addresses without limit: it stops only at 20 unused in a row after the last
+used one. The guarantee is this single rule, `ReceiveGuard.batchReachable`, enforced three times:
+
+> Walking the batch's receive indices upward, no index lies more than `LIMIT` (20) past the nearest used index (or
+> batch index) below it. Every reserved index is the destination of a transaction of the batch.
+
+1. **At the reservation** (`WalletLedger.peekBatch` / `reserveBatch`, through `AddressBook.peekReceive` /
+   `reserveReceive`): the batch is the unpaid reserved indices first (lowest first), then new ones in a row from where
+   addresses are given (`max(cursor, seen + 1, provenUsed + 1)`). It is refused unless the rule holds. It is the only
+   way past `ceiling`, and only for the exact destination list of one sweep.
+2. **At the send** (`SweepSender`): destinations are in address order and sent in that order. A transaction is not
+   tried (`Result.Waiting`) if its index is more than 20 past the nearest used index below it or the nearest batch
+   transaction already accepted. Failures are therefore never followed by a coin across a run of 20 unused indices.
+3. **While it is out and after a failure.** From the moment of the claim every address of the batch is **held**
+   (`LedgerState.outgoing`, index to the sweep's transaction id, its old coins and the time it was handed over; saved
+   with the state, so a restart or an app kill does not forget it). A held address is never a hole, never the address
+   shown, never listed to reuse and never offered to a batch, and `mayHaveBeenUsed` is true for any reserved address.
+   Results record what became of each transaction: sent or answer lost (held until settled), or certainly not out
+   (refused, failed its check, nothing sent, or the screen let go of it: freed). A hold ends only when (a) the
+   address is proven paid, (b) a complete pass shows a confirmed transaction taking the sweep's old coins (the rule of
+   `beaten` for a pending payment), or (c) `PendingSpend.MAX_AGE_MS` (a day) has passed and no source lists the
+   transaction. So a source that has not yet indexed a transaction cannot turn its address into a hole that the next
+   sweep would pay with another old group, which would link the two groups.
+   When the guard would land on a held address (no proven use yet, the limit inside the batch), Receive shows no address
+   and says it is waiting for the sweep to confirm (`ReceiveView.waiting`); "New address" refuses with that reason, and so
+   does a One payment or paper-key sweep (`SweepError.RECEIVE_WAITING`). The same state is shown when the lowest hole lies
+   beyond what a restore reaches from the proven depth.
+   A hold has a hard limit: after a day with no source listing it, or after 7 days whatever a source lists (an unconfirmed
+   listing proves nothing, and one source can keep a dropped transaction for ever), the hold ends. Its old coins are kept
+   (`LedgerState.lapsed`) while still unspent, and a later Keep apart batch that sweeps any of them is given that same address
+   (`AddressBook.lapsedHolds`, `peekReceive` with `prefer`), so two old groups are never linked through two addresses.
+   A transaction handed to the network (accepted, answer lost, or a source holds it) is never released by a later failed try
+   or by leaving the screen: its hold ends only by proof, a confirmed spend of its coins, or the limit above.
+   A new batch counts only the proven use a restore reaches from nothing (`WalletLedger.reachableUsed`), so a second import during
+   a gap-risk window cannot widen the stretch a restore misses.
+4. **Holes.** An unpaid reserved index that is no longer held (`ReceiveGuard.holes`) is the address shown (lowest first;
+   `holes` counts them; no "New address" meanwhile), the first destinations of the next Keep apart batch, and the
+   destinations Send again pays. After every complete pass a reserved index is kept only while it bridges a gap
+   (`ReceiveGuard.keepReserved`): some used index lies above it and the unused run around it, counting proven use only
+   below it, is 20 or longer. A refused transaction whose coins moved elsewhere therefore does not hold up "New address":
+   its address is let go at the next pass.
+5. **Send again that can never work.** If 20 or more refused or failed transactions in a row stand before waiting ones,
+   `SweepSender.canStillSend` says so, the waiting ones are listed as "cannot be sent" (`UnsentWhy.BLOCKED`) and Send again is
+   not offered.
+
+If a run of 20 or more unused indices before a proven used one exists anyway (`ReceiveGuard.gapRisk`, over proven use
+only, so an invented payment cannot raise it), for example when 20 or more consecutive accepted transactions were dropped
+from the mempool while a later one confirmed, Home and the Addresses screen say a restore could miss the later coins. The
+remedy is **to receive any payment at the address shown**. While this risk stands, the address shown is the highest hole a restore
+reaches (`ReceiveGuard.reachTop` plus the limit), because one payment there lets a restore read on 20 past it: it closes a
+run of unused addresses only up to 39 long (a payment at index 19 from nothing, then up to index 39), a longer run needs more
+than one payment, each at the highest hole then reachable. A small payment from another of the user's own wallets (My wallets),
+or a Request of that address, does it, and the reserved addresses that then bridge nothing are let go. While the held addresses
+are not yet holes no address is shown and the notice says it will appear once the sweep confirms; with no hole and nothing held (a
+rebuilt ledger that lost its reserved set) it says the wallet cannot name one to pay. The wallet's own scan keeps looking: `WatchOnlyScan.searchFloor` is the highest reserved index, so the search
+reaches 20 past it without ever moving the proven depth. A release after total failure removes only the new indices of the
+claim, and only if the Receive screen has not shown an address after them.
+
+Tests: `OneRoundSweepTest` (50 groups in one round, a failed transaction in the middle and its retry, the same address
+paid by Send again, a refused transaction's address let go, no attempt after 20 unpaid in a row, a restore from the words
+after a 30-destination batch with and without a failed transaction, the scan reaching a reserved address, the hold of a
+transaction no source lists yet and its reload, a restart mid-batch, the waiting state and the refused second sweep,
+twenty dropped transactions paid at the lowest hole and then restored, and the blocked Send again). `RegtestSplitSweepTest`
+does the 30-address import and the restore against a real node.
 
 ## Level 3
 

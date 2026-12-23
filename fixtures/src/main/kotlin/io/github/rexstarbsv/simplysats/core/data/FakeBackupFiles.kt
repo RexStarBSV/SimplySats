@@ -30,7 +30,7 @@ class FakeBackupFiles(private val seals: SealProvider, private val clock: () -> 
 
     override fun candidates(): List<BackupCandidate> = listOf(
         BackupCandidate("g1", "Everyday", ColdLevel.ONE, BackupKind.WORDS, false, sealOf(w12)),
-        BackupCandidate("g2", "With 25th word", ColdLevel.ONE, BackupKind.WORDS, true, sealOfPass(w24, "river")),
+        BackupCandidate("g2", "Travel", ColdLevel.ONE, BackupKind.WORDS, true, sealOfPass(w24, "river")),
         BackupCandidate("g3", "Signer watch", ColdLevel.THREE, BackupKind.WATCH, false, sealOf(w24)),
     )
 
@@ -45,8 +45,8 @@ class FakeBackupFiles(private val seals: SealProvider, private val clock: () -> 
         val all = mapOf(
             "g1" to Collected("g1", BackupWallet("Everyday", 1, BackupKind.WORDS, w12.toCharArray(), 12, false, null, sealOf(w12).code, date), sealOf(w12).anchor,
                 sheet("Everyday", 12, null, w12, sealOf(w12))),
-            "g2" to Collected("g2", BackupWallet("With 25th word", 1, BackupKind.WORDS, w24.toCharArray(), 24, true, null, null, date), sealOfPass(w24, "river").anchor,
-                sheet("With 25th word", 24, "river", w24, sealOfPass(w24, "river"))),
+            "g2" to Collected("g2", BackupWallet("Travel", 1, BackupKind.WORDS, w24.toCharArray(), 24, true, null, null, date), sealOfPass(w24, "river").anchor,
+                sheet("Travel", 24, "river", w24, sealOfPass(w24, "river"))),
             "g3" to Collected("g3", BackupWallet("Signer watch", 3, BackupKind.WATCH, null, 0, false, Keygen.account(w24, "").xpub(), sealOf(w24).code, date), sealOf(w24).anchor,
                 sheet("Signer watch", 0, null, w24, sealOf(w24))),
         )

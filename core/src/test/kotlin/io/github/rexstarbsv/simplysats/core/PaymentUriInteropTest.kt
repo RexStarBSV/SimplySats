@@ -3,6 +3,7 @@
 package io.github.rexstarbsv.simplysats.core
 
 import io.github.rexstarbsv.simplysats.core.model.PaymentInput
+import io.github.rexstarbsv.simplysats.core.model.PaymentRefusal
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
@@ -71,5 +72,24 @@ class PaymentUriInteropTest {
         val uri = assertIs<PaymentInput.Uri>(parsed)
         assertEquals(address, uri.address)
         assertEquals(null, uri.sats)
+    }
+
+    @Test
+    fun aLinkAmountWithAnyCommaIsInvalidEvenWhenItLooksLikeThousands() {
+        for (amount in listOf("1,500", "1,5", "0,5", "12,345,678", "1,000.5")) {
+            assertEquals(PaymentInput.Invalid, PaymentInput.parse("bitcoin:$address?amount=$amount"), amount)
+        }
+        assertIs<PaymentInput.Uri>(PaymentInput.parse("bitcoin:$address?amount=1500"))
+    }
+
+    @Test
+    fun aPeerPayCodeAndABarePublicKeyAreNamedNotCalledJustInvalid() {
+        assertEquals(PaymentRefusal.PEERPAY_CODE, PaymentInput.refusalFor("peerpay:abc123"))
+        assertEquals(PaymentRefusal.PEERPAY_CODE, PaymentInput.refusalFor(" PeerPay:xyz "))
+        assertEquals(PaymentRefusal.PUBLIC_KEY, PaymentInput.refusalFor("02" + "ab".repeat(32)))
+        assertEquals(PaymentRefusal.PUBLIC_KEY, PaymentInput.refusalFor("03" + "AB".repeat(32)))
+        assertEquals(null, PaymentInput.refusalFor("04" + "ab".repeat(32)))
+        assertEquals(null, PaymentInput.refusalFor(address))
+        assertEquals(PaymentInput.Invalid, PaymentInput.parse("peerpay:abc123"))
     }
 }

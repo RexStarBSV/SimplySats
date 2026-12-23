@@ -70,10 +70,11 @@ class ScrollLayoutSourceTest {
         val kept = mapOf(
             "BridgeScreens.kt" to listOf("R.string.bridge_add"), // beside its field in a settings section
             "ServersScreens.kt" to listOf("R.string.servers_add"), // beside its fields in a settings section
+            "Components.kt" to listOf("R.string.apply"), // inside a dialog
             "HomeScreen.kt" to listOf("R.string.go_online"), // the Home footer bar, which is fixed already
             "PdfScreens.kt" to listOf("paperName"), // the paper choice, two small toggles
             "QrScanScreen.kt" to listOf("R.string.scan_allow", "R.string.scan_allow"), // camera pages that do not scroll
-            "SealSheet.kt" to listOf("R.string.close", "R.string.seal_open_checker"), // a bottom sheet
+            "SealSheet.kt" to listOf("R.string.close", "R.string.seal_copy_code", "R.string.seal_open_checker", "R.string.seal_save_image", "R.string.seal_share_image"), // a bottom sheet and a small dialog
             "SendScreens.kt" to listOf("R.string.paper_new_wallet"), // inside the card that offers it
             "UnreadableScreens.kt" to listOf("R.string.cannot_open_erase_go"), // inside a dialog
         )

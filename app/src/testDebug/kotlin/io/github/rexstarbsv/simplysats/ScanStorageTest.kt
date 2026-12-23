@@ -22,7 +22,9 @@ class ScanStorageTest {
         assertTrue(holder.contains("FileVaultFiles(File(app.filesDir, \"vault\"))"))
         assertTrue(holder.contains("LedgerStore(vaultFiles, deviceSeal)"))
         assertTrue(holder.contains("HeaderService(chain, vaultFiles"))
-        val all = main.walkTopDown().filter { it.extension == "kt" }.joinToString("\n") { it.readText() }
+        // the seal share keeps its one picture in its own cache folder (CopyActions.kt); nothing else may use the cache
+        assertTrue(File(main, "ui/CopyActions.kt").readText().contains("File(context.cacheDir, FOLDER)"))
+        val all = main.walkTopDown().filter { it.extension == "kt" && it.name != "CopyActions.kt" }.joinToString("\n") { it.readText() }
         for (banned in listOf("cacheDir", "externalFilesDir", "getExternalStorage", "MODE_WORLD")) {
             assertFalse("$banned is used", all.contains(banned))
         }

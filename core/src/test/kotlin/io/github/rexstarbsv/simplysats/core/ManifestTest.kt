@@ -34,10 +34,11 @@ class ManifestTest {
     }
 
     @Test
-    fun permissionsAreInternetNetworkStateAndCameraOnly() {
+    fun permissionsAreInternetNetworkStateCameraAndHideOverlaysOnly() {
         val nodes = manifest.getElementsByTagName("uses-permission")
         val names = (0 until nodes.length).map { (nodes.item(it) as Element).getAttributeNS(android, "name") }.toSet()
-        assertEquals(setOf("android.permission.INTERNET", "android.permission.ACCESS_NETWORK_STATE", "android.permission.CAMERA"), names)
+        assertEquals(setOf("android.permission.INTERNET", "android.permission.ACCESS_NETWORK_STATE", "android.permission.CAMERA",
+            "android.permission.HIDE_OVERLAY_WINDOWS"), names)
     }
 
     @Test

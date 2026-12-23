@@ -37,11 +37,14 @@ class AmountFuzzTest {
 
     /** The value an independent reading gives, or null when the text is not a plain non-negative amount of the shape the field allows. */
     private fun oracle(raw: String, unit: AmountUnit): BigInteger? {
-        if (',' in raw) return null
-        val t = raw.trim()
+        var t = raw.trim()
+        if (',' in t) {
+            if (!Regex("[1-9][0-9]{0,2}(,[0-9]{3})+(\\.[0-9]*)?").matches(t)) return null
+            t = t.replace(",", "")
+        }
         if (t.isEmpty()) return null
         return when (unit) {
-            AmountUnit.SATS -> if (t.length <= 15 && Regex("[0-9]+").matches(t)) BigInteger(t) else null
+            AmountUnit.SATS -> if (t.length <= 16 && Regex("[0-9]+").matches(t)) BigInteger(t) else null
             AmountUnit.BSV -> {
                 val m = Regex("([0-9]*)(?:\\.([0-9]*))?").matchEntire(t) ?: return null
                 val whole = m.groupValues[1]
@@ -67,7 +70,7 @@ class AmountFuzzTest {
                     stats.accepted++
                     assertTrue(got >= 0, "negative result $got")
                     assertEquals(want, BigInteger.valueOf(got), "wrong value for $unit")
-                    if (unit == AmountUnit.SATS) assertTrue(got < 1_000_000_000_000_000L, "sats bound")
+                    if (unit == AmountUnit.SATS) assertTrue(got < 10_000_000_000_000_000L, "sats bound")
                     assertTrue(!Amounts.hasComma(t), "a comma was accepted")
                     // what the field shows for the value reads back as the same value, in both units
                     for (u2 in AmountUnit.values()) {
@@ -101,8 +104,7 @@ class AmountFuzzTest {
             for (unit in AmountUnit.values()) {
                 for (shown in listOf(Amounts.format(v, unit), Amounts.formatPlain(v, unit))) {
                     val back = Amounts.parse(shown, unit)
-                    if (',' in shown) assertNull(back, "a grouped figure must be refused: $shown")
-                    else assertTrue(back == null || back == v, "$v shown as $shown reads back as $back")
+                    assertTrue(back == null || back == v, "$v shown as $shown reads back as $back")
                 }
                 val plain = Amounts.parse(Amounts.formatPlain(v, unit), unit)
                 val fits = if (unit == AmountUnit.SATS) v < 1_000_000_000_000_000L else v / Amounts.SATS_PER_BSV < 100_000_000L

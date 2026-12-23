@@ -17,7 +17,6 @@ import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.drawscope.Stroke
-import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectTapGestures
@@ -31,27 +30,25 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.DateRange
 import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material.icons.filled.Warning
-import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Checkbox
 import androidx.compose.material3.CircularProgressIndicator
-import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
-import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
+import io.github.rexstarbsv.simplysats.app.AndroidExplorerStore
 import io.github.rexstarbsv.simplysats.core.model.FieldKind
 import io.github.rexstarbsv.simplysats.core.vm.UnlockError
 import androidx.compose.runtime.getValue
@@ -59,6 +56,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.mutableStateOf
 import kotlinx.coroutines.withContext
 import androidx.compose.runtime.remember
+import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.runtime.setValue
 import io.github.rexstarbsv.simplysats.core.ledger.Notice
@@ -77,6 +75,7 @@ import io.github.rexstarbsv.simplysats.core.model.AmountUnit
 import io.github.rexstarbsv.simplysats.core.model.LanguageChoice
 import io.github.rexstarbsv.simplysats.core.model.Protection
 import io.github.rexstarbsv.simplysats.core.model.FeeRate
+import io.github.rexstarbsv.simplysats.core.model.IdleTimeout
 import io.github.rexstarbsv.simplysats.core.model.ThemeMode
 import io.github.rexstarbsv.simplysats.core.model.FiatLine
 import io.github.rexstarbsv.simplysats.core.model.WalletInfo
@@ -84,10 +83,11 @@ import io.github.rexstarbsv.simplysats.core.vm.HomeViewModel
 import io.github.rexstarbsv.simplysats.core.vm.ProtectionError
 import io.github.rexstarbsv.simplysats.core.data.UnlockResult
 import io.github.rexstarbsv.simplysats.core.vm.ScanReject
+import io.github.rexstarbsv.simplysats.core.vm.cancellable
 import io.github.rexstarbsv.simplysats.core.vm.SettingsViewModel
 import io.github.rexstarbsv.simplysats.ui.theme.LocalSatsColors
 
-private enum class Pick { UNIT, PROTECTION, THEME, LANGUAGE, HAPTICS, FEE }
+private enum class Pick { UNIT, PROTECTION, THEME, LANGUAGE, HAPTICS, IDLE, FEE, EXPLORER }
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -112,6 +112,7 @@ fun HomeScreen(
     val haptic = rememberHaptic()
     val locale = currentLocale()
     var pick by remember { mutableStateOf<Pick?>(null) }
+    val explorerSettings = AndroidExplorerStore.settings(androidx.compose.ui.platform.LocalContext.current)
     var protectionTarget by remember { mutableStateOf<Protection?>(null) }
     val offMain = rememberOffMain()
     var holding by remember { mutableStateOf(false) }
@@ -125,6 +126,7 @@ fun HomeScreen(
             },
             onCancel = { vm.closeScan() },
             title = R.string.scan_title_home,
+            adaptive = true,
         )
         return
     }
@@ -138,7 +140,7 @@ fun HomeScreen(
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.spacedBy(8.dp),
                     ) {
-                        wallet?.let { SealView(it.seal, 28.dp) }
+                        wallet?.let { SealView(it.seal, SealSizes.ADDRESS) }
                         Column {
                             Text(wallet?.title.orEmpty(), maxLines = 1, style = MaterialTheme.typography.bodyLarge)
                             wallet?.let { Text(levelName(it.level), style = MaterialTheme.typography.bodyMedium) }
@@ -183,8 +185,16 @@ fun HomeScreen(
                                 onClick = { vm.closeMenu(); pick = Pick.HAPTICS },
                             )
                             DropdownMenuItem(
+                                text = { MenuValue(stringResource(R.string.setting_idle_lock), pluralText(R.plurals.offline_age_minutes, settings.idleTimeout.minutes)) },
+                                onClick = { vm.closeMenu(); pick = Pick.IDLE },
+                            )
+                            DropdownMenuItem(
                                 text = { MenuValue(stringResource(R.string.setting_fee), feeRateName(settings.feeRate)) },
                                 onClick = { vm.closeMenu(); pick = Pick.FEE },
+                            )
+                            DropdownMenuItem(
+                                text = { MenuValue(stringResource(R.string.setting_explorer), explorerMenuValue(explorerSettings)) },
+                                onClick = { vm.closeMenu(); pick = Pick.EXPLORER },
                             )
                             DropdownMenuItem(
                                 text = { MenuValue(stringResource(R.string.setting_language), languageName(settings.language)) },
@@ -212,7 +222,7 @@ fun HomeScreen(
                     color = MaterialTheme.colorScheme.errorContainer,
                 ) {
                     Text(
-                        stringResource(R.string.damaged_banner, st.damaged.size),
+                        pluralText(R.plurals.damaged_banner, st.damaged.size, st.damaged.size),
                         Modifier.padding(12.dp),
                         style = MaterialTheme.typography.bodyMedium,
                         color = MaterialTheme.colorScheme.onErrorContainer,
@@ -237,35 +247,50 @@ fun HomeScreen(
                     while (true) {
                         kotlinx.coroutines.delay(1_000)
                         withContext(kotlinx.coroutines.Dispatchers.IO) { vm.refreshLedgerIfActive() }
+                        withContext(kotlinx.coroutines.Dispatchers.IO) { vm.tickNoRoute(android.os.SystemClock.elapsedRealtime()) }
                         now = System.currentTimeMillis()
                     }
                 }
                 ScanProgressLine(vm.scanUi(now), now, { offMain { vm.cancelScan() } }, { listOpen = true })
                 if (listOpen && st.ledger != null) SetAsideListDialog(st.ledger!!, settings.unit) { listOpen = false }
-                LedgerNotices(st.ledger, st.gap, { vm.showGuard() }, onRetry = onSync, offline = st.isOffline, onReleaseHeld = onReleaseHeld?.let { f -> { offMain { f() } } }, onAcknowledgeUnread = { offMain { vm.acknowledgeUnread() } }, unit = settings.unit)
-                // The code takes the room the screen has, never under 40 percent of the width (the bottom bar stays in view).
-                BoxWithConstraints(Modifier.weight(3f, fill = false).padding(vertical = 8.dp), contentAlignment = Alignment.Center) {
+                LedgerNotices(st.ledger, st.gap, { vm.showGuard() }, onRetry = onSync, offline = st.isOffline, onReleaseHeld = onReleaseHeld?.let { f -> { offMain { f() } } }, onAcknowledgeUnread = { offMain { vm.acknowledgeUnread() } }, unit = settings.unit, onRequest = { vm.openRequest() })
+                // The code takes the room the screen has and never more: a squeezed screen gets a smaller code, never one over the seal row or the request button.
+                val holdShown = vm.qrPayload == null && !st.historyUnavailable && st.gap?.scanWait == true
+                if (!holdShown) BoxWithConstraints(Modifier.weight(3f, fill = false).padding(vertical = 8.dp).clipToBounds(), contentAlignment = Alignment.Center) {
                     val payload = vm.qrPayload
                     if (payload != null) {
                         val full = minOf(maxWidth, 280.dp).value
                         val asked = st.requestSats
-                        if (asked == null) {
-                            QrCode(payload, QrFit.side(full, maxHeight.value).dp, onClick = { vm.openActions() })
+                        if (!st.requesting) {
+                            QrCode(payload, QrFit.within(full, maxHeight.value).dp, onClick = { vm.openActions() }, copyText = payload, copyIsLink = false)
                         } else {
                             // The frame, its label and the amount take about 100 dp above and below the code.
-                            RequestFrame(amountWithUnit(asked, settings.unit), vm.fiatRequest(locale)) {
-                                QrCode(payload, QrFit.side(full - 32f, maxHeight.value - 100f).dp, onClick = { vm.openPresent() })
+                            RequestFrame(asked?.let { amountWithUnit(it, settings.unit) }, vm.fiatRequest(locale)) {
+                                QrCode(payload, QrFit.within(full - 32f, maxHeight.value - 100f).dp, onClick = { vm.openPresent() }, copyText = payload)
                             }
                         }
                     } else if (st.historyUnavailable) {
                         Muted(stringResource(R.string.history_unavailable_why), Modifier.padding(horizontal = 16.dp, vertical = 8.dp))
-                    } else Muted(stringResource(R.string.home_no_address), Modifier.padding(32.dp))
+                    } else Muted(stringResource(if (st.gap?.waiting == true) R.string.receive_waiting else R.string.home_no_address), Modifier.padding(32.dp))
+                }
+                if (vm.qrPayload != null) BatterySaverHint()
+                if (holdShown) {
+                    val running = st.ledger?.running == true || vm.scanUi(now).cancellable
+                    // the code box is not drawn while the hold shows, and this column takes its weight: the text wraps to any font size, the button is never squeezed, and the column scrolls if the room is short
+                    Column(
+                        Modifier.weight(3f, fill = false).verticalScroll(rememberProbedScroll("HomeScreen1")).padding(horizontal = 32.dp, vertical = 16.dp),
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                        verticalArrangement = Arrangement.spacedBy(16.dp),
+                    ) {
+                        Muted(stringResource(if (running) R.string.receive_scan_wait else R.string.receive_scan_retry))
+                        if (!running) QuietButton(stringResource(R.string.restore_scan_retry), { vm.checkAgain(); onSync() })
+                    }
                 }
                 st.address?.let { a ->
                     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        SealView(a.seal, 28.dp, subject = a.address)
-                        Text(a.seal.code, fontFamily = FontFamily.Monospace, color = MaterialTheme.colorScheme.onBackground)
-                        Muted(shortAddress(a.address))
+                        SealView(a.seal, SealSizes.ADDRESS, subject = a.address)
+                        Text(a.seal.code, Modifier.copySealCode(a.seal), fontFamily = FontFamily.Monospace, color = MaterialTheme.colorScheme.onBackground)
+                        Muted(shortAddress(a.address), Modifier.copyFullAddress(a.address))
                     }
                     if (vm.qrPayload != null) {
                         Row(
@@ -273,8 +298,8 @@ fun HomeScreen(
                             verticalAlignment = Alignment.CenterVertically,
                             horizontalArrangement = Arrangement.Center,
                         ) {
-                            OutlinedButton(onClick = { vm.openRequest() }) { Text(stringResource(R.string.request_amount)) }
-                            if (st.requestSats != null) QuietButton(stringResource(R.string.clear), { vm.clearRequest() })
+                            QuietButton(stringResource(R.string.request_amount), { vm.openRequest() })
+                            if (st.requesting) QuietButton(stringResource(R.string.clear), { vm.clearRequest() })
                         }
                     }
                 }
@@ -369,7 +394,7 @@ fun HomeScreen(
                     ErrorText(
                         when (st.pickError) {
                             UnlockError.WRONG -> stringResource(R.string.error_password_wrong)
-                            UnlockError.THROTTLED -> stringResource(R.string.error_throttled, st.pickWait)
+                            UnlockError.THROTTLED -> pluralText(R.plurals.error_throttled, st.pickWait)
                             UnlockError.UNAVAILABLE -> stringResource(R.string.error_storage_lost)
                             UnlockError.STORAGE -> storageProblemText(st.pickProblem)
                             null -> null
@@ -382,7 +407,7 @@ fun HomeScreen(
         )
     }
 
-    if (st.pickerOpen) WalletPicker(st.wallets, settings.unit, wallet?.id, { vm.selectWallet(it) }, { vm.closePicker() }, st.hidden, { id -> vm.walletProven(id) }, { id -> vm.fiatWallet(id, locale) }) { vm.closePicker(); onAddWallet() }
+    if (st.pickerOpen) WalletPicker(st.wallets, settings.unit, wallet?.id, { vm.selectWallet(it) }, { vm.closePicker() }, st.hidden, { id -> vm.walletLoaded(id) }, { id -> vm.walletProven(id) }, { id -> vm.fiatWallet(id, locale) }) { vm.closePicker(); onAddWallet() }
 
     if (st.actionsOpen) {
         ModalBottomSheet(onDismissRequest = { vm.closeActions() }, containerColor = MaterialTheme.colorScheme.surface) {
@@ -397,6 +422,7 @@ fun HomeScreen(
         }
     }
 
+    androidx.compose.runtime.LaunchedEffect(settings.unit) { vm.unitChanged(settings.unit) }
     if (st.requestOpen) {
         AlertDialog(
             onDismissRequest = { vm.closeRequest() },
@@ -405,14 +431,31 @@ fun HomeScreen(
                 // Open straight into the amount field with the number pad up; the helper keeps a focus race from crashing the dialog.
                 val amountFocus = rememberAutoFocus()
                 DialogColumn(0.dp) {
-                    AppField(
-                        st.requestText, { vm.setRequestText(it) },
-                        stringResource(R.string.amount_in, unitName(settings.unit)),
-                        modifier = Modifier.focusRequester(amountFocus),
-                        keyboard = androidx.compose.ui.text.input.KeyboardType.Decimal,
-                    )
-                    if (st.requestComma) ErrorText(stringResource(R.string.error_amount_comma))
-                    FiatFigureText(vm.fiatRequest(locale))
+                    val anyAmount = settings.anyAmount
+                    if (!anyAmount) {
+                        AppField(
+                            st.requestText, { vm.setRequestText(it) },
+                            stringResource(R.string.amount_in, unitName(settings.unit)),
+                            modifier = Modifier.focusRequester(amountFocus),
+                            keyboard = androidx.compose.ui.text.input.KeyboardType.Decimal,
+                        )
+                        if (st.requestComma) ErrorText(stringResource(R.string.error_amount_comma))
+                        when (st.requestProblem) {
+                            io.github.rexstarbsv.simplysats.core.model.AmountProblem.TOO_MANY_DECIMALS -> ErrorText(stringResource(R.string.error_amount_decimals))
+                            io.github.rexstarbsv.simplysats.core.model.AmountProblem.NOT_WHOLE -> ErrorText(stringResource(R.string.error_amount_whole))
+                            io.github.rexstarbsv.simplysats.core.model.AmountProblem.COMMA_USE -> ErrorText(stringResource(R.string.error_amount_comma))
+                            io.github.rexstarbsv.simplysats.core.model.AmountProblem.NOT_AN_AMOUNT -> if (!st.requestComma) ErrorText(stringResource(R.string.error_amount))
+                            null -> Unit
+                        }
+                        FiatFigureText(vm.fiatRequest(locale))
+                    }
+                    Row(
+                        Modifier.fillMaxWidth().clickable { vm.setAnyAmount(!anyAmount) },
+                        verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    ) {
+                        Checkbox(checked = anyAmount, onCheckedChange = { vm.setAnyAmount(it) })
+                        Text(stringResource(R.string.request_any_amount), style = MaterialTheme.typography.bodyLarge, color = MaterialTheme.colorScheme.onSurface)
+                    }
                 }
             },
             confirmButton = { QuietButton(stringResource(R.string.done), { vm.confirmRequest() }) },
@@ -423,8 +466,8 @@ fun HomeScreen(
     if (st.presentOpen) {
         val payload = vm.qrPayload
         val asked = st.requestSats
-        if (payload != null && asked != null) {
-            PresentRequest(amountWithUnit(asked, settings.unit), payload) { haptic(Tap.Tick); vm.closePresent() }
+        if (payload != null && (asked != null || st.requestAny)) {
+            PresentRequest(asked?.let { amountWithUnit(it, settings.unit) }, payload) { haptic(Tap.Tick); vm.closePresent() }
         }
     }
 
@@ -433,9 +476,10 @@ fun HomeScreen(
             onDismissRequest = { vm.dismissGuard() },
             title = { Text(stringResource(R.string.guard_title)) },
             text = {
-                Column(Modifier.verticalScroll(rememberScrollState())) {
-                    Text(stringResource(R.string.guard_body))
-                    Text(stringResource(R.string.guard_list_title), Modifier.padding(top = 12.dp), color = MaterialTheme.colorScheme.onSurface)
+                Column(Modifier.verticalScroll(rememberProbedScroll("HomeScreen2"))) {
+                    if (st.gap?.waiting == true) Text(stringResource(R.string.receive_waiting))
+                    else Text(stringResource(R.string.guard_body))
+                    if (st.gap?.waiting != true) Text(stringResource(R.string.guard_list_title), Modifier.padding(top = 12.dp), color = MaterialTheme.colorScheme.onSurface)
                     for (a in st.outstanding) {
                         Row(
                             Modifier.padding(vertical = 4.dp),
@@ -443,7 +487,7 @@ fun HomeScreen(
                             horizontalArrangement = Arrangement.spacedBy(8.dp),
                         ) {
                             Text(a.pathLabel, fontFamily = FontFamily.Monospace)
-                            Text(shortAddress(a.address), fontFamily = FontFamily.Monospace)
+                            Text(shortAddress(a.address), Modifier.copyFullAddress(a.address), fontFamily = FontFamily.Monospace)
                         }
                     }
                 }
@@ -479,12 +523,20 @@ fun HomeScreen(
             listOf(true to stringResource(R.string.setting_on), false to stringResource(R.string.setting_off)),
             settings.haptics, { settingsVm.setHaptics(it) }, { pick = null },
         )
+        Pick.IDLE -> ChoiceDialog(
+            stringResource(R.string.setting_idle_lock),
+            IdleTimeout.entries.map { it to pluralText(R.plurals.offline_age_minutes, it.minutes) },
+            settings.idleTimeout, { settingsVm.setIdleTimeout(it) }, { pick = null },
+            note = stringResource(R.string.idle_lock_note),
+        )
         Pick.FEE -> ChoiceDialog(
             stringResource(R.string.setting_fee),
             FeeRate.entries.map { it to feeRateName(it) },
             settings.feeRate, { settingsVm.setFeeRate(it) }, { pick = null },
             note = stringResource(R.string.fee_note),
+            withApply = true,
         )
+        Pick.EXPLORER -> ExplorerDialog(explorerSettings) { pick = null }
         null -> Unit
     }
 
@@ -504,7 +556,7 @@ fun HomeScreen(
                     ErrorText(
                         when (settings.protectionError) {
                             ProtectionError.WRONG -> stringResource(R.string.error_password_wrong)
-                            ProtectionError.THROTTLED -> stringResource(R.string.error_throttled, settings.waitSeconds)
+                            ProtectionError.THROTTLED -> pluralText(R.plurals.error_throttled, settings.waitSeconds)
                             ProtectionError.UNAVAILABLE -> stringResource(R.string.error_protection_unavailable)
                             null -> null
                         },
@@ -528,14 +580,18 @@ fun HomeScreen(
 
 /** Request mode: a green frame round the code, "Requesting" and the amount in large type above it, the own-rate value under it. The code stays black on white. */
 @Composable
-private fun RequestFrame(amount: String, fiat: FiatLine?, code: @Composable () -> Unit) {
+private fun RequestFrame(amount: String?, fiat: FiatLine?, code: @Composable () -> Unit) {
     val green = LocalSatsColors.current.positive
     Column(
         Modifier.border(3.dp, green, RoundedCornerShape(12.dp)).padding(8.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
-        Text(stringResource(R.string.request_frame_label), style = MaterialTheme.typography.bodyMedium, color = green)
-        Text(amount, style = MaterialTheme.typography.headlineMedium, color = MaterialTheme.colorScheme.onBackground, textAlign = TextAlign.Center)
+        if (amount == null) {
+            Text(stringResource(R.string.request_pay_me), style = MaterialTheme.typography.headlineMedium, color = green, textAlign = TextAlign.Center)
+        } else {
+            Text(stringResource(R.string.request_frame_label), style = MaterialTheme.typography.bodyMedium, color = green)
+            Text(amount, style = MaterialTheme.typography.headlineMedium, color = MaterialTheme.colorScheme.onBackground, textAlign = TextAlign.Center)
+        }
         code()
         FiatFigureText(fiat, Modifier.padding(top = 2.dp), align = TextAlign.Center)
     }
@@ -548,7 +604,7 @@ private fun RequestFrame(amount: String, fiat: FiatLine?, code: @Composable () -
  * to close.
  */
 @Composable
-private fun PresentRequest(amount: String, payload: String, onClose: () -> Unit) {
+private fun PresentRequest(amount: String?, payload: String, onClose: () -> Unit) {
     Dialog(onDismissRequest = onClose, properties = DialogProperties(usePlatformDefaultWidth = false)) {
         // A payer scans this. Make it easy: full brightness, and keep the screen on, since a screen timeout now locks the app.
         val dialogWindow = (androidx.compose.ui.platform.LocalView.current.parent as? androidx.compose.ui.window.DialogWindowProvider)?.window
@@ -583,8 +639,12 @@ private fun PresentRequest(amount: String, payload: String, onClose: () -> Unit)
                 val qr = minOf(maxWidth - 120.dp, 300.dp)
                 val margin = 52.dp
                 Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                    Text(stringResource(R.string.request_frame_label), style = MaterialTheme.typography.titleLarge, color = green)
-                    Text(amount, style = MaterialTheme.typography.headlineLarge, color = MaterialTheme.colorScheme.onBackground, textAlign = TextAlign.Center)
+                    if (amount == null) {
+                        Text(stringResource(R.string.request_pay_me), style = MaterialTheme.typography.headlineLarge, color = green, textAlign = TextAlign.Center)
+                    } else {
+                        Text(stringResource(R.string.request_frame_label), style = MaterialTheme.typography.titleLarge, color = green)
+                        Text(amount, style = MaterialTheme.typography.headlineLarge, color = MaterialTheme.colorScheme.onBackground, textAlign = TextAlign.Center)
+                    }
                     Spacer(Modifier.height(28.dp))
                     Box(contentAlignment = Alignment.Center) {
                         Canvas(Modifier.size(qr + 48.dp + margin * 2)) {
@@ -606,7 +666,7 @@ private fun PresentRequest(amount: String, payload: String, onClose: () -> Unit)
                             }
                         }
                         Box(Modifier.border(4.dp, green, RoundedCornerShape(24.dp)).padding(20.dp)) {
-                            QrCode(payload, qr)
+                            QrCode(payload, qr, copyText = payload, onDoubleClick = onClose)
                         }
                     }
                     Spacer(Modifier.height(32.dp))
@@ -676,6 +736,7 @@ private fun WalletPicker(
     onPick: (String) -> Unit,
     onDismiss: () -> Unit,
     hidden: Boolean,
+    loaded: (String) -> Boolean,
     proven: (String) -> Long?,
     fiat: (String) -> FiatLine?,
     onAdd: () -> Unit,
@@ -684,14 +745,14 @@ private fun WalletPicker(
         onDismissRequest = onDismiss,
         title = { Text(stringResource(R.string.wallets)) },
         text = {
-            Column(Modifier.verticalScroll(rememberScrollState())) {
+            Column(Modifier.verticalScroll(rememberProbedScroll("HomeScreen3"))) {
                 for (w in wallets) {
                     Row(
                         Modifier.fillMaxWidth().clickable { onPick(w.id) }.padding(vertical = 8.dp),
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.spacedBy(12.dp),
                     ) {
-                        SealView(w.seal, 36.dp)
+                        SealView(w.seal, SealSizes.ADDRESS)
                         Column(Modifier.weight(1f)) {
                             Text(w.title, color = MaterialTheme.colorScheme.onSurface)
                             Text(
@@ -699,7 +760,9 @@ private fun WalletPicker(
                                 style = MaterialTheme.typography.bodyMedium,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                             )
-                            if (!hidden) {
+                            if (!hidden && !loaded(w.id)) {
+                                Text(stringResource(R.string.figure_loading), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                            } else if (!hidden) {
                                 val sats = proven(w.id)
                                 if (sats != null) {
                                     Text(amountWithUnit(sats, unit), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurface)

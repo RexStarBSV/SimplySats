@@ -161,7 +161,7 @@ class VaultWatchProofTest {
             return Vault(files, keys, 34, Throttle(store, { now }, { now }, { "b" }), { now }, java.security.SecureRandom(), FAST_KDF)
         }
         val v1 = vault()
-        v1.setLock(LockKind.PIN, pin, forKeys = true).done()
+        v1.setLock(LockKind.PIN, pin).done()
         v1.addWithSeed(v1.newId(), PHRASE_12, "", "A", pin).done()
         v1.verify(pin).done()
         assertTrue(files.map.containsKey("settings/throttle"))
@@ -196,7 +196,7 @@ class VaultWatchProofTest {
 
     @Test
     fun `a lost lock erase deletes the seal key and the app works again after it`() {
-        val first = VaultRig().also { it.vault.setLock(LockKind.PIN, pin, forKeys = true).done() }
+        val first = VaultRig().also { it.vault.setLock(LockKind.PIN, pin).done() }
         first.vault.addWithSeed(first.vault.newId(), PHRASE_24, "", "A", pin).done()
         first.keys.createMac(DeviceSeal.ALIAS)
         first.files.map.remove("lock.json")
@@ -218,7 +218,7 @@ class VaultWatchProofTest {
             return Vault(files, keys, 34, Throttle(store, { now }, { now }, { "b" }), { now }, java.security.SecureRandom(), FAST_KDF)
         }
         val v1 = vault()
-        v1.setLock(LockKind.PIN, pin, forKeys = true).done()
+        v1.setLock(LockKind.PIN, pin).done()
         v1.verify(pin).done()
         keys.stuck = true
         now += 6 * hour
@@ -261,7 +261,7 @@ class VaultWatchProofTest {
         var now = NOW
         fun vault(keys: VaultKeys) = Vault(files, keys, 34, Throttle(MemoryThrottleStore(), { now }), { now }, java.security.SecureRandom(), FAST_KDF)
         val first = vault(soft)
-        first.setLock(LockKind.PIN, pin, forKeys = true).done()
+        first.setLock(LockKind.PIN, pin).done()
         val id = first.addWithSeed(first.newId(), PHRASE_12, "", "A", pin).done().id
         val busy = StuckKeys(soft, Vault.WALLET_ALIAS_PREFIX + id, { IllegalStateException("busy") })
         busy.stuck = true

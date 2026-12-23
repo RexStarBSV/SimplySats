@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Copyright (c) 2026 SimplySats contributors. Licensed under the MIT licence, see LICENSE. -->
+<paths>
+    <cache-path name="seal_share" path="seal-share/" />
+</paths>

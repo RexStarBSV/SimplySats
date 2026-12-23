@@ -7,7 +7,6 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.RadioButton
@@ -78,6 +77,10 @@ fun ServersSection(vm: ServersViewModel) {
     ServersBody(st, vm::setMinSources, vm::setOnlyMine, vm::editAddress, vm::editPin, vm::add, { id -> offMain { vm.test(id) } }, vm::remove, vm::confirm, vm::dismiss)
 }
 
+/** The servers part has something to say: a problem, a question, a typed value or a test result. Its row opens by itself and goes first. */
+fun serversBusy(st: ServersState): Boolean =
+    st.problem != null || st.ask == ServersAsk.ONLY_MINE || st.ask == ServersAsk.ONLY_MINE_NEEDS_ONE || st.address.isNotBlank() || st.pin.isNotBlank() || st.servers.any { it.test != null }
+
 /** Minimum independent sources, then your own servers, with the questions each change asks first. */
 @Composable
 fun ServersBody(
@@ -92,35 +95,50 @@ fun ServersBody(
     onConfirm: () -> Unit,
     onDismiss: () -> Unit,
 ) {
-    Heading(stringResource(R.string.min_sources_title))
-    Body(stringResource(R.string.min_sources_body))
-    InfoCard {
-        for ((n, label) in listOf(2 to R.string.min_sources_two, 1 to R.string.min_sources_one)) {
-            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                RadioButton(selected = st.minSources == n, onClick = { onMin(n) })
-                Text(stringResource(label), style = MaterialTheme.typography.bodyLarge)
+    val busy = serversBusy(st)
+    FoldSection(
+        stringResource(R.string.min_sources_title),
+        stringResource(if (st.minSources == 1) R.string.min_sources_summary_one else R.string.min_sources_two),
+        startOpen = st.minLocked || st.ask == ServersAsk.MIN_ONE, alert = st.minSources == 1,
+    ) {
+        Body(stringResource(R.string.min_sources_body))
+        InfoCard {
+            for ((n, label) in listOf(2 to R.string.min_sources_two, 1 to R.string.min_sources_one)) {
+                Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                    RadioButton(selected = st.minSources == n, onClick = { onMin(n) })
+                    Text(stringResource(label), style = MaterialTheme.typography.bodyLarge)
+                }
             }
         }
+        Muted(stringResource(R.string.min_sources_note))
     }
     if (st.minLocked) WarningCard(stringResource(R.string.min_sources_locked))
-    Muted(stringResource(R.string.min_sources_note))
 
-    Heading(stringResource(R.string.servers_title))
-    Body(stringResource(R.string.servers_body))
-    for (row in st.servers) ServerRowView(row, onTest, onRemove)
-    AppField(st.address, onAddress, stringResource(R.string.servers_address), Modifier.fillMaxWidth(),
-        kind = FieldKind.ADDRESS, error = null)
-    AppField(st.pin, onPin, stringResource(R.string.servers_pin), Modifier.fillMaxWidth(), mono = true, kind = FieldKind.ADDRESS,
-        error = st.problem?.let { serverProblemText(it) })
-    AppButton(stringResource(R.string.servers_add), onAdd, enabled = st.address.isNotBlank())
-    Muted(stringResource(R.string.servers_note))
-    InfoCard {
-        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween) {
-            Column(Modifier.weight(1f)) {
-                Text(stringResource(R.string.servers_only_mine), style = MaterialTheme.typography.bodyLarge)
-                if (st.servers.isEmpty()) Muted(stringResource(R.string.servers_only_mine_note))
+    FoldSection(
+        stringResource(R.string.servers_title),
+        when {
+            st.servers.isEmpty() -> stringResource(R.string.fold_none)
+            st.onlyMine -> stringResource(R.string.servers_summary_only, st.servers.size)
+            else -> stringResource(R.string.servers_summary, st.servers.size)
+        },
+        startOpen = busy || st.ask == ServersAsk.ONLY_MINE || st.ask == ServersAsk.ONLY_MINE_NEEDS_ONE,
+    ) {
+        Body(stringResource(R.string.servers_body))
+        for (row in st.servers) ServerRowView(row, onTest, onRemove)
+        AppField(st.address, onAddress, stringResource(R.string.servers_address), Modifier.fillMaxWidth(),
+            kind = FieldKind.ADDRESS, error = null)
+        AppField(st.pin, onPin, stringResource(R.string.servers_pin), Modifier.fillMaxWidth(), mono = true, kind = FieldKind.ADDRESS,
+            error = st.problem?.let { serverProblemText(it) })
+        AppButton(stringResource(R.string.servers_add), onAdd, enabled = st.address.isNotBlank())
+        Muted(stringResource(R.string.servers_note))
+        InfoCard {
+            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween) {
+                Column(Modifier.weight(1f)) {
+                    Text(stringResource(R.string.servers_only_mine), style = MaterialTheme.typography.bodyLarge)
+                    if (st.servers.isEmpty()) Muted(stringResource(R.string.servers_only_mine_note))
+                }
+                Switch(checked = st.onlyMine, onCheckedChange = onOnlyMine, enabled = st.servers.isNotEmpty() || st.onlyMine)
             }
-            Switch(checked = st.onlyMine, onCheckedChange = onOnlyMine, enabled = st.servers.isNotEmpty() || st.onlyMine)
         }
     }
     when (st.ask) {

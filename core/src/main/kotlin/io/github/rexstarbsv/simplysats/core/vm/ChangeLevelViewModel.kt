@@ -293,7 +293,7 @@ class ChangeLevelViewModel(private val s: Services) : Store<LevelState>(LevelSta
     fun submitStronger(): Unit = work {
         val st = state
         if (st.step != LevelStep.STRENGTHEN) return@work
-        if (LockRules.check(st.lockKind, st.newSecret, forKeys = true) != null) return@work update { it.copy(error = LevelError.LOCK_WEAK) }
+        if (LockRules.check(st.lockKind, st.newSecret) != null) return@work update { it.copy(error = LevelError.LOCK_WEAK) }
         if (st.newSecret != st.newSecretConfirm) return@work update { it.copy(error = LevelError.LOCK_MISMATCH) }
         // working keeps the screen on while the lock changes under Argon2id
         update { it.copy(working = true) }

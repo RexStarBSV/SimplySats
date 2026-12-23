@@ -46,7 +46,7 @@ class VaultTest {
         assertEquals(LockError.PIN_TOO_SHORT, (r.vault.setLock(LockKind.PIN, "12345") as VaultOutcome.Invalid).error)
         assertEquals(LockError.PASSWORD_TOO_SHORT, (r.vault.setLock(LockKind.PASSWORD, "1234567") as VaultOutcome.Invalid).error)
         assertFalse(r.vault.lockIsSet)
-        assertNull(r.lock.setSecret(LockKind.PIN, "135790"))
+        assertNull(r.lock.setSecret(LockKind.PIN, "1357902468"))
         assertTrue(r.lock.isSet)
         assertEquals(LockKind.PIN, r.lock.kind)
     }
@@ -54,7 +54,7 @@ class VaultTest {
     @Test
     fun theLockCanBeSetOnlyOnce() {
         val r = VaultRig().ready()
-        assertEquals(VaultOutcome.Refused(Refusal.LOCK_EXISTS), r.vault.setLock(LockKind.PIN, "428163"))
+        assertEquals(VaultOutcome.Refused(Refusal.LOCK_EXISTS), r.vault.setLock(LockKind.PIN, "4281639075"))
         assertIs<VaultOutcome.Done<Unit>>(r.vault.verify(pin))
     }
 

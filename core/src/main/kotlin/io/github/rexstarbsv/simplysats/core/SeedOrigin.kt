@@ -11,7 +11,7 @@ import javax.crypto.spec.SecretKeySpec
  *
  * The bug this closes: a phrase from ElectrumSV carries no BIP39 checksum of its own, so it almost
  * always fails one. Telling its owner "these words are not a valid recovery phrase" is true of BIP39
- * and completely misleading — it sends them hunting a passphrase they remember perfectly well. The
+ * and completely misleading, it sends them hunting a passphrase they remember perfectly well. The
  * same went for a Spanish phrase, for four-letter paper backups, and for one transposed word.
  *
  * "Almost always", not "never": an Electrum seed is drawn from the same English wordlist, so about one
@@ -41,7 +41,7 @@ sealed interface SeedOrigin {
      * [repairs] are changes that WOULD make the phrase valid. They are not a diagnosis and must never
      * be worded as one. Measured on 250 trials per case: naming "the likely wrong word" is right 100%
      * of the time when the fault really is one mistyped lookalike word, and 0% of the time when two
-     * words were swapped or a word was replaced by an unrelated one — and nothing in the phrase says
+     * words were swapped or a word was replaced by an unrelated one, and nothing in the phrase says
      * which of those happened. Stated as "this change would also make it valid" every entry is true in
      * every case, and the owner, who has the paper, decides. Empty when there is no short list worth
      * showing.
@@ -62,7 +62,7 @@ sealed interface SeedOrigin {
 
     /**
      * An Electrum-family seed: ElectrumSV, Electrum, and the wallets that copied them. [kind] is the
-     * seed version the phrase carries — "standard", "segwit" or "two-factor". Only returned when the
+     * seed version the phrase carries, "standard", "segwit" or "two-factor". Only returned when the
      * phrase could not also be a mistyped BIP39 phrase; otherwise see [ElectrumOrBip39].
      */
     data class ElectrumSeed(val kind: String) : SeedOrigin
@@ -76,7 +76,7 @@ sealed interface SeedOrigin {
      * other way round, about 1 BIP39 phrase in 230 with a single wrong word lands on an Electrum seed
      * version by chance (1/256 for "01", plus 2/4096 for "100" and "101"; measured 16 of 4000, 0.40%,
      * against 0.44% predicted). Calling those an Electrum seed told their owner "checking the words
-     * again will not help" — the exact opposite of what they needed, and a same-day regression of the
+     * again will not help", the exact opposite of what they needed, and a same-day regression of the
      * commit that was meant to stop misdescribing refused phrases.
      */
     data class ElectrumOrBip39(val kind: String, val words: Int, val repairs: List<Repair>) : SeedOrigin
@@ -84,10 +84,13 @@ sealed interface SeedOrigin {
     /** An Electrum 1.x master seed written as 32 or 64 hex characters. */
     data object ElectrumOldHex : SeedOrigin
 
+    /** An old Electrum 1.x phrase: 12 (or 24) words of Electrum's own 1626-word list. */
+    data class ElectrumOldWords(val words: Int) : SeedOrigin
+
     /** 20 or 33 words that are not BIP39: the shape of a Trezor Shamir (SLIP39) backup share. */
     data class Slip39Share(val words: Int) : SeedOrigin
 
-    /** A BIP32 master private key. SimplySats already imports these — see [ImportKeys]. */
+    /** A BIP32 master private key. SimplySats already imports these, see [ImportKeys]. */
     data object MasterKeyXprv : SeedOrigin
 
     /** A BIP32 public key: watch-only, no spending. */
@@ -137,6 +140,11 @@ sealed interface SeedOrigin {
             // A valid English phrase: the case that already works.
             if (words.size in VALID_BIP39_COUNTS && Bip39.isValidMnemonic(trimmed)) {
                 return Bip39English(words.size)
+            }
+
+            if (tokens.size == 12 || tokens.size == 24) {
+                val old = ElectrumWords.oldSeedHex(trimmed)
+                if (old != null && trimmed.any { it.isWhitespace() }) return ElectrumOldWords(tokens.size)
             }
 
             val allEnglish = words.isNotEmpty() && words.all { Bip39Wordlist.isWord(it) }
@@ -195,36 +203,8 @@ sealed interface SeedOrigin {
             return ELECTRUM_PREFIXES.entries.firstOrNull { digest.startsWith(it.key) }?.value
         }
 
-        /**
-         * Electrum's own normalisation, which its seed-version check is defined over: NFKD, lowercase,
-         * combining marks dropped, whitespace collapsed, and whitespace BETWEEN two CJK characters
-         * removed entirely. The CJK rule is why a Japanese Electrum seed verifies at all.
-         */
-        fun electrumNormalize(text: String): String {
-            val n = Normalizer.normalize(text, Normalizer.Form.NFKD).lowercase()
-            val noMarks = buildString { for (c in n) if (Character.getType(c).toByte() != Character.NON_SPACING_MARK) append(c) }
-            val collapsed = noMarks.trim().split(Regex("\\s+")).filter { it.isNotEmpty() }.joinToString(" ")
-            return buildString {
-                for (i in collapsed.indices) {
-                    val c = collapsed[i]
-                    val between = c == ' ' && i > 0 && i < collapsed.length - 1 &&
-                        isCjk(collapsed[i - 1]) && isCjk(collapsed[i + 1])
-                    if (!between) append(c)
-                }
-            }
-        }
-
-        private fun isCjk(c: Char): Boolean {
-            val b = Character.UnicodeBlock.of(c) ?: return false
-            return b == Character.UnicodeBlock.CJK_UNIFIED_IDEOGRAPHS ||
-                b == Character.UnicodeBlock.CJK_UNIFIED_IDEOGRAPHS_EXTENSION_A ||
-                b == Character.UnicodeBlock.CJK_COMPATIBILITY_IDEOGRAPHS ||
-                b == Character.UnicodeBlock.HIRAGANA ||
-                b == Character.UnicodeBlock.KATAKANA ||
-                b == Character.UnicodeBlock.HANGUL_SYLLABLES ||
-                b == Character.UnicodeBlock.HANGUL_JAMO ||
-                b == Character.UnicodeBlock.HANGUL_COMPATIBILITY_JAMO
-        }
+        /** Electrum's own normalisation of a phrase or passphrase, see [ElectrumText.normalize]. */
+        fun electrumNormalize(text: String): String = ElectrumText.normalize(text)
 
         /** At most this many repairs are listed; past it the list is noise and none is shown. */
         const val MAX_REPAIRS = 3
@@ -237,7 +217,7 @@ sealed interface SeedOrigin {
          *  - An adjacent swap. When exactly one adjacent swap validates, it is the right one 100% of the
          *    time for a phrase that really was transposed (137/250 at 12 words, 241/250 at 24). On a
          *    phrase whose fault was a wrong word instead, an adjacent swap still validates 36% of the
-         *    time at 12 words and 8% at 24 — those are real alternative repairs, not errors, which is
+         *    time at 12 words and 8% at 24, those are real alternative repairs, not errors, which is
          *    why the wording must stay "would also make it valid".
          *  - One word replaced by a similar list word. Right 100% of the time when the fault is one
          *    mistyped lookalike, and meaningless when it is not; same wording rule.
@@ -337,7 +317,7 @@ sealed interface SeedOrigin {
          * BIP39 uniqueness is the first four letters OR the whole word when it is shorter, so an exact
          * list word is its own single expansion even though other words begin with it: "ski" begins 4
          * list words and "win" begins 7. Without this an abbreviated backup holding any short word was
-         * not recognised — measured at 474 of 2000 random 12-word backups and 870 of 2000 at 24 words.
+         * not recognised, measured at 474 of 2000 random 12-word backups and 870 of 2000 at 24 words.
          */
         fun prefixMatches(prefix: String): List<String> =
             if (Bip39Wordlist.isWord(prefix)) listOf(prefix)

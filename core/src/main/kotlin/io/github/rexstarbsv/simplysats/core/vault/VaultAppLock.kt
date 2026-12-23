@@ -6,6 +6,7 @@ import io.github.rexstarbsv.simplysats.core.data.AppLock
 import io.github.rexstarbsv.simplysats.core.data.UnlockResult
 import io.github.rexstarbsv.simplysats.core.lock.LockError
 import io.github.rexstarbsv.simplysats.core.lock.LockKind
+import io.github.rexstarbsv.simplysats.core.lock.LockRules
 import io.github.rexstarbsv.simplysats.core.lock.SessionLock
 
 /**
@@ -21,26 +22,35 @@ class VaultAppLock(
 
     override val isSet: Boolean get() = vault.lockIsSet
     override val kind: LockKind? get() = vault.lockKind()
-    override val isUnlocked: Boolean get() = session.unlocked
+    override val acceptances: Int get() = session.acceptances
+    override val isUnlocked: Boolean get() = session.unlocked && !mustChange
     override val fingerprintOn: Boolean get() = session.fingerprintOn && hasSecureHardware
-    override val fingerprintUsable: Boolean get() = hasSecureHardware && session.fingerprintUsable()
+    override val fingerprintUsable: Boolean get() = hasSecureHardware && !mustChange && session.fingerprintUsable()
+    @Volatile
+    override var mustChange: Boolean = false
+        private set
 
-    override fun setSecret(kind: LockKind, secret: String, forKeys: Boolean): LockError? = when (val r = vault.setLock(kind, secret, forKeys)) {
+    override fun setSecret(kind: LockKind, secret: String): LockError? = when (val r = vault.setLock(kind, secret)) {
         is VaultOutcome.Invalid -> r.error
         is VaultOutcome.Done -> { session.secretAccepted(); null }
         is VaultOutcome.Refused -> if (r.reason == Refusal.LOCK_EXISTS) error("the app lock is already set") else LockError.STORAGE_FAILED
         else -> error("the app lock is already set")
     }
 
-    override fun verify(secret: String): UnlockResult = when (val r = vault.verify(secret)) {
-        is VaultOutcome.Done -> { session.secretAccepted(); UnlockResult.Ok }
+    override fun verify(secret: String): UnlockResult = when (val r = KeyProbe.timed("pin check", { false }) { vault.verify(secret) }) {
+        is VaultOutcome.Done -> {
+            // set before the session counts as unlocked, so no reader sees "unlocked" with a lock that must change
+            mustChange = vault.lockKind()?.let { !LockRules.meets(it, secret) } ?: false
+            session.secretAccepted()
+            UnlockResult.Ok
+        }
         is VaultOutcome.Throttled -> UnlockResult.Throttled(r.waitSeconds)
         is VaultOutcome.Refused -> r.reason.storageProblem()?.let { UnlockResult.CannotOpen(it) } ?: UnlockResult.Wrong
         else -> UnlockResult.Wrong
     }
 
     override fun change(old: String, kind: LockKind, new: String): VaultOutcome<Unit> =
-        vault.changeLock(old, kind, new).also { if (it is VaultOutcome.Done) session.secretAccepted() }
+        vault.changeLock(old, kind, new).also { if (it is VaultOutcome.Done) { mustChange = false; session.secretAccepted() } }
 
     override fun setFingerprint(secret: String, on: Boolean): VaultOutcome<Unit> {
         if (on && !hasSecureHardware) return VaultOutcome.Refused(Refusal.KEY_UNAVAILABLE)
@@ -52,7 +62,7 @@ class VaultAppLock(
         return r
     }
 
-    override fun fingerprintAccepted(): Boolean = hasSecureHardware && session.fingerprintAccepted()
+    override fun fingerprintAccepted(): Boolean = hasSecureHardware && !mustChange && session.fingerprintAccepted()
     override fun fingerprintRejected(): Boolean = session.fingerprintRejected()
     override fun relock() = session.relock()
 }

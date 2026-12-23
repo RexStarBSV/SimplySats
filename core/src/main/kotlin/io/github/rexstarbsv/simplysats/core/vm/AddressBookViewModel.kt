@@ -78,6 +78,13 @@ class AddressBookViewModel(
         return writeNotes(next)
     }
 
+    /** Sets the note on [txid] only when it has none (a note the user wrote is never replaced). False when one is there or it could not be kept. */
+    @Synchronized
+    fun addNoteIfAbsent(txid: String, text: String): Boolean {
+        if (text.isEmpty() || state.notes.any { it.txid == txid }) return false
+        return setNote(txid, text)
+    }
+
     private fun writePayees(next: List<BackupPayee>): Boolean = try {
         book.save(next)
         update { it.copy(payees = next) }

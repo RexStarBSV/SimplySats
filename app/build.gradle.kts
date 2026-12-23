@@ -59,8 +59,8 @@ android {
         applicationId = "io.github.rexstarbsv.simplysats"
         minSdk = 24
         targetSdk = 34
-        versionCode = 3
-        versionName = "0.1.0-rc3"
+        versionCode = 4
+        versionName = "0.1.0-rc4"
         buildConfigField("boolean", "LEVEL3_ENABLED", "true")
     }
 
@@ -176,7 +176,7 @@ val allowedComponents = mapOf(
     // camera-core's holder of the Camera2 config class name: disabled, exported=false, runs nothing
     "service" to setOf("androidx.camera.core.impl.MetadataHolderService"),
     // the one start-up provider: it only starts the initializers below (EmojiCompat's is removed in the source manifest)
-    "provider" to setOf("androidx.startup.InitializationProvider"),
+    "provider" to setOf("androidx.startup.InitializationProvider", "androidx.core.content.FileProvider"),   // the second hands one seal picture to the share sheet: its private cache folder only
     "receiver" to emptySet(),
 )
 val allowedInitializers = setOf(
@@ -191,6 +191,7 @@ val allowedPermissions = setOf(
     "android.permission.INTERNET",                       // Tor and the servers, only after the user goes online
     "android.permission.ACCESS_NETWORK_STATE",           // whether the phone has any network, so "no network" is told from "Tor is blocked"; sends nothing
     "android.permission.CAMERA",                         // scanning QR codes
+    "android.permission.HIDE_OVERLAY_WINDOWS",           // hides other apps' overlay windows while the app is in front (Android 12 and newer); a normal permission
     "android.permission.USE_BIOMETRIC",                  // the fingerprint unlock (biometric library)
     "android.permission.USE_FINGERPRINT",                // the same, on API 28 and older (biometric library)
     "io.github.rexstarbsv.simplysats.DYNAMIC_RECEIVER_NOT_EXPORTED_PERMISSION",   // androidx.core's guard for unexported receivers
@@ -223,7 +224,17 @@ val checkManifestComponents by tasks.registering {
                 }
             }
         }
-        if (doc.getElementsByTagName("queries").length > 0) problems += "the manifest declares <queries>"
+        // Package visibility: the two Tor Browser packages (the optional explorer link), and nothing else.
+        val visible = ArrayList<String>()
+        val queries = doc.getElementsByTagName("queries")
+        for (i in 0 until queries.length) {
+            val inside = (queries.item(i) as org.w3c.dom.Element).getElementsByTagName("*")
+            for (j in 0 until inside.length) {
+                val e = inside.item(j) as org.w3c.dom.Element
+                visible += e.tagName + " " + e.getAttributeNS(ns, "name")
+            }
+        }
+        if (visible.sorted() != listOf("package org.torproject.torbrowser", "package org.torproject.torbrowser_alpha")) problems += "<queries> must hold the two Tor Browser packages only, not $visible"
         for (tag in listOf("uses-permission", "uses-permission-sdk-23")) {
             val found = doc.getElementsByTagName(tag)
             for (i in 0 until found.length) {

@@ -108,7 +108,7 @@ object BackupFormat {
     /** The highest version this reader understands. The writer emits it only when there is v2 data (address book or notes). */
     const val MAX_VERSION = 2
     const val PATH = "m/44'/0'/0'"
-    const val MAX_WALLETS = 100
+    const val MAX_WALLETS = io.github.rexstarbsv.simplysats.core.vault.WalletLimit.MAX
     private const val MAX_NAME = 100
     const val MAX_ATTACHMENTS = 2 * MAX_WALLETS
     const val MAX_FILE_NAME = 150
@@ -133,6 +133,7 @@ object BackupFormat {
 
     /** The record as UTF-8 JSON. The caller wipes the result. Throws [IllegalArgumentException] for a record that breaks the format. */
     fun encode(p: BackupPayload): ByteArray {
+        require(p.wallets.size <= MAX_WALLETS) { "too many wallets for one file" }
         val out = Sink()
         try {
             // Keep only entries a reader will accept, so invalid metadata can never block the wallet backup, sorted on a fully

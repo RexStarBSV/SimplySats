@@ -57,7 +57,7 @@ removes that risk.
 
 ## Old phones
 
-On Android 10 or older, the app warns: "This phone runs Android 10 or older, which no longer gets security updates.
+On Android 10 or older, the app warns: "This phone runs Android 10 or older. Older versions lack the stronger key protection of Android 11 and newer, and older phones often lack a secure chip.
 Words typed here go into a phone that may be compromised. Use one-time spending from paper only if you accept that."
 You can still go on.
 

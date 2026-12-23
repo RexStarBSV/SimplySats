@@ -1,0 +1,80 @@
+# gallery entries that may scroll at 411 x 731 dp in English (route state # why). Anything else must fit.
+setup dice-only  # setup step within a few dozen to a few hundred dp; Next or the main button is pinned
+setup dice-few  # setup step within a few dozen to a few hundred dp; Next or the main button is pinned
+setup dice-info  # setup step within a few dozen to a few hundred dp; Next or the main button is pinned
+setup words  # setup step within a few dozen to a few hundred dp; Next or the main button is pinned
+setup words-dice  # setup step within a few dozen to a few hundred dp; Next or the main button is pinned
+setup gate  # typing 12 or 24 words; main button pinned
+setup restore  # typing 12 or 24 words; main button pinned
+setup restore-seal-passphrase  # typing 12 or 24 words; main button pinned
+setup level2  # setup step within a few dozen to a few hundred dp; Next or the main button is pinned
+setup level2-radios  # setup step within a few dozen to a few hundred dp; Next or the main button is pinned
+setup level2-words  # setup step within a few dozen to a few hundred dp; Next or the main button is pinned
+setup level2-gate  # typing 12 or 24 words; main button pinned
+seal -  # seal sheet; its buttons are in the sheet
+seal wallet  # seal sheet; its buttons are in the sheet
+seal address  # seal sheet; its buttons are in the sheet
+seal signer  # seal sheet; its buttons are in the sheet
+seal release  # seal sheet; its buttons are in the sheet
+send paper  # typing 12 or 24 words; main button pinned
+send paper-radios  # page within a few dozen dp; its main button is pinned
+send paper-words  # typing 12 or 24 words; main button pinned
+send paper-mismatch  # typing 12 or 24 words; main button pinned
+send paper-aborted  # page within a few dozen dp; its main button is pinned
+send paper-signing  # typing 12 or 24 words; main button pinned
+send paymail-level3  # page within a few dozen dp; its main button is pinned
+backup pdf-note  # PDF note with the words or address card; the button is pinned
+address pdf-note  # PDF note with the words or address card; the button is pinned
+sweep review-apart  # sweep review or result; the main button is pinned with its warning
+sweep unsent  # sweep review or result; the main button is pinned with its warning
+importcash error-words  # import warning, intro, fields and result; Read or Scan is pinned
+importcash error-checksum  # import warning, intro, fields and result; Read or Scan is pinned
+importcash error-path  # import warning, intro, fields and result; Read or Scan is pinned
+importcash error-both  # import warning, intro, fields and result; Read or Scan is pinned
+importcash found  # import warning, intro, fields and result; Read or Scan is pinned
+importcash found-trimmed  # import warning, intro, fields and result; Read or Scan is pinned
+importcash left  # import warning, intro, fields and result; Read or Scan is pinned
+importcash incomplete  # import warning, intro, fields and result; Read or Scan is pinned
+signerenrol save-failed  # pairing result; the button is pinned
+network without-tor  # a section is open by itself (problem, question or typed value); the Go online or offline button is pinned
+network bridge-typed  # a section is open by itself (problem, question or typed value); the Go online or offline button is pinned
+network bridge-set  # a section is open by itself (problem, question or typed value); the Go online or offline button is pinned
+network bridge-onion  # a section is open by itself (problem, question or typed value); the Go online or offline button is pinned
+network bridge-problem-http  # a section is open by itself (problem, question or typed value); the Go online or offline button is pinned
+network bridge-problem-private  # a section is open by itself (problem, question or typed value); the Go online or offline button is pinned
+network bridge-problem-onion  # a section is open by itself (problem, question or typed value); the Go online or offline button is pinned
+network bridge-testing  # a section is open by itself (problem, question or typed value); the Go online or offline button is pinned
+network bridge-headers  # a section is open by itself (problem, question or typed value); the Go online or offline button is pinned
+network bridge-broadcast-only  # a section is open by itself (problem, question or typed value); the Go online or offline button is pinned
+network bridge-unreachable  # a section is open by itself (problem, question or typed value); the Go online or offline button is pinned
+network bridge-timeout  # a section is open by itself (problem, question or typed value); the Go online or offline button is pinned
+network bridge-no-route  # a section is open by itself (problem, question or typed value); the Go online or offline button is pinned
+network bridge-bad-answer  # a section is open by itself (problem, question or typed value); the Go online or offline button is pinned
+network bridge-refused  # a section is open by itself (problem, question or typed value); the Go online or offline button is pinned
+network min-warning  # a section is open by itself (problem, question or typed value); the Go online or offline button is pinned
+network servers-typed  # a section is open by itself (problem, question or typed value); the Go online or offline button is pinned
+network servers-problem-address  # a section is open by itself (problem, question or typed value); the Go online or offline button is pinned
+network servers-problem-plain  # a section is open by itself (problem, question or typed value); the Go online or offline button is pinned
+network servers-problem-pin  # a section is open by itself (problem, question or typed value); the Go online or offline button is pinned
+network servers-problem-pin-tls  # a section is open by itself (problem, question or typed value); the Go online or offline button is pinned
+network servers-problem-duplicate  # a section is open by itself (problem, question or typed value); the Go online or offline button is pinned
+network servers-testing  # a section is open by itself (problem, question or typed value); the Go online or offline button is pinned
+network servers-test-ok  # a section is open by itself (problem, question or typed value); the Go online or offline button is pinned
+network servers-test-offline  # a section is open by itself (problem, question or typed value); the Go online or offline button is pinned
+network servers-test-no-route  # a section is open by itself (problem, question or typed value); the Go online or offline button is pinned
+network servers-test-unreachable  # a section is open by itself (problem, question or typed value); the Go online or offline button is pinned
+network servers-test-timeout  # a section is open by itself (problem, question or typed value); the Go online or offline button is pinned
+network servers-test-pin  # a section is open by itself (problem, question or typed value); the Go online or offline button is pinned
+network servers-test-not-electrum  # a section is open by itself (problem, question or typed value); the Go online or offline button is pinned
+network servers-test-no-chain  # a section is open by itself (problem, question or typed value); the Go online or offline button is pinned
+network servers-test-tip  # a section is open by itself (problem, question or typed value); the Go online or offline button is pinned
+network servers-test-behind  # a section is open by itself (problem, question or typed value); the Go online or offline button is pinned
+network servers-test-history  # a section is open by itself (problem, question or typed value); the Go online or offline button is pinned
+network servers-only-warning  # a section is open by itself (problem, question or typed value); the Go online or offline button is pinned
+network servers-only-needs-one  # a section is open by itself (problem, question or typed value); the Go online or offline button is pinned
+network servers-only-locked  # a section is open by itself (problem, question or typed value); the Go online or offline button is pinned
+changelevel words  # typing 12 or 24 words; main button pinned
+changelevel words-wrong  # typing 12 or 24 words; main button pinned
+changelevel two-words  # typing 12 or 24 words; main button pinned
+changelevel three-details  # typing 12 or 24 words; main button pinned
+changelevel watch-details  # typing 12 or 24 words; main button pinned

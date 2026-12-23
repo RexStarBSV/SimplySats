@@ -224,4 +224,12 @@ class NetworkSession(
     fun decline() {
         take()?.let { it.declined() }
     }
+
+    /**
+     * The app locked or left the screen: the question and what waited on it are dropped, nothing runs and nothing is sent.
+     * The screens it came from are gone, so the action is not run later; after unlock the user asks again and is asked again.
+     */
+    fun dismissPrompt() {
+        take()
+    }
 }

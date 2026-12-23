@@ -8,7 +8,8 @@ check, and the app lock. For level 3 the words are made on the offline signer in
 
 Pick level 1 (phone) or level 2 (paper). See [Choosing a level](getting-started.md#choosing-a-level).
 
-- On Android 10 and older, level 1 is refused. The app explains why and offers a watch-only wallet instead.
+- On Android 10 and older, a card above the choice says this phone cannot hold a level 1 wallet. Level 1 is greyed out and
+  level 2 is already chosen. **Watch a wallet** on the first screen works too.
 - Level 2 is set up with **every radio off**: switch on flight mode, and check that Wi-Fi, Bluetooth and NFC are off.
   While a radio is on, the screens that show or take words are covered and wait. SimplySats never switches a radio
   itself. Its radio check does not look at a cable (see [Wired connections](spend-from-paper.md#wired-connections)): unplug every cable and dock first, because a phone on a wired network can be online with
@@ -50,7 +51,7 @@ Patterns typed by hand instead of real rolls, for example 123456 repeated, are w
 
 ### Check the words yourself
 
-Dice only shows the words and the SHA-256 of your rolls. With a computer that is offline you can rebuild the words: type your rolls as digits only, with no spaces and no line break, take the SHA-256 of that text (for example printf %s 'YOUR ROLLS' | sha256sum), keep the first 64 hex characters (24 words) or the first 32 (12 words) as the BIP 39 entropy, and turn it into words with the English word list.
+Rebuild the words offline: type your rolls as digits only (no spaces, no line break), take the SHA-256 of that text (for example printf %s 'YOUR ROLLS' | sha256sum), keep the first 64 hex characters (24 words) or 32 (12 words) as the BIP 39 entropy, and turn it into words with the English word list.
 
 If unsure, use "Mixed with the phone".
 
@@ -91,8 +92,9 @@ BIP39  m/44'/0'/0'  P2PKH  gap 20  BSV
 ```
 
 and the **wallet seal** with its short code. Write the words in order, the path line, and the seal code next to them.
-(If the wallet has a 25th word, think before writing the seal code on the same paper: words plus the code let someone
-test 25th-word guesses. The printed sheet leaves it off for that reason.)
+(A wallet with a 25th word has no seal to write next to the words: its seal is made from the 25th word, and words plus that
+code would let someone test 25th-word guesses. The app shows no seal for it and the printed sheet leaves it off. Write the 25th
+word on paper too, apart from the words.)
 
 A tool on the phone that reads the screen for accessibility may still see the words. Close any such app first.
 
@@ -123,12 +125,12 @@ the device that made the words, and make one small paper spend, before you put s
 The first wallet sets the **app lock**: a PIN or a password. It is asked when the app opens, before words are shown,
 before a wallet is erased, and before every spend from the phone.
 
-| The lock guards | Minimum |
-|---|---|
-| Watch-only wallets only (levels 2 and 3) | PIN of 6 digits, or password of 8 characters |
-| Any wallet with keys on the phone (level 1) | **PIN of 10 digits, or password of 8 characters** |
+One rule for every wallet, watch-only included: **a PIN of 10 or more digits, or a password of 8 or more characters.** The
+setup screens say so before you type.
 
-If you add a level 1 wallet later and your lock is weaker than that, the app asks you to choose a stronger one first.
+If you used an older version with a shorter PIN (a 6-digit one on a watch-only wallet, say), that PIN still opens the app
+once. Right after it, the app asks for a new PIN or password that meets the rule. Your wallets are not touched. If you
+cancel, the app locks again, and you are asked again at the next unlock.
 
 - **A forgotten PIN or password is not a loss of coins.** Restore the wallet from your words.
 - **Wrong tries:** the first 4 cost nothing. After that the app makes you wait, starting at 1 second and doubling, up
@@ -151,10 +153,10 @@ never confused. One app lock covers them all.
 
 ## If you came from SimplyCash
 
-If you chose **Import from SimplyCash** on the first screen, you make the wallet exactly as on this page. The words you
+If you chose **Import from another wallet** on the first screen, you make the wallet exactly as on this page. The words you
 write down in step 5 are the NEW SimplySats words, not your SimplyCash words (those use a different path,
 `m/44'/145'/0'`). When the backup check in step 6 is done, the app opens the import screen. See
-[Import from SimplyCash](import-from-simplycash.md).
+[Import from another wallet](import-from-another-wallet.md).
 
 ## Erasing a wallet
 

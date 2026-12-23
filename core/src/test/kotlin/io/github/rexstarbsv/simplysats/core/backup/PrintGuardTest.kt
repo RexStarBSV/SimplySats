@@ -72,4 +72,20 @@ class PrintGuardTest {
         assertFalse(g.holding())
         assertFalse(g.expired())
     }
+
+    @Test
+    fun aPrintThatThrowsLetsGoOfTheGuardAndASecondTapWhileHeldIsIgnored() {
+        val g = PrintGuard { 0L }
+        var failed = false
+        assertFalse(g.tryStart(secret = false, onFail = { failed = true }) { error("no print service") })
+        assertFalse(g.holding())
+        assertTrue(failed)
+        assertTrue(g.tryStart(secret = false) { true })
+        assertTrue(g.holding())
+        var second = false
+        assertFalse(g.tryStart(secret = false) { second = true; true })
+        assertFalse(second)
+        assertTrue(g.holding())
+        assertFalse(g.tryStart(secret = true) { false })
+    }
 }

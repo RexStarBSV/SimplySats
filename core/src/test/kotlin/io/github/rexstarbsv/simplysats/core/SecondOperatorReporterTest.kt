@@ -27,7 +27,7 @@ class SecondOperatorReporterTest {
         all = rig.operators
         live = all.take(3)
         LedgerRig(chain = chain, rig = rig).use { r ->
-            val ledger = r.ledger()
+            val ledger = r.ledger(random = seededRandom(1))
             val secret = Hex.decode(ledger.snapshot().state.secret)
             val four = Spreader(all, secret, rig.spreadConfig, Random(1))
             val index = (0L..15L).first { four.primary(r.address(0, it)).id == "op3" }
@@ -64,7 +64,7 @@ class SecondOperatorReporterTest {
         val rig = ChainRig(chain, operatorCount = 4, liveOperators = { live })
         val all = rig.operators
         LedgerRig(chain = chain, rig = rig).use { r ->
-            val first = r.ledger()
+            val first = r.ledger(random = seededRandom(1))
             val secret = Hex.decode(first.snapshot().state.secret)
             val four = Spreader(all, secret, rig.spreadConfig, Random(1))
             val index = (0L..15L).first { four.primary(r.address(0, it)).id == "op3" }

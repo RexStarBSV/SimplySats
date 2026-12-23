@@ -85,7 +85,7 @@ class RegtestPaperTest {
         setup.chooseNew(); setup.setLevel(ColdLevel.TWO); setup.nextFromOptions(); setup.nextFromPassphrase(); setup.nextFromWords()
         words.split(" ").forEachIndexed { i, w -> setup.setWord(i, w) }
         setup.submitGate()
-        setup.setPassword("428163"); setup.setPasswordConfirm("428163"); setup.submitPassword()
+        setup.setPassword("4281639075"); setup.setPasswordConfirm("4281639075"); setup.submitPassword()
         assertTrue(setup.finished)
         val w = rig.wallets.wallets().single()
         assertEquals(ColdLevel.TWO, w.level)

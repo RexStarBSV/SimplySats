@@ -34,6 +34,9 @@ object Age {
     const val MAX_READ_LOG_N = 22
     const val CHUNK = 65536
     const val MAX_FILE_BYTES = 8 * 1024 * 1024
+
+    /** Whether a file made from [plainSize] bytes stays within [MAX_FILE_BYTES]: the header, a tag per chunk and the nonce are counted with room to spare. */
+    fun fits(plainSize: Int): Boolean = plainSize.toLong() + (plainSize / CHUNK + 1) * 16L + 1024 <= MAX_FILE_BYTES
     private const val TAG = 16
     private const val SCRYPT_LABEL = "age-encryption.org/v1/scrypt"
     private const val SALT_LEN = 16

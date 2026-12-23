@@ -13,6 +13,12 @@ interface VaultFiles {
     /** Whether a plain file is there, without reading it. */
     fun exists(path: String): Boolean = read(path) != null
 
+    /** True only when the path is proven not to be there; false when it is there or when that cannot be told (an I/O fault). */
+    fun provenAbsent(path: String): Boolean = !exists(path)
+
+    /** Names of every plain file in [dir], stranded temp copies included; null when the folder cannot be listed. */
+    fun allNames(dir: String): List<String>? = names(dir)
+
     /** Durable and whole or not at all: a temp file, synced, then renamed over the old one. */
     fun write(path: String, bytes: ByteArray)
 
@@ -53,6 +59,8 @@ interface VaultKeys {
 class KeyAbsent(message: String) : java.security.GeneralSecurityException(message)
 
 enum class Refusal {
+    /** The phone already holds [WalletLimit.MAX] wallets: nothing is added. Never given for a change to a wallet that exists. */
+    WALLET_LIMIT,
     NEEDS_NEWER_ANDROID,
     NO_LOCK,
     LOCK_EXISTS,

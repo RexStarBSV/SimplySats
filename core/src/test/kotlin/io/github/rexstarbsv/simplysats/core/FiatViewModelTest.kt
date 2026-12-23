@@ -67,7 +67,7 @@ class FiatViewModelTest {
         val history = HistoryViewModel(e.services, settings, ZoneOffset.UTC, pageSize = 10)
         val proven = home.state.balance!!.proven
         assertEquals(rate.figure(proven, en), home.fiatBalance(en)!!.figure)
-        assertEquals("USD", home.fiatBalance(en)!!.code)
+        assertEquals("$", home.fiatBalance(en)!!.code)
         assertEquals(rate.enteredOn, home.fiatBalance(en)!!.enteredOn)
         assertEquals(rate.figure(proven, en), home.fiatWallet(home.state.current!!.id, en)!!.figure)
         home.setRequestText("0.001")
@@ -113,8 +113,9 @@ class FiatViewModelTest {
         assertEquals("USD", fiat.state.codeText)
         assertEquals("50", fiat.state.rateText)
         fiat.setRate("52,5"); fiat.setSecret(PASSWORD)
-        assertFalse(fiat.save(en))
+        assertFalse(fiat.save(en), "a comma is never a decimal point")
         assertEquals(BigDecimal("50"), store.value!!.ratePerBsv)
+        fiat.setRate("52.5")
         assertTrue(fiat.save(de))
         assertEquals(BigDecimal("52.5"), store.value!!.ratePerBsv)
         assertEquals(LocalDate.of(2026, 12, 9), store.value!!.enteredOn)
@@ -127,7 +128,7 @@ class FiatViewModelTest {
         fiat.open(en)
         assertEquals(CodeCheck.Empty, fiat.draft(en).code)
         assertEquals(RateCheck.Refused(RateRefusal.EMPTY), fiat.draft(en).rate)
-        fiat.setCode("US D"); fiat.setRate("0")
+        fiat.setCode("US2D"); fiat.setRate("0")
         assertEquals(CodeCheck.Invalid, fiat.draft(en).code)
         assertEquals(RateCheck.Refused(RateRefusal.ZERO), fiat.draft(en).rate)
         assertFalse(fiat.draft(en).canSave)
@@ -302,14 +303,14 @@ class FiatViewModelTest {
         assertEquals(FiatError.UNAVAILABLE, fiat.state.error)
         assertEquals(kept, fiat.state.rate, "the rate on screen is as it was")
         assertEquals(kept, store.value, "and on disk")
-        fiat.setSecret(PASSWORD)
+        fiat.pick("CHF"); fiat.setSecret(PASSWORD)
         assertFalse(fiat.remove())
         assertEquals(FiatError.UNAVAILABLE, fiat.state.error)
         assertEquals(kept, fiat.state.rate)
         fiat.setSecret(PASSWORD); fiat.show(en)
         assertEquals(FiatError.UNAVAILABLE, fiat.state.error)
         failing = false
-        fiat.setSecret(PASSWORD)
+        fiat.pick("CHF"); fiat.setSecret(PASSWORD)
         assertTrue(fiat.remove())
         assertNull(store.value)
     }
@@ -341,7 +342,7 @@ class FiatViewModelTest {
         val core = File("src/main/kotlin/io/github/rexstarbsv/simplysats/core")
         val allowedCore = setOf(
             "model/FiatRate.kt", "vm/FiatViewModel.kt", "vm/ShellViewModels.kt", "vm/WalletViewModels.kt",
-            "vault/FiatRecord.kt", "vault/VaultFiat.kt", "vault/Vault.kt", "vault/OnDeviceFormats.kt", "vault/DeviceSeal.kt",
+            "model/FiatCurrency.kt", "vault/FiatRecord.kt", "vault/VaultFiat.kt", "vault/Vault.kt", "vault/OnDeviceFormats.kt", "vault/DeviceSeal.kt",
         )
         assertEquals(allowedCore, fiatFiles(core), "only the formatter, the view models and the vault record mention fiat, in any case")
         val vm = File(core, "vm")
@@ -376,6 +377,15 @@ class FiatViewModelTest {
                 "fun readFiat(secret: String): VaultOutcome<FiatRate?> = withLockKey(secret) { lk ->",
                 "fun writeFiat(secret: String, rate: FiatRate?): VaultOutcome<Unit> = withLockKey(secret) { lk ->",
                 "if (file == null) runCatching { files.write(FiatRecord.FILE, FiatRecord.decoy(random)) }",
+                "fun readFiatBook(secret: String): VaultOutcome<FiatBook> = withLockKey(secret) { lk ->",
+                "fun writeFiatBook(secret: String, book: FiatBook): VaultOutcome<Unit> = withLockKey(secret) { lk ->",
+                "import io.github.rexstarbsv.simplysats.core.model.FiatBook",
+                "if (file == null) runCatching { files.write(FiatRecord.FILE, FiatRecord.decoy(random)) }",
+                "val file = files.read(FiatRecord.FILE)",
+                "files.write(FiatRecord.FILE, FiatRecord.seal(lk, book, random))",
+                "VaultOutcome.Done(book ?: FiatBook())",
+                "val book = FiatRecord.openBook(file, lk)",
+                "if (file != null && file.size == FiatRecord.V1_FILE_BYTES) runCatching { files.write(FiatRecord.FILE, FiatRecord.seal(lk, book, random)) }",
                 "import io.github.rexstarbsv.simplysats.core.model.FiatRate",
                 "runCatching { files.write(FiatRecord.FILE, FiatRecord.decoy(random)) }",
                 "val file = files.read(FiatRecord.FILE)",
@@ -396,6 +406,7 @@ class FiatViewModelTest {
     fun `no fiat file holds network code`() {
         val files = listOf(
             "src/main/kotlin/io/github/rexstarbsv/simplysats/core/model/FiatRate.kt",
+            "src/main/kotlin/io/github/rexstarbsv/simplysats/core/model/FiatCurrency.kt",
             "src/main/kotlin/io/github/rexstarbsv/simplysats/core/vm/FiatViewModel.kt",
             "src/main/kotlin/io/github/rexstarbsv/simplysats/core/vault/FiatRecord.kt",
             "src/main/kotlin/io/github/rexstarbsv/simplysats/core/vault/VaultFiat.kt",
@@ -407,5 +418,109 @@ class FiatViewModelTest {
             assertFalse(net.containsMatchIn(text.lines().filterNot { it.trimStart().startsWith("*") || it.trimStart().startsWith("/*") || it.trimStart().startsWith("//") }.joinToString("\n")), f)
         }
         assertTrue(files.take(4).all { File(it).exists() })
+    }
+
+    @Test
+    fun `renaming a custom unit clears its rate, and each currency keeps its own`() {
+        val store = MemoryFiatRateStore(secret = PASSWORD)
+        val fiat = FiatViewModel(store) { day }
+        fiat.open(en); fiat.setCode("gold oz"); fiat.setRate("0.004"); fiat.setSecret(PASSWORD); assertTrue(fiat.save(en))
+        fiat.open(en); fiat.setSecret(PASSWORD)
+        assertEquals("gold oz", fiat.state.codeText)
+        assertEquals("0.004", fiat.state.rateText)
+        fiat.setCode("silver oz")
+        assertEquals("", fiat.state.rateText, "a renamed unit needs a number of its own")
+        assertFalse(fiat.draft(en).canSave)
+        // a currency of the list has its own rate, and the custom one is still there
+        fiat.pick("USD"); fiat.setRate("48.5"); fiat.setSecret(PASSWORD); assertTrue(fiat.save(en))
+        assertEquals(setOf("USD", "CUSTOM"), fiat.state.book.rates.keys)
+        assertEquals("USD", fiat.state.book.selected)
+        fiat.open(en); fiat.pickCustom()
+        assertEquals("gold oz", fiat.state.codeText)
+        assertEquals("0.004", fiat.state.rateText)
+        assertEquals("1 BSV = 0.004", "1 BSV = " + io.github.rexstarbsv.simplysats.core.model.Fiat.formatRate(BigDecimal("0.004"), en, 2))
+    }
+
+    @Test
+    fun `a name that mentions the coin cannot be saved`() {
+        val fiat = FiatViewModel(MemoryFiatRateStore()) { day }
+        fiat.open(en); fiat.setCode("mBSV"); fiat.setRate("1"); fiat.setSecret(PASSWORD)
+        assertEquals(CodeCheck.Invalid, fiat.draft(en).code)
+        assertFalse(fiat.save(en))
+    }
+
+    @Test
+    fun `showing a stored currency keeps its rate and its date`() {
+        var today = day
+        val store = MemoryFiatRateStore(secret = PASSWORD)
+        val fiat = FiatViewModel(store) { today }
+        fiat.open(en); fiat.setCode("USD"); fiat.setRate("60000"); fiat.setSecret(PASSWORD); assertTrue(fiat.save(en))
+        fiat.open(en); fiat.setCode("EUR"); fiat.setRate("55000"); fiat.setSecret(PASSWORD); assertTrue(fiat.save(en))
+        today = day.plusDays(60)
+        fiat.open(en); fiat.pick("USD"); fiat.setSecret(PASSWORD)
+        assertEquals("60000", fiat.state.rateText)
+        assertTrue(fiat.save(en))
+        assertEquals("USD", fiat.state.book.selected)
+        assertEquals(day, fiat.state.book.rates.getValue("USD").enteredOn, "the date changes only when a rate is typed")
+        assertTrue(fiat.line(100_000_000, en)!!.old)
+        fiat.open(en); fiat.pick("USD"); fiat.setRate("61000"); fiat.setSecret(PASSWORD); assertTrue(fiat.save(en))
+        assertEquals(today, fiat.state.book.rates.getValue("USD").enteredOn)
+    }
+
+    @Test
+    fun `after a fingerprint unlock the stored book is read before anything is written, and no read means no save`() {
+        val kept = io.github.rexstarbsv.simplysats.core.model.FiatBook().with(FiatRate("USD", BigDecimal("60000"), day)).with(FiatRate("EUR", BigDecimal("55000"), day))
+        val store = MemoryFiatRateStore(secret = PASSWORD).also { it.book = kept }
+        val fiat = FiatViewModel(store) { day }
+        assertFalse(fiat.state.known, "a fingerprint unlock opened nothing")
+        fiat.open(en); fiat.pick("GBP"); fiat.setRate("47000"); fiat.setSecret(PASSWORD)
+        assertTrue(fiat.save(en))
+        assertEquals(setOf("USD", "EUR", "GBP"), store.book.rates.keys, "the stored rates were not overwritten")
+        // a book that cannot be read is never replaced
+        val broken = object : FiatRateStore {
+            override fun read(secret: String): FiatAccess<FiatRate?> = FiatAccess.Unavailable
+            override fun write(secret: String, rate: FiatRate?): FiatAccess<Unit> = error("never written")
+        }
+        val f2 = FiatViewModel(broken) { day }
+        f2.open(en); f2.pick("GBP"); f2.setRate("47000"); f2.setSecret(PASSWORD)
+        assertFalse(f2.save(en))
+        assertEquals(FiatError.UNAVAILABLE, f2.state.error)
+    }
+
+    @Test
+    fun `remove takes away what the button names and nothing else`() {
+        val store = MemoryFiatRateStore(secret = PASSWORD)
+        val fiat = FiatViewModel(store) { day }
+        fiat.open(en); fiat.setCode("USD"); fiat.setRate("50"); fiat.setSecret(PASSWORD); assertTrue(fiat.save(en))
+        fiat.open(en); fiat.pick("GBP"); fiat.setSecret(PASSWORD)
+        assertFalse(fiat.remove(), "GBP has no rate: nothing is removed")
+        assertEquals(setOf("USD"), store.book.rates.keys)
+    }
+
+    @Test
+    fun `a pasted code over a custom name does not carry its rate, and a code is decided only on Save`() {
+        val store = MemoryFiatRateStore(secret = PASSWORD)
+        val fiat = FiatViewModel(store) { day }
+        fiat.open(en); fiat.pickCustom(); fiat.setCode("gold oz"); fiat.setRate("0.004"); fiat.setSecret(PASSWORD); assertTrue(fiat.save(en))
+        fiat.open(en); fiat.pickCustom(); fiat.setSecret(PASSWORD)
+        assertEquals("0.004", fiat.state.rateText)
+        fiat.setCode("USD")
+        assertEquals("", fiat.state.rateText, "the rate of a unit is not the rate of dollars")
+        assertEquals(CodeCheck.Invalid, fiat.draft(en).code, "a currency code is picked from the list, not named")
+        fiat.setCode("EUR"); fiat.setCode("EURO"); fiat.setRate("1")
+        assertTrue(fiat.draft(en).code is CodeCheck.Ok, "EURO can be typed: nothing decided on the way")
+    }
+
+    @Test
+    fun `retyping the same rate and saving dates it today, while showing or switching never does`() {
+        var today = day
+        val store = MemoryFiatRateStore(secret = PASSWORD)
+        val fiat = FiatViewModel(store) { today }
+        fiat.open(en); fiat.setCode("USD"); fiat.setRate("60000"); fiat.setSecret(PASSWORD); assertTrue(fiat.save(en))
+        today = day.plusDays(40)
+        fiat.open(en); fiat.setSecret(PASSWORD); assertTrue(fiat.save(en))
+        assertEquals(day, store.book.rates.getValue("USD").enteredOn, "showing it again changes nothing")
+        fiat.open(en); fiat.setRate("60000"); fiat.setSecret(PASSWORD); assertTrue(fiat.save(en))
+        assertEquals(today, store.book.rates.getValue("USD").enteredOn, "a deliberate save of the typed number confirms it as still right")
     }
 }

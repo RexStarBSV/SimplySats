@@ -99,10 +99,14 @@ class ProofScaleTest {
             assertEquals(s.operator.where.size, placed.size)
             for (i in 0 until reps / 10) checker.check(raw, claim)
             val a0 = ScaleReport.allocated()
-            val t0 = System.nanoTime()
-            for (i in 0 until reps) checker.check(raw, claim)
-            val ns = (System.nanoTime() - t0) / reps
-            val alloc = (ScaleReport.allocated() - a0) / reps
+            // the best of five batches: a stall of the machine slows some batches, a slow verify slows all of them
+            var ns = Long.MAX_VALUE
+            for (batch in 0 until 5) {
+                val t0 = System.nanoTime()
+                for (i in 0 until reps) checker.check(raw, claim)
+                ns = minOf(ns, (System.nanoTime() - t0) / reps)
+            }
+            val alloc = (ScaleReport.allocated() - a0) / (5L * reps)
             val h0 = ScaleReport.heapUsed()
             ScaleReport.record("P-02", "transactions" to n, "depth" to depth, "replyBytes" to replyMax, "nsPerVerify" to ns,
                 "allocBytesPerVerify" to alloc, "heapUsedBytes" to h0, "reps" to reps, "positions" to placed.size)

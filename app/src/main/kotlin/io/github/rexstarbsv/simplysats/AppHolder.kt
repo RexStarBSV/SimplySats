@@ -7,8 +7,10 @@ import android.os.Build
 import androidx.lifecycle.AndroidViewModel
 import io.github.rexstarbsv.simplysats.app.AndroidAppLock
 import io.github.rexstarbsv.simplysats.app.AndroidBackupFreshnessStore
+import io.github.rexstarbsv.simplysats.app.AndroidAnyAmountStore
 import io.github.rexstarbsv.simplysats.app.AndroidFeeRateStore
 import io.github.rexstarbsv.simplysats.app.AndroidHapticsStore
+import io.github.rexstarbsv.simplysats.app.AndroidIdleTimeoutStore
 import io.github.rexstarbsv.simplysats.app.AndroidLanguageStore
 import io.github.rexstarbsv.simplysats.app.AndroidKeystoreKeys
 import io.github.rexstarbsv.simplysats.app.AndroidRadioGuard
@@ -71,7 +73,10 @@ import io.github.rexstarbsv.simplysats.core.data.Bip39WordList
 import io.github.rexstarbsv.simplysats.core.data.InkanSealProvider
 import io.github.rexstarbsv.simplysats.core.data.Services
 import io.github.rexstarbsv.simplysats.core.sweep.LedgerSweepNetwork
+import io.github.rexstarbsv.simplysats.core.vault.KeyProbe
+import io.github.rexstarbsv.simplysats.core.vault.ProbedKeys
 import io.github.rexstarbsv.simplysats.core.vault.Vault
+import io.github.rexstarbsv.simplysats.core.vault.VaultKeys
 import io.github.rexstarbsv.simplysats.core.vault.VaultAppLock
 import io.github.rexstarbsv.simplysats.core.vault.VaultBackup
 import io.github.rexstarbsv.simplysats.core.vault.VaultAddressBook
@@ -97,7 +102,14 @@ class AppHolder(app: Application) : AndroidViewModel(app) {
     /** Level 2: flight mode, Wi-Fi, Bluetooth and NFC, read with no permission. */
     private val radios = AndroidRadioGuard(app)
     private val vaultFiles = FileVaultFiles(File(app.filesDir, "vault"))
-    private val keystoreKeys = AndroidKeystoreKeys(app)
+    /** In a debug build only, each Keystore call and the PIN check are timed in the log, and a call on the main thread is marked. */
+    private val keystoreKeys: VaultKeys = AndroidKeystoreKeys(app).let { real ->
+        if (!BuildConfig.DEBUG) real
+        else {
+            KeyProbe.sink = { line -> android.util.Log.d("SimplySatsProbe", line) }
+            ProbedKeys(real) { android.os.Looper.myLooper() === android.os.Looper.getMainLooper() }
+        }
+    }
     private val deviceSeal = DeviceSeal(keystoreKeys)
     private val vault = Vault(
         vaultFiles, keystoreKeys, sdk,
@@ -173,6 +185,7 @@ class AppHolder(app: Application) : AndroidViewModel(app) {
 
     private val hub: LedgerHub = LedgerHub(
         wallets = { wallets.wallets() }, xpubOf = { id -> wallets.xpubOf(id) }, seals = seals, store = ledgerStore,
+        walletOf = { id -> wallets.walletInfo(id) },
     ) { id, xpub ->
         WalletLedger(id, xpub, chain, ledgerStore, headerService, { secret, version ->
             LookupEngine(
@@ -183,6 +196,15 @@ class AppHolder(app: Application) : AndroidViewModel(app) {
     }
 
     private val wallets: VaultWallets = VaultWallets(vault, seals, LedgerNetwork(ModeRouteNetwork(TorRouteNetwork(RouteOnlyNetwork, tor::status, ::startTor), net), hub), sdk, afterStart = hub::prune)
+
+    init {
+        // debug build only: a wallet other than the current one must never have its saved history opened on the main thread
+        if (BuildConfig.DEBUG) hub.loadGuard = { id ->
+            if (android.os.Looper.myLooper() === android.os.Looper.getMainLooper() && id != wallets.currentId()) {
+                throw io.github.rexstarbsv.simplysats.core.ledger.LoadGuardViolation("a wallet's saved history was opened on the main thread")
+            }
+        }
+    }
 
     /** The coin selection secrets: in memory only, wiped when the app locks. */
     private val selectionSecrets = SelectionSecrets()
@@ -222,7 +244,7 @@ class AppHolder(app: Application) : AndroidViewModel(app) {
         send = spender, lock = lock, words = Bip39WordList(), seals = seals,
         secrets = VaultSecrets(vault), clock = System::currentTimeMillis,
     ).withLedger(hub).also {
-        it.backupVault = VaultBackup(vault, seals) { id -> hub.receiveAddress(id)?.address }
+        it.backupVault = VaultBackup(vault, seals, { id -> hub.receiveAddress(id)?.address }, { id -> hub.gap(id).let { it.waiting || it.scanWait } })
         it.radios = radios
         it.paper = spender
         it.net = net
@@ -235,7 +257,7 @@ class AppHolder(app: Application) : AndroidViewModel(app) {
             )
         }, extra = { bridgeExtra }, onBridge = { WalletLog.info("bridge", "sweep: ${it.javaClass.simpleName}") }, minSources = { network.minSources }).also { n -> sweepNetwork = n }
     }
-    val session = AppSession(services, torStatus.asStateFlow(), AndroidLanguageStore(app), VaultFiat(vault), torProblem.asStateFlow(), AndroidHapticsStore(app), VaultAddressBook(vaultFiles, deviceSeal), VaultTxNotes(vaultFiles, deviceSeal), frozenCoins, AndroidFeeRateStore(app), AndroidBackupFreshnessStore(app)).also {
+    val session = AppSession(services, torStatus.asStateFlow(), AndroidLanguageStore(app), VaultFiat(vault), torProblem.asStateFlow(), AndroidHapticsStore(app), VaultAddressBook(vaultFiles, deviceSeal), VaultTxNotes(vaultFiles, deviceSeal), frozenCoins, AndroidFeeRateStore(app), AndroidBackupFreshnessStore(app), AndroidAnyAmountStore(app), AndroidIdleTimeoutStore(app), themeStore = io.github.rexstarbsv.simplysats.app.AndroidThemeStore(app)).also {
         it.onLock = selectionSecrets::wipe
         it.bridge = BridgeViewModel(network) { ep -> RelayBridge(transport, ep).probe() }
         it.servers = ServersViewModel(network) { ep ->

@@ -20,11 +20,15 @@ class LockTest {
     // ── the floors ──────────────────────────────────────────────────────────────────────────────
 
     @Test
-    fun pinFloorIsSixDigits() {
+    fun pinFloorIsTenDigitsForEveryWallet() {
         assertEquals(LockError.PIN_TOO_SHORT, LockRules.check(LockKind.PIN, "12345"))
         assertEquals(LockError.PIN_TOO_SHORT, LockRules.check(LockKind.PIN, ""))
-        assertNull(LockRules.check(LockKind.PIN, "135790"))
+        // the old 6-digit floor of a watch-only wallet is gone
+        assertEquals(LockError.PIN_TOO_SHORT, LockRules.check(LockKind.PIN, "135790"))
+        assertEquals(LockError.PIN_TOO_SHORT, LockRules.check(LockKind.PIN, "428163"))
+        assertEquals(LockError.PIN_TOO_SHORT, LockRules.check(LockKind.PIN, "135790246"))
         assertNull(LockRules.check(LockKind.PIN, "1357902468"))
+        assertEquals(10, LockRules.MIN_PIN_DIGITS)
     }
 
     @Test
@@ -32,7 +36,7 @@ class LockTest {
         for (p in listOf("123456", "654321", "000000", "121212", "1234567890", "0000000000", "111111", "123123", "123456789")) {
             assertTrue(LockRules.check(LockKind.PIN, p) != null, p)
         }
-        assertNull(LockRules.check(LockKind.PIN, "428163"))
+        assertNull(LockRules.check(LockKind.PIN, "4281639075"))
     }
 
     @Test
@@ -47,8 +51,11 @@ class LockTest {
     @Test
     fun passwordFloorIsEightCharacters() {
         assertEquals(LockError.PASSWORD_TOO_SHORT, LockRules.check(LockKind.PASSWORD, "1234567"))
-        assertNull(LockRules.check(LockKind.PASSWORD, "48291507"))
+        assertNull(LockRules.check(LockKind.PASSWORD, "plum-tree"))
+        assertNull(LockRules.check(LockKind.PASSWORD, "tulip h8"))
         assertNull(LockRules.check(LockKind.PASSWORD, "correct horse"))
+        // a password of digits only is held to the PIN floor
+        assertEquals(LockError.PASSWORD_DIGITS_TOO_SHORT, LockRules.check(LockKind.PASSWORD, "48291507"))
         // eight characters, counted as characters and not as UTF-16 units: four emoji are four characters
         assertEquals(LockError.PASSWORD_TOO_SHORT, LockRules.check(LockKind.PASSWORD, "😀😀😀😀"))
         assertNull(LockRules.check(LockKind.PASSWORD, "😀🌷🚲🔑🍎🎲🌙🐟"))

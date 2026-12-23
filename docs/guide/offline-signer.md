@@ -7,8 +7,8 @@ never sees the words. It keeps the public account key, shows your balance, build
 signer and back by animated QR code: a QR code that changes several times a second, carrying a long message in pieces
 (BRC-225).
 
-An old phone in flight mode is not a hardware wallet. The signer is only as safe as the device it runs on and how you
-keep it.
+A phone kept offline keeps your words away from the internet, but it has no secure chip like a dedicated hardware
+wallet. The signer is only as safe as the device it runs on and how you keep it.
 
 ## Where level 3 is available
 

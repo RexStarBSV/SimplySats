@@ -20,8 +20,8 @@ object AnimatedQr {
      */
     const val DEFAULT_CHUNK = 160
 
-    /** Each frame stays on screen at least this long (the loops show a frame for this many milliseconds). */
-    const val FRAME_DISPLAY_MS = 700L
+    /** Each frame stays on screen this many milliseconds (ruling 2026-12-21: 300 in every app). */
+    const val FRAME_DISPLAY_MS = 300L
 
     /** A reader holds at most this many frames of one payload. */
     const val MAX_FRAMES = 400

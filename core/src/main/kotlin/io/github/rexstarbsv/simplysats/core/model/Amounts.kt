@@ -2,7 +2,6 @@
 
 package io.github.rexstarbsv.simplysats.core.model
 
-import java.text.DecimalFormatSymbols
 import java.util.Locale
 
 object Amounts {
@@ -30,33 +29,34 @@ object Amounts {
     }
 
     /**
-     * The same figure as [format], written for a person who reads [locale]: its grouping mark and its decimal sign. Only
-     * for text shown on a screen. A file, a QR code, a URI, the network and the amount field use [format], which never
-     * depends on a locale.
+     * The same figure as [format]. One number format in every language: "." is the decimal point and "," groups thousands, on a
+     * screen, in a file, in a QR code and in the amount field alike. [locale] is kept for the callers and is not read.
      */
-    fun formatShown(sats: Long, unit: AmountUnit, locale: Locale): String = localize(format(sats, unit), locale)
+    @Suppress("UNUSED_PARAMETER")
+    fun formatShown(sats: Long, unit: AmountUnit, locale: Locale): String = format(sats, unit)
 
     /** A whole number shown on a screen, grouped for [locale]. */
-    fun groupShown(n: Long, locale: Locale): String = localize(group(n), locale)
-
-    private fun localize(plain: String, locale: Locale): String {
-        val symbols = DecimalFormatSymbols.getInstance(locale)
-        return plain.map { if (it == ',') symbols.groupingSeparator else if (it == '.') symbols.decimalSeparator else it }.joinToString("")
-    }
+    @Suppress("UNUSED_PARAMETER")
+    fun groupShown(n: Long, locale: Locale): String = group(n)
 
     /** The figure as the amount field holds it: [format] without grouping marks, so it never contains a comma. */
     fun formatPlain(sats: Long, unit: AmountUnit): String = format(sats, unit).replace(",", "")
 
-    /** A typed amount with a comma anywhere is refused: a decimal comma must never be read as a grouping mark. */
-    fun hasComma(text: String): Boolean = text.contains(',')
+    private val GROUPED = Regex("""^[1-9]\d{0,2}(,\d{3})+(\.\d*)?$""")
 
-    /** Parses what the user typed in the given unit. Null when it is not a valid non-negative amount, and for any comma. */
+    /**
+     * A comma is never a decimal point; only the point is. A comma is a thousands mark, and only when the grouping is well
+     * formed (1,000 or 12,345,678.5). True when the text has a comma that is not: it is refused, never read as a point.
+     */
+    fun hasComma(text: String): Boolean = text.trim().let { it.contains(',') && !GROUPED.matches(it) }
+
+    /** Parses what the user typed in the given unit. Null when it is not a valid non-negative amount, and for a comma that is not a well-formed thousands mark. */
     fun parse(text: String, unit: AmountUnit): Long? {
         if (hasComma(text)) return null
-        val t = text.trim()
+        val t = text.trim().replace(",", "")
         if (t.isEmpty()) return null
         return when (unit) {
-            AmountUnit.SATS -> if (t.all { it in '0'..'9' } && t.length <= 15) t.toLong() else null
+            AmountUnit.SATS -> if (t.all { it in '0'..'9' } && t.length <= 16) t.toLong() else null
             AmountUnit.BSV -> {
                 val parts = t.split('.')
                 if (parts.size > 2) return null

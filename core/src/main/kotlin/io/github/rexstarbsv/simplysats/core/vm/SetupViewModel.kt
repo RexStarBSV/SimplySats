@@ -69,7 +69,7 @@ val RESTORE_WORD_COUNTS = listOf(24, 21, 18, 15, 12)
  * PASSWORD and STRENGTHEN are in this set because the work is already lost there and nothing said so. A
  * clean two-source scan auto-advances to PASSWORD by itself, so the usual way to reach it is to put the
  * phone down during a multi-minute scan and come back to a display that has timed out. [abandon] then
- * discards the pending wallet — correctly, since nothing is written to the vault before the PIN — but
+ * discards the pending wallet, correctly, since nothing is written to the vault before the PIN, but
  * with these steps absent the "Setup was stopped" line was suppressed as well, and a first-run user
  * landed on a bare chooser and concluded the restore had failed. Level 2 makes it worse: that very step
  * prints "You can turn the radios back on", and following it into Settings destroys the restore.
@@ -79,6 +79,10 @@ private val INTERRUPTED_STEPS = setOf(
     SetupStep.PASSWORD, SetupStep.STRENGTHEN,
 )
 private val AFTER_WORDS_STEPS = setOf(SetupStep.PASSWORD, SetupStep.STRENGTHEN, SetupStep.RESTORE_SCAN, SetupStep.DONE)
+
+
+/** A file restore that was stopped before its end: wallets saved, wallets in the file, and whether the file has lists still to bring back. */
+data class InterruptedRestore(val saved: Int, val total: Int, val lists: Boolean)
 
 /**
  * An action that would destroy what has been typed, held until the user agrees to it.
@@ -108,9 +112,16 @@ enum class SetupError {
     RADIOS_ON,
     WORDS_INCOMPLETE, WORD_UNKNOWN, MISMATCH, PASSPHRASE_EMPTY, PASSPHRASE_MISMATCH,
     PASSWORD_SHORT, PASSWORD_COMMON, PASSWORD_SEQUENCE, PIN_COMMON, PIN_SEQUENCE, PASSWORD_MISMATCH, XPUB_INVALID,
-    PIN_SHORT, PIN_SHORT_KEYS, PIN_NOT_DIGITS, LOCK_TOO_LONG, LOCK_WRONG, LOCK_THROTTLED,
+    PIN_SHORT, PASSWORD_DIGITS_SHORT, PIN_NOT_DIGITS, LOCK_TOO_LONG, LOCK_WRONG, LOCK_THROTTLED,
     STORAGE_LOST, STORAGE_NEWER, STORAGE_BUSY,
     KEYS_NEED_NEWER_ANDROID, WORDS_INVALID, DUPLICATE, SAVE_FAILED, DICE_TOO_FEW,
+
+    /** The phone holds the most wallets it takes; nothing is added until one is removed. */
+    WALLET_LIMIT,
+
+
+    /** More wallets of the file are ticked than there is room for; nothing is written until some are unticked. */
+    FILE_TOO_MANY,
 
     /** The app lock was created but the wallet was not saved, because setup was interrupted inside save. */
     WALLET_LOST_LOCK_SET,
@@ -121,6 +132,10 @@ enum class SetupError {
     /** This app is a copy or runs in an unusual place: no wallet is made, no words are taken. See [Services.copy]. */
     COPY_REFUSED,
 }
+
+/** Setup may close by itself: nothing is left to read or to retry. */
+val SetupState.leavesSetup: Boolean
+    get() = step == SetupStep.DONE && fileNoWordShape.isEmpty() && fileSkipped == 0 && fileFailed == 0 && !listsNotSaved
 
 data class SetupState(
     val step: SetupStep = SetupStep.CHOOSE,
@@ -196,6 +211,12 @@ data class SetupState(
     /** 1-based positions of typed words that are not on the wordlist, so the fields can be marked. */
     val unknownWords: List<Int> = emptyList(),
 
+    /** Backup gate: 1-based positions of typed boxes that are blank or differ from the shown words. Each clears when its box is edited. */
+    val wrongWords: List<Int> = emptyList(),
+
+    /** Backup gate: the typed 25th word is the wrong one (the words themselves are right). Clears when that box is edited. */
+    val wrongPassphrase: Boolean = false,
+
     /** Set while an action that would destroy typed words waits for the user to agree. */
     val pendingDiscard: Discard? = null,
     val sealedTyped: List<String> = emptyList(),
@@ -204,9 +225,19 @@ data class SetupState(
     val fileName: String = "",
     val fileIndex: Int = 0,
     val fileTotal: Int = 0,
+    /** Wallets of the file saved so far, and wallets skipped because this phone already held them. */
+    val fileSaved: Int = 0,
+    val fileSkipped: Int = 0,
+    /** Wallets of the file that could not be restored (words or xpub not valid), and the reason of the last one. */
+    val fileFailed: Int = 0,
+    val fileFailReason: SetupError? = null,
+    /** From the press of the save button until the save (of every wallet of a file) has ended: the screen shows the work, not the lock fields. */
+    val saving: Boolean = false,
     val fromFile: Boolean = false,
     /** Names of level 2 wallets from the file that came back watching only, because the file had no word count or 25th-word answer for them. */
     val fileNoWordShape: List<String> = emptyList(),
+    /** The file's address book, notes or frozen coins could not all be saved: the restore is done for the wallets, the person is told to open the file again. */
+    val listsNotSaved: Boolean = false,
     /** Level 2: the radios that are on now. Words are shown or typed only while this is empty. */
     val radiosOn: List<Radio> = emptyList(),
     /** Setup was stopped because the app left the screen while words or a restore were in progress. Shown once on the first step. */
@@ -229,12 +260,12 @@ data class SetupState(
     override fun toString(): String = "SetupState(step=$step, level=$level, error=$error)"
 }
 
-private fun LockError.toSetupError(): SetupError = when (this) {
+internal fun LockError.toSetupError(): SetupError = when (this) {
     LockError.PIN_TOO_SHORT -> SetupError.PIN_SHORT
-    LockError.PIN_TOO_SHORT_FOR_KEYS -> SetupError.PIN_SHORT_KEYS
     LockError.STORAGE_FAILED -> SetupError.SAVE_FAILED
     LockError.PIN_NOT_DIGITS -> SetupError.PIN_NOT_DIGITS
     LockError.PASSWORD_TOO_SHORT -> SetupError.PASSWORD_SHORT
+    LockError.PASSWORD_DIGITS_TOO_SHORT -> SetupError.PASSWORD_DIGITS_SHORT
     LockError.PASSWORD_COMMON -> SetupError.PASSWORD_COMMON
     LockError.PASSWORD_SEQUENCE -> SetupError.PASSWORD_SEQUENCE
     LockError.PIN_COMMON -> SetupError.PIN_COMMON
@@ -246,7 +277,7 @@ private fun LockError.toSetupError(): SetupError = when (this) {
 private fun SetupState.storageError(p: StorageProblem): SetupError = when (p) {
     StorageProblem.LOST -> SetupError.STORAGE_LOST
     StorageProblem.NEWER_VERSION -> SetupError.STORAGE_NEWER
-    StorageProblem.BUSY -> SetupError.STORAGE_BUSY
+    StorageProblem.BUSY, StorageProblem.CHANGED_NOW -> SetupError.STORAGE_BUSY
 }
 
 class SetupViewModel(
@@ -265,12 +296,88 @@ class SetupViewModel(
     val signer = SignerEnrolViewModel(s, onCreated = { w -> signerCreated(w) })
     private var signerFromOptions = false
 
+    private val queueLock = Any()
     private var queue = ArrayDeque<BackupWallet>()
-    private var queueOpen = false
+    @Volatile private var queueOpen = false
 
     /** The PIN or password typed for the first wallet of a file, kept in memory only until the file's last wallet. */
     private var queueSecret: String? = null
+
+    /**
+     * The PIN or password typed when a level 1 wallet of the file turned out to be a duplicate. That refusal comes before the lock is
+     * checked, so this was never verified: it is tried on the next wallet that is saved, and a wrong one is refused there as always.
+     */
+    private var triedSecret: String? = null
     private var saved = 0
+
+    private var queueTotal = 0
+
+    /**
+     * "k of n" of a file restore that was stopped halfway (the app left the screen, the lock came). It lives here, not in [SetupState],
+     * because the state is wiped with the stop; the next screen shows it until the person closes it ([clearInterrupted]).
+     */
+    @Volatile private var interruptedAt: InterruptedRestore? = null
+
+    /** Wallets of the running file restore that are saved. [saved] is reset when setup is abandoned; this one only when a restore starts. */
+    @Volatile private var restoredTotal = 0
+    private var queueHasLists = false
+
+    private fun noteInterrupted() {
+        if (queueOpen && queueTotal > 0 && interruptedAt == null) interruptedAt = InterruptedRestore(restoredTotal, queueTotal, queueHasLists)
+    }
+
+    /** A wallet finished saving after the stop was noted: the note is made again from the count as it stands now, never added to. */
+    private fun noteSavedAfterStop() {
+        interruptedAt = InterruptedRestore(restoredTotal, queueTotal, queueHasLists)
+    }
+
+    /**
+     * What to say about a file restore that was stopped halfway, or null: nothing is said when every wallet is back and the file had no
+     * lists to bring back. It stays until the person closes it ([clearInterrupted]), or the wallets are erased.
+     */
+    val interrupted: InterruptedRestore? get() = interruptedAt?.takeIf { it.saved < it.total || it.lists }
+
+    fun clearInterrupted() {
+        interruptedAt = null
+    }
+
+    /** Every wallet of the open file is already here and the file has lists to bring back: Restore needs no tick then. */
+    val listsOnlyRestore: Boolean
+        get() {
+            val st = opener.state
+            if (st.phase != OpenPhase.SHOWN || st.selected.isNotEmpty()) return false
+            val restorable = st.views.filter { it.restorable }
+            if (restorable.isEmpty()) return false
+            // some wallets of the file are new: lists alone are offered only when there is no room for them
+            if (restorable.any { it.onPhone == null } && s.wallets.walletRoom() > 0) return false
+            return opener.fileAddressBook().isNotEmpty() || opener.fileTxNotes().isNotEmpty() || opener.fileFrozenCoins().isNotEmpty()
+        }
+
+    /** Lists-only is offered because the phone is full while the file also holds wallets that are not here: the screen says so. */
+    val listsOnlyPartly: Boolean
+        get() = listsOnlyRestore && opener.state.views.any { it.restorable && it.onPhone == null }
+
+    /**
+     * Brings back the lists of a file whose wallets are all here. It writes one sealed file per wallet, so it runs as work with the
+     * saving state on (the screen calls it off the main thread and shows the working state), and a wipe or lock in the middle stops it:
+     * the lists are then merged by the next run of the same file.
+     */
+    private fun mergeListsOnly() = work {
+        update { it.copy(saving = true, error = null) }
+        try {
+            fileBook = opener.fileAddressBook()
+            fileNotes = opener.fileTxNotes()
+            fileFrozen = opener.fileFrozenCoins()
+            if (stale) return@work
+            val listsOk = mergeFileLists()
+            opener.wipe()
+            // the lists are here: a halfway note of an earlier run no longer has anything to say (but only if they were saved)
+            if (listsOk) interruptedAt = null
+            update { it.copy(step = SetupStep.DONE, fromFile = false, fileSaved = 0, fileSkipped = 0, fileFailed = 0, listsNotSaved = !listsOk, error = null) }
+        } finally {
+            update { it.copy(saving = false) }
+        }
+    }
 
     private val diceMax = 500
 
@@ -306,9 +413,13 @@ class SetupViewModel(
      */
     fun chooseNew() {
         if (at(SetupStep.CHOOSE) && !copyRefused()) {
-            update { it.copy(step = SetupStep.NEW_OPTIONS, wordCount = newWordCount(it.wordCount), error = null, stopped = false) }
+            update { it.copy(step = SetupStep.NEW_OPTIONS, wordCount = newWordCount(it.wordCount), level = firstLevel, keysRefusedHere = !keysAllowed, error = null, stopped = false) }
+            if (!keysAllowed) radioTick()
         }
     }
+
+    /** The level a new or restored wallet starts on: level 2 on a phone before Android 11, which cannot hold a level 1 wallet. */
+    private val firstLevel: ColdLevel get() = if (keysAllowed) ColdLevel.ONE else ColdLevel.TWO
 
     /** [n] when a new wallet may have that many words, else the default 24. */
     private fun newWordCount(n: Int): Int = if (n in NEW_WORD_COUNTS) n else NEW_WORD_COUNTS.first()
@@ -316,7 +427,8 @@ class SetupViewModel(
     /** "Import from SimplyCash" with no wallet yet: the same new wallet, then the import screen. */
     fun chooseImport() {
         if (at(SetupStep.CHOOSE) && !copyRefused()) {
-            update { it.copy(step = SetupStep.NEW_OPTIONS, thenImport = true, wordCount = newWordCount(it.wordCount), error = null, stopped = false) }
+            update { it.copy(step = SetupStep.NEW_OPTIONS, thenImport = true, wordCount = newWordCount(it.wordCount), level = firstLevel, keysRefusedHere = !keysAllowed, error = null, stopped = false) }
+            if (!keysAllowed) radioTick()
         }
     }
 
@@ -326,7 +438,7 @@ class SetupViewModel(
      * Everything a previous visit could have left behind is reset here. A 25th word switched on and
      * typed earlier in the same setup visit used to survive into this restore with the switch still
      * on and both fields filled, so a correct phrase for a wallet with NO 25th word was saved as a
-     * wallet that needs one — a wallet its owner can never open again (sweep finding A1). The level
+     * wallet that needs one, a wallet its owner can never open again (sweep finding A1). The level
      * survived the same way and could leave a restore at level THREE, where every radio check is
      * skipped because they test for ONE and TWO (A4).
      */
@@ -336,10 +448,11 @@ class SetupViewModel(
             it.copy(
                 step = SetupStep.RESTORE_WORDS, typed = List(it.wordCount) { "" }, error = null, stopped = false,
                 usePassphrase = false, passphrase = "", passphraseConfirm = "", typedPassphrase = "",
-                level = ColdLevel.ONE, originHint = null, keysRefusedHere = !s.wallets.mayHoldKeys(),
+                level = firstLevel, originHint = null, keysRefusedHere = !keysAllowed,
                 unknownWords = emptyList(),
             )
         }
+        if (!keysAllowed) radioTick()
     }
 
     fun chooseWatch() {
@@ -378,7 +491,13 @@ class SetupViewModel(
     fun restoreChosen() {
         if (!at(SetupStep.FILE) || opener.state.phase != OpenPhase.SHOWN) return
         val records = opener.chosenRecords()
-        if (records.isEmpty()) return
+        // nothing ticked: only the file's lists come back, when there is a reason to (every wallet is here, or there is no room)
+        if (records.isEmpty()) {
+            if (listsOnlyRestore) mergeListsOnly()
+            return
+        }
+        // wallets already on the phone are not additions; if more are new than there is room for, nothing is written
+        if (fileAdditions() > s.wallets.walletRoom()) return update { it.copy(error = SetupError.FILE_TOO_MANY) }
         if (records.any { it.kind == BackupKind.WORDS } && copyRefused()) return opener.wipe()
         if (records.any { it.kind == BackupKind.WORDS } && !s.wallets.mayHoldKeys()) {
             return update { it.copy(error = SetupError.KEYS_NEED_NEWER_ANDROID) }
@@ -386,20 +505,37 @@ class SetupViewModel(
         fileBook = opener.fileAddressBook()
         fileNotes = opener.fileTxNotes()
         fileFrozen = opener.fileFrozenCoins()
-        queue = ArrayDeque(records)
+        synchronized(queueLock) { queue = ArrayDeque(records) }
         queueOpen = true
         saved = 0
+        restoredTotal = 0
+        queueTotal = records.size
+        queueHasLists = fileBook.isNotEmpty() || fileNotes.isNotEmpty() || fileFrozen.isNotEmpty()
+        interruptedAt = null
         skipReason = null
-        update { it.copy(fileTotal = records.size, fileIndex = 0, fileNoWordShape = emptyList(), error = null) }
+        // wallets the file holds that this phone already has and the person left unticked are skipped too, and the end says so
+        val alreadyHere = opener.state.views.count { it.onPhone != null && it.index !in opener.state.selected }
+        update { it.copy(fileTotal = records.size, fileIndex = 0, fileSaved = 0, fileSkipped = alreadyHere, fileFailed = 0, fileFailReason = null, fileNoWordShape = emptyList(), listsNotSaved = false, error = null) }
         nextRecord()
     }
+
+    /** How many of the ticked wallets of the opened file are new to this phone. */
+    fun fileAdditions(): Int = opener.state.views.count { it.index in opener.state.selected && it.onPhone == null }
+
+    /** How many more wallets this phone takes. */
+    fun walletRoom(): Int = s.wallets.walletRoom()
+
+    /** Wallets of this phone that cannot be opened (they take a place too). */
+    fun damagedCount(): Int = s.wallets.damaged().size
 
     private fun levelOf(rec: BackupWallet): ColdLevel = if (rec.coldLevel == 2) ColdLevel.TWO else ColdLevel.ONE
 
     private var currentRecord: BackupWallet? = null
 
     private fun nextRecord() {
-        val rec = queue.removeFirstOrNull()
+        // a wipe landed while the last wallet was saving: the rest of the file is not restored from the background
+        if (stale) { noteInterrupted(); return stopQueue() }
+        val rec = synchronized(queueLock) { queue.removeFirstOrNull() }
         if (rec == null) return endFileRestore()
         currentRecord = rec
         update { it.copy(fileIndex = it.fileIndex + 1, fileName = rec.name, fromFile = true, error = null) }
@@ -409,6 +545,7 @@ class SetupViewModel(
                 val w = if (shape != null) s.wallets.addLevelTwo(rec.xpub.orEmpty(), shape.wordCount, shape.uses25thWord) else s.wallets.addWatch(rec.xpub.orEmpty())
                 if (w == null) {
                     skipReason = SetupError.XPUB_INVALID
+                    update { it.copy(fileFailed = it.fileFailed + 1, fileFailReason = SetupError.XPUB_INVALID) }
                     return nextRecord()
                 }
                 s.wallets.rename(w.id, rec.name.take(Vault.MAX_NAME).trim())
@@ -432,6 +569,7 @@ class SetupViewModel(
         val w = s.wallets.beginFromFile(words, pass, level, rec.name)
         if (w == null) {
             skipReason = SetupError.WORDS_INVALID
+            update { it.copy(fileFailed = it.fileFailed + 1, fileFailReason = SetupError.WORDS_INVALID) }
             return nextRecord()
         }
         update {
@@ -496,9 +634,10 @@ class SetupViewModel(
     private var filePassphraseSealed: String? = null
 
     private fun stopQueue() {
-        queue.clear()
+        synchronized(queueLock) { queue.clear() }
         queueOpen = false
         queueSecret = null
+        triedSecret = null
         currentRecord = null
         filePassphraseSealed = null
     }
@@ -512,9 +651,9 @@ class SetupViewModel(
         val duplicatesOnly = skipReason == null || skipReason == SetupError.DUPLICATE
         stopQueue()
         if (any || (hasUserData && duplicatesOnly)) {
-            mergeFileLists()
+            val listsOk = mergeFileLists()
             opener.wipe()
-            update { it.copy(step = SetupStep.DONE, fromFile = false, error = null) }
+            update { it.copy(step = SetupStep.DONE, fromFile = false, error = null, listsNotSaved = !listsOk) }
         } else {
             val why = skipReason ?: SetupError.DUPLICATE
             update { it.copy(step = SetupStep.FILE, fromFile = false, error = why) }
@@ -532,19 +671,23 @@ class SetupViewModel(
      * Once a wallet of the file is saved, the file's address book and notes join the ones on the phone: a union, and an entry
      * that is already here (same kind and value, same txid) is kept as it is. A failure to save them never undoes the restore.
      */
-    private fun mergeFileLists() {
+    private fun mergeFileLists(): Boolean {
+        var ok = true
         val book = fileBook
         val notes = fileNotes
         val coins = fileFrozen
         fileBook = emptyList()
         fileNotes = emptyList()
         fileFrozen = emptyList()
-        if (book.isNotEmpty()) runCatching { addressBook.save(UserListMerge.payees(addressBook.load(), book)) }
-        if (notes.isNotEmpty()) runCatching { txNotes.save(UserListMerge.notes(txNotes.load(), notes)) }
+        if (book.isNotEmpty() && runCatching { addressBook.save(UserListMerge.payees(addressBook.load(), book)) }.isFailure) ok = false
+        if (notes.isNotEmpty() && runCatching { txNotes.save(UserListMerge.notes(txNotes.load(), notes)) }.isFailure) ok = false
         // The flat frozen list has no wallet id, so it goes into EVERY wallet on the phone, not just the freshly-saved ones: a
         // wallet already here as a duplicate of a restored one is covered too, and an outpoint a wallet does not own is inert at
         // the spend filter (a UTXO outpoint is globally unique, so it can only ever match its real owner).
-        if (coins.isNotEmpty()) for (id in s.wallets.wallets().map { it.id }) runCatching { frozen.save(id, UserListMerge.frozen(frozen.load(id).orEmpty(), coins)) }
+        if (coins.isNotEmpty()) s.wallets.batched {
+            for (id in s.wallets.wallets().map { it.id }) if (runCatching { frozen.save(id, UserListMerge.frozen(frozen.load(id).orEmpty(), coins)) }.isFailure) ok = false
+        }
+        return ok
     }
 
     private fun goWatch() = update { it.copy(step = SetupStep.WATCH, error = null, stopped = false) }
@@ -569,7 +712,7 @@ class SetupViewModel(
     }
 
     private fun applyLevel(level: ColdLevel) {
-        update { it.copy(level = level, error = null, keysRefusedHere = level == ColdLevel.ONE && !s.wallets.mayHoldKeys()) }
+        update { it.copy(level = level, error = null, keysRefusedHere = !keysAllowed) }
         if (level == ColdLevel.TWO) {
             radioTick()
             if (state.step == SetupStep.RESTORE_WORDS && hasTypedWork()) {
@@ -663,7 +806,7 @@ class SetupViewModel(
     fun setUsePassphrase(on: Boolean) = update { it.copy(usePassphrase = on, error = null) }
     fun setPassphrase(text: String) { if (!s.copyGate.refuses) update { it.copy(passphrase = text, error = null) } }
     fun setPassphraseConfirm(text: String) = update { it.copy(passphraseConfirm = text, error = null) }
-    fun setTypedPassphrase(text: String) { if (!s.copyGate.refuses) update { it.copy(typedPassphrase = text, error = null) } }
+    fun setTypedPassphrase(text: String) { if (!s.copyGate.refuses) update { it.copy(typedPassphrase = text, error = null, wrongPassphrase = false) } }
     fun setPassword(text: String) = update { it.copy(password = text, error = null) }
     fun setPasswordConfirm(text: String) = update { it.copy(passwordConfirm = text, error = null) }
     fun setXpub(text: String) = update { it.copy(xpub = text.trim(), error = null) }
@@ -681,6 +824,7 @@ class SetupViewModel(
         val st = state
         if (index !in st.typed.indices || s.copyGate.refuses) return
         if (st.unknownWords.isNotEmpty()) update { it.copy(unknownWords = emptyList()) }
+        if ((index + 1) in st.wrongWords) update { it.copy(wrongWords = it.wrongWords - (index + 1)) }
         val list = st.typed.toMutableList()
         list[index] = text.trim().lowercase()
         update { it.copy(typed = list, error = null) }
@@ -733,7 +877,7 @@ class SetupViewModel(
 
     fun nextFromWords() {
         if (!at(SetupStep.WORDS) || !radiosQuiet()) return
-        update { it.copy(step = SetupStep.GATE, typed = List(it.shownWords.size) { "" }, typedPassphrase = "", error = null, unknownWords = emptyList()) }
+        update { it.copy(step = SetupStep.GATE, typed = List(it.shownWords.size) { "" }, typedPassphrase = "", error = null, unknownWords = emptyList(), wrongWords = emptyList(), wrongPassphrase = false) }
     }
 
     /** The only way to open the gate: the typed words must derive the wallet's own account. */
@@ -741,9 +885,10 @@ class SetupViewModel(
         if (!at(SetupStep.GATE) || copyRefused() || !radiosQuiet()) return
         val st = state
         val id = st.walletId ?: return
+        val wrong = wrongGatePositions(st)
         val err = checkTyped(st)
-        if (err != null) return update { it.copy(error = err) }
-        if (st.usePassphrase && st.typedPassphrase.isEmpty()) return update { it.copy(error = SetupError.PASSPHRASE_EMPTY) }
+        if (err != null) return update { it.copy(error = err, wrongWords = wrong, wrongPassphrase = false) }
+        if (st.usePassphrase && st.typedPassphrase.isEmpty()) return update { it.copy(error = SetupError.PASSPHRASE_EMPTY, wrongWords = emptyList(), wrongPassphrase = true) }
         val pass = if (st.usePassphrase) st.typedPassphrase else null
         if (!s.gate.verify(id, st.typed, pass)) {
             // C6: verify returns one false for a failing checksum, for another wallet's valid words AND
@@ -753,11 +898,18 @@ class SetupViewModel(
             // passphrase cannot do this, because a wallet whose account key was derived with a 25th word
             // never matches words alone, so every case would still look like wrong words.
             val wordsAlone = !pass.isNullOrEmpty() && s.gate.wordsMatchOwnPassphrase(id, st.typed)
-            return update { it.copy(error = if (wordsAlone) SetupError.GATE_PASSPHRASE_WRONG else SetupError.MISMATCH) }
+            return update {
+                if (wordsAlone) it.copy(error = SetupError.GATE_PASSPHRASE_WRONG, wrongWords = emptyList(), wrongPassphrase = true)
+                else it.copy(error = SetupError.MISMATCH, wrongWords = wrong, wrongPassphrase = false)
+            }
         }
         update { it.copy(typed = emptyList(), typedPassphrase = "", passphrase = "", passphraseConfirm = "", shownWords = emptyList(), dice = "", diceDigest = "", error = null) }
         afterWallet()
     }
+
+    /** 1-based positions of gate boxes that are blank or differ from the words shown on the previous step. */
+    private fun wrongGatePositions(st: SetupState): List<Int> =
+        st.typed.mapIndexedNotNull { i, w -> if (w.isEmpty() || w != st.shownWords.getOrNull(i)) i + 1 else null }
 
     /**
      * What a refusal from [checkTyped] is really looking at, or null.
@@ -794,12 +946,21 @@ class SetupViewModel(
      * wallet also needs the typed PIN or password to seal its words. Others are saved at once.
      */
     private fun afterWallet() {
-        val typed = queueSecret
+        val typed = queueSecret ?: triedSecret
         if (!s.lock.isSet || typed == null) update { it.copy(step = SetupStep.PASSWORD, error = null) }
         else save(typed)
     }
 
-    private fun save(secret: String?) {
+    private fun save(secret: String?): Unit = work {
+        update { it.copy(saving = true, error = null) }
+        try {
+            saveNow(secret)
+        } finally {
+            update { it.copy(saving = false) }
+        }
+    }
+
+    private fun saveNow(secret: String?) {
         // No wallet id here means the setup state was cleared under us: the app went to the background
         // inside save. The Argon2id run in submitPassword is long enough for a display timeout to land
         // in the middle of it, and the lock is created BEFORE this call, so the app could be left
@@ -808,6 +969,7 @@ class SetupViewModel(
             it.copy(
                 step = SetupStep.CHOOSE,
                 stopped = true,
+                saving = false,
                 error = if (s.lock.isSet) SetupError.WALLET_LOST_LOCK_SET else null,
             )
         }
@@ -815,20 +977,35 @@ class SetupViewModel(
         when (val r = s.wallets.commit(id, secret)) {
             is CommitResult.Saved -> {
                 saved++
+                if (queueWasOpen) restoredTotal++
+                if (stale) {
+                    // setup was wiped or abandoned while this wallet was being saved: the wallet is sealed and kept, every write of
+                    // this call is dropped, and the rest of a file is not restored (the queue may still read open in the gap before the stop)
+                    if (queueWasOpen) { s.ledger.deferRestore(r.wallet.id); noteSavedAfterStop() }
+                    queueSecret = null
+                    stopQueue()
+                    // A person who unlocked before the commit finished is on a stopped setup for a wallet that exists: say it is done,
+                    // so the finished effect goes Home. A file restore keeps its stopped notice instead. Only when the state is still that stopped first screen, never over a new setup.
+                    if (!queueWasOpen && state.step == SetupStep.CHOOSE && state.stopped) reset(SetupState(step = SetupStep.DONE, walletId = r.wallet.id))
+                    return
+                }
                 if (queueWasOpen && !queueOpen) {
                     // setup was stopped while this wallet was being saved: it is kept, the rest of the file is not restored, and the person is told
                     s.ledger.deferRestore(r.wallet.id)
+                    noteSavedAfterStop()
                     queueSecret = null
                     return update {
-                        it.copy(step = SetupStep.CHOOSE, stopped = true, password = "", passwordConfirm = "", currentSecret = "", error = null)
+                        it.copy(step = SetupStep.CHOOSE, stopped = true, saving = false, password = "", passwordConfirm = "", currentSecret = "", error = null)
                     }
                 }
                 queueSecret = if (queueOpen) secret else null
+                triedSecret = null
                 if (queueOpen) s.ledger.deferRestore(r.wallet.id)
                 val noShape = currentRecord?.let { queueOpen && it.kind == BackupKind.WATCH && it.coldLevel == 2 && it.paper == null }
                 update {
                     it.copy(
                         password = "", passwordConfirm = "", currentSecret = "", walletId = r.wallet.id, error = null, stopped = false,
+                        fileSaved = if (queueWasOpen) it.fileSaved + 1 else it.fileSaved,
                         fileNoWordShape = if (noShape == true) it.fileNoWordShape + r.wallet.title else it.fileNoWordShape,
                     )
                 }
@@ -838,7 +1015,12 @@ class SetupViewModel(
                 // a wallet from the file that is already here is skipped; the file's frozen coins still reach it because mergeFileLists fans them into every wallet on the phone
                 s.wallets.discardUnpassed()
                 skipReason = SetupError.DUPLICATE
-                update { it.copy(password = "", passwordConfirm = "", error = null) }
+                // A watch or level 2 wallet is refused as a duplicate only after the lock was checked, so its secret is verified and kept for the
+                // rest of the file. A level 1 wallet is refused before that check, so its secret is kept only to be tried on the next wallet.
+                if (queueSecret == null && secret != null) {
+                    if (currentRecord?.kind == BackupKind.WATCH) queueSecret = secret else triedSecret = secret
+                }
+                update { it.copy(password = "", passwordConfirm = "", fileSkipped = it.fileSkipped + 1, error = null) }
                 nextRecord()
             } else update { it.copy(step = SetupStep.PASSWORD, error = SetupError.DUPLICATE) }
             CommitResult.LockTooWeak -> update {
@@ -847,10 +1029,24 @@ class SetupViewModel(
             is CommitResult.CannotOpen -> update {
                 it.copy(step = SetupStep.PASSWORD, password = "", error = it.storageError(r.problem))
             }
-            CommitResult.WrongSecret -> update { it.copy(step = SetupStep.PASSWORD, password = "", error = SetupError.LOCK_WRONG) }
+            CommitResult.WrongSecret -> { triedSecret = null; update { it.copy(step = SetupStep.PASSWORD, password = "", error = SetupError.LOCK_WRONG) } }
             is CommitResult.Throttled ->
                 update { it.copy(step = SetupStep.PASSWORD, password = "", waitSeconds = r.waitSeconds, error = SetupError.LOCK_THROTTLED) }
             CommitResult.NeedsNewerAndroid -> update { it.copy(step = SetupStep.PASSWORD, error = SetupError.KEYS_NEED_NEWER_ANDROID) }
+            CommitResult.WalletLimit -> {
+                // at the limit mid-file: what was saved stays, the rest is not restored, and the person is told
+                s.wallets.discardUnpassed()
+                val inFile = queueOpen
+                var listsOk = true
+                if (inFile) {
+                    // what was saved stays: the file's lists join first, then the queue stops and the file is let go
+                    stopQueue()
+                    if (saved > 0) listsOk = mergeFileLists()
+                    opener.wipe()
+                }
+                // the limit is said once, by the screen it lands on; no halfway count here
+                update { it.copy(step = if (inFile) SetupStep.CHOOSE else SetupStep.PASSWORD, password = "", passwordConfirm = "", error = if (inFile) null else SetupError.WALLET_LIMIT, saving = false, listsNotSaved = !listsOk) }
+            }
             CommitResult.NoLock, CommitResult.Failed -> update { it.copy(step = SetupStep.PASSWORD, error = SetupError.SAVE_FAILED) }
         }
     }
@@ -863,39 +1059,40 @@ class SetupViewModel(
             if (st.password.isEmpty()) return update { it.copy(error = SetupError.LOCK_WRONG) }
             return save(st.password)
         }
-        // a lock that will guard keys on the phone has the stronger floor from the start
-        val forKeys = st.level == ColdLevel.ONE
-        val floor = LockRules.check(st.lockKind, st.password, forKeys)
+        val floor = LockRules.check(st.lockKind, st.password)
         if (floor != null) return update { it.copy(error = floor.toSetupError()) }
         if (st.password != st.passwordConfirm) return update { it.copy(error = SetupError.PASSWORD_MISMATCH) }
-        val err = s.lock.setSecret(st.lockKind, st.password, forKeys)
-        if (err != null) return update { it.copy(error = err.toSetupError()) }
+        update { it.copy(saving = true) }
+        val err = s.lock.setSecret(st.lockKind, st.password)
+        if (err != null) return update { it.copy(saving = false, error = err.toSetupError()) }
+        val savedBefore = saved
         save(st.password)
-        // the fingerprint is an add-on to the lock just set, and the typed secret is what switches it on
-        if (st.useFingerprint && s.lock.hasSecureHardware && (state.step == SetupStep.DONE || saved > 0)) s.lock.setFingerprint(st.password, true)
+        // the fingerprint is an add-on to the lock just set, and the typed secret is what switches it on; only a wallet saved by THIS call counts
+        if (st.useFingerprint && s.lock.hasSecureHardware && (state.step == SetupStep.DONE || saved > savedBefore)) s.lock.setFingerprint(st.password, true)
     }
 
     /**
-     * The lock set so far (a 6 digit PIN, say) is too weak to guard the words of a level 1 wallet. The user types a
+     * The lock set so far is too weak to guard the words of a level 1 wallet. The user types a
      * stronger one: a password of 8 or more characters, or a PIN of 10 or more digits. The lock changes, then the wallet is saved.
      */
     fun submitStronger() {
         if (!at(SetupStep.STRENGTHEN)) return
         val st = state
-        val floor = LockRules.check(st.lockKind, st.password, forKeys = true)
+        val floor = LockRules.check(st.lockKind, st.password)
         if (floor != null) return update { it.copy(error = floor.toSetupError()) }
         if (st.password != st.passwordConfirm) return update { it.copy(error = SetupError.PASSWORD_MISMATCH) }
+        update { it.copy(saving = true) }
         when (val r = s.lock.change(st.currentSecret, st.lockKind, st.password)) {
             is VaultOutcome.Done -> save(st.password)
-            is VaultOutcome.Invalid -> update { it.copy(error = r.error.toSetupError()) }
-            VaultOutcome.WrongSecret -> update { it.copy(step = SetupStep.PASSWORD, currentSecret = "", password = "", passwordConfirm = "", error = SetupError.LOCK_WRONG) }
+            is VaultOutcome.Invalid -> update { it.copy(saving = false, error = r.error.toSetupError()) }
+            VaultOutcome.WrongSecret -> update { it.copy(saving = false, step = SetupStep.PASSWORD, currentSecret = "", password = "", passwordConfirm = "", error = SetupError.LOCK_WRONG) }
             is VaultOutcome.Throttled ->
-                update { it.copy(step = SetupStep.PASSWORD, currentSecret = "", password = "", passwordConfirm = "", waitSeconds = r.waitSeconds, error = SetupError.LOCK_THROTTLED) }
-            is VaultOutcome.Refused -> update { it.copy(error = SetupError.SAVE_FAILED) }
+                update { it.copy(saving = false, step = SetupStep.PASSWORD, currentSecret = "", password = "", passwordConfirm = "", waitSeconds = r.waitSeconds, error = SetupError.LOCK_THROTTLED) }
+            is VaultOutcome.Refused -> update { it.copy(saving = false, error = SetupError.SAVE_FAILED) }
         }
     }
 
-    /** True on a phone before Android 11: words typed into a level 2 wallet go into a phone without security updates. */
+    /** True on a phone before Android 11: words typed into a level 2 wallet go into a phone with weaker key protection. */
     val oldPhoneWarning: Boolean get() = !s.wallets.mayHoldKeys()
 
     fun submitRestoreWords() {
@@ -1053,7 +1250,7 @@ class SetupViewModel(
     /** Steps back. Returns false at the first screen or where going back is not allowed. */
     /** The note about level 2 wallets that came back watching only was read: the setup may close. */
     fun noShapeNoted() {
-        if (state.step == SetupStep.DONE) update { it.copy(fileNoWordShape = emptyList()) }
+        if (state.step == SetupStep.DONE) update { it.copy(fileNoWordShape = emptyList(), fileSkipped = 0, fileSaved = 0, fileFailed = 0, fileFailReason = null, listsNotSaved = false) }
     }
 
     /**
@@ -1149,6 +1346,10 @@ class SetupViewModel(
      * went to the background: if words or a restore were in progress, the first step then says setup was stopped.
      */
     fun abandon(leftScreen: Boolean = false) {
+        markWiped()
+        // only a stop the person did not choose (the app was left, the lock came) is remembered; a cancel at a screen is not
+        if (leftScreen) noteInterrupted()
+        saved = 0
         val interrupted = leftScreen && state.step in INTERRUPTED_STEPS
         // D3: abandoning used to leave a running restore scan alone, so it kept reading the network for
         // a wallet nobody was setting up any more and came back to write into the next one.
@@ -1157,11 +1358,17 @@ class SetupViewModel(
         s.wallets.discardUnpassed()
         stopQueue()
         opener.reset()
-        state = SetupState(stopped = interrupted)
+        reset(SetupState(stopped = interrupted))
     }
+
+    /** A seam for the test of the gap between the wipe mark and the queue stop. */
+    internal var betweenWipeAndStop: () -> Unit = {}
 
     /** The app goes to the background: whatever was read from a file is zeroed. */
     override fun wipe() {
+        markWiped()
+        noteInterrupted()
+        betweenWipeAndStop()
         stopQueue()
         opener.wipe()
     }}

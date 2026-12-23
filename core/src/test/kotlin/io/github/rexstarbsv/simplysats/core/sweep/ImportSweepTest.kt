@@ -52,6 +52,8 @@ class ImportSweepTest {
         assertEquals(ImportKeys.DEFAULT_PATH, vm.state.path)
         assertTrue(vm.canScan)
         vm.scan()
+        assertEquals(io.github.rexstarbsv.simplysats.core.sweep.SweepBuilder.Mode.KEEP_APART, vm.state.mode, "Keep apart is the default")
+        vm.setMode(io.github.rexstarbsv.simplysats.core.sweep.SweepBuilder.Mode.ONE_PAYMENT)
         val st = vm.state
         assertEquals(ImportPhase.RESULT, st.phase)
         assertEquals(100_000L, st.provenSats)
@@ -95,7 +97,7 @@ class ImportSweepTest {
         val same = ImportKeys.derive(root, steps, true).xpub() == ImportKeys.derive(root, steps, false).xpub()
         assertTrue(same, "this phrase has no leading zero byte")
         val vm = s.importVm().scanned(plain)
-        assertEquals(setOf(PathKind.DEFAULT to true, PathKind.HANDLE to true), vm.state.branches.map { it.path to it.standard }.toSet())
+        assertEquals(setOf(PathKind.DEFAULT to true, PathKind.HANDLE to true, PathKind.COMMON to true), vm.state.branches.map { it.path to it.standard }.toSet())
         assertEquals(0L, vm.state.provenSats)
         assertTrue(vm.state.branches.all { it.read })
     }
@@ -136,7 +138,7 @@ class ImportSweepTest {
         s.pay(scriptOf(alone, 0, 0), 1L)
         val vm2 = s.importVm().scanned("$words:m/44'/145'/7':")
         assertEquals(0L, vm2.state.provenSats)
-        assertEquals(3L, vm2.state.leftSats, "the two on the default account and the one on the custom path")
+        assertEquals(1L, vm2.state.leftSats, "the one on the typed path; no other path is scanned")
         assertFalse(vm2.canSweep)
     }
 

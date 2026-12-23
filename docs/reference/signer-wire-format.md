@@ -45,8 +45,7 @@ frame = <prefix> "|" hex(sha256(payload)[0..8]) "|" seq "|" total "|" b64url(chu
 - The collector accepts frames in any order and repeats; at most 400 frames; a frame of another payload, a repeated
   position with other bytes, or a joined payload whose hash does not fit refuses and starts over. A code that is not a
   frame of this transport is ignored. A scanned payload over 400,000 bytes is refused before it is read.
-- The phone draws a 160-byte frame at up to 320 dp and keeps each frame on screen for 700 ms (`FRAME_DISPLAY_MS`, never under
-  500). On the first device test 800-byte frames were never read by a phone camera off another phone's screen, 300-byte
+- The phone draws a 160-byte frame at up to 320 dp and keeps each frame on screen for 300 ms (`FRAME_DISPLAY_MS`). On the first device test 800-byte frames were never read by a phone camera off another phone's screen, 300-byte
   frames rarely, and 160-byte frames every time within seconds. The camera scan deduplicates by text for 1.5 seconds.
 
 ## Common rules

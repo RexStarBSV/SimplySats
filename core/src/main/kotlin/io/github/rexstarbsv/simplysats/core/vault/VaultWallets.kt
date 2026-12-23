@@ -83,10 +83,13 @@ class VaultWallets(
      */
     private val pending = LinkedHashMap<String, Pending>()
     private val pendingLock = Any()
-    private var stored: List<WalletMeta> = emptyList()
-    private var current: String? = null
-    private var previous: String? = null
-    private val sealCache = HashMap<String, Seal>()
+    @Volatile private var stored: List<WalletMeta> = emptyList()
+    @Volatile private var current: String? = null
+    @Volatile private var previous: String? = null
+    @Volatile private var startProgress: ((Int, Int) -> Unit)? = null
+
+    override fun startProgress(listener: ((done: Int, total: Int) -> Unit)?) { startProgress = listener }
+    private val sealCache = java.util.concurrent.ConcurrentHashMap<String, Seal>()
 
     private fun refresh() { stored = vault.list().wallets }
 
@@ -120,15 +123,31 @@ class VaultWallets(
 
     override fun signerOf(walletId: String): SignerEnrolment? = if (Level3.enabled) vault.signerOf(walletId) else null
 
-    override fun start(): StartResult {
+    /** The erase, with what depends on the wallet stopped only once the typed secret is accepted, and undone if the erase does not happen. */
+    private fun eraseWith(id: String, secret: String): VaultOutcome<Unit> {
+        var done = false
+        try {
+            return vault.erase(id, secret) { network.forget(id) }.also { done = it is VaultOutcome.Done }
+        } finally {
+            if (!done) network.unforget(id)
+        }
+    }
+
+    override fun walletRoom(): Int = vault.walletRoom()
+
+    override fun start(): StartResult = vault.withLockHealthMemo { startPass() }
+
+    private fun startPass(): StartResult {
         discardUnpassed()
         vault.sweepUnfinished()
-        vault.reconcileLevels()
-        val result = vault.list()
+        // One Keystore pass over the wallets: the repair, the start list and the two-starts counting share it.
+        var result = vault.list(fresh = true, progress = startProgress)
+        if (vault.reconcileLevels(result.wallets)) result = vault.list()
         stored = result.wallets
         damagedNow = result.damaged
-        vault.observeStart()
-        if (vault.unreadable() != Unreadable.NONE) return StartResult.Failed(StartFailureCause.DATA_DAMAGED)
+        // The two-starts rules count runs of the app: a Retry, or Back and open again in this process, only clear
+        vault.observeStart(result, ProcessStarts.takeFirst())
+        if (vault.unreadable(result) != Unreadable.NONE) return StartResult.Failed(StartFailureCause.DATA_DAMAGED)
         when (vault.lockHealth()) {
             LockHealth.KEYSTORE_BUSY -> return StartResult.Failed(StartFailureCause.STORAGE_UNREADABLE)
             LockHealth.NEWER_FORMAT -> return StartResult.Failed(StartFailureCause.DATA_NEWER)
@@ -140,10 +159,12 @@ class VaultWallets(
         }
         current = vault.currentId()?.takeIf { id -> stored.any { it.id == id } } ?: stored.firstOrNull()?.id
         afterStart(stored.map { it.id }.toSet() + damagedNow.map { it.id })
+        // each wallet's seal picture is worked out once, here behind the start screen, so the unlock and Home do not wait for it
+        runCatching { stored.forEach { sealOf(it.accountPub) } }
         return if (stored.isEmpty()) StartResult.FirstRun else StartResult.Ready
     }
 
-    private var damagedNow: List<DamagedWallet> = emptyList()
+    @Volatile private var damagedNow: List<DamagedWallet> = emptyList()
 
     override fun damaged(): List<UnreadableWallet> = damagedNow.map { d ->
         UnreadableWallet(
@@ -166,7 +187,17 @@ class VaultWallets(
 
     override fun eraseDamaged(id: String, secret: String): UnlockResult {
         if (damagedNow.none { it.id == id }) return UnlockResult.Wrong
-        val r = vault.erase(id, secret)
+        // the entry may be older than the wallet's state: if it opens now it is not damaged, and nothing is erased
+        // Go on only if the fresh look still finds it damaged for good: unreadable, or from a newer version (the person may
+        // still erase that one). A wallet that opens now, or that is only busy now, is never erased from an old entry.
+        val now = vault.list(fresh = true)
+        val still = now.damaged.firstOrNull { it.id == id }
+        if (still == null || still.reason == DamageReason.KEYSTORE_BUSY) {
+            stored = now.wallets
+            damagedNow = now.damaged
+            return UnlockResult.CannotOpen(StorageProblem.CHANGED_NOW)
+        }
+        val r = eraseWith(id, secret)
         if (r is VaultOutcome.Done) {
             damagedNow = vault.list().damaged
             return UnlockResult.Ok
@@ -184,6 +215,7 @@ class VaultWallets(
     override fun eraseUnreadable(secret: String?): UnlockResult {
         val r = vault.eraseUnreadable(secret)
         if (r is VaultOutcome.Done) {
+            ProcessStarts.reset()
             stored = emptyList()
             damagedNow = emptyList()
             current = null
@@ -199,6 +231,11 @@ class VaultWallets(
             if (r.reason == Refusal.DELETION_NOT_VERIFIED) UnlockResult.NotVerified
             else r.reason.storageProblem()?.let { UnlockResult.CannotOpen(it) } ?: UnlockResult.Wrong
         else -> UnlockResult.Wrong
+    }
+
+    /** One wallet's line without building the whole list. */
+    fun walletInfo(id: String): WalletInfo? = synchronized(pendingLock) {
+        stored.firstOrNull { it.id == id }?.let { info(it) } ?: pending[id]?.let { info(it) }
     }
 
     override fun wallets(): List<WalletInfo> = synchronized(pendingLock) { stored.map { info(it) } + pending.values.map { info(it) } }
@@ -225,6 +262,10 @@ class VaultWallets(
     }
 
     override fun balance(id: String): Balance? = network.balance(id)
+    override fun balanceLoaded(id: String): Boolean = network.balanceLoaded(id)
+    override fun <T> batched(block: () -> T): T = network.batched(block)
+    override fun forget(id: String) = network.forget(id)
+    override fun unforget(id: String) = network.unforget(id)
     override fun route(): RouteState = network.route()
     override fun retryRoute() = network.retryRoute()
 
@@ -365,6 +406,7 @@ class VaultWallets(
             is VaultOutcome.Refused -> when (out.reason) {
                 Refusal.NEEDS_NEWER_ANDROID -> CommitResult.NeedsNewerAndroid
                 Refusal.DUPLICATE -> CommitResult.Duplicate
+                Refusal.WALLET_LIMIT -> CommitResult.WalletLimit
                 Refusal.NO_LOCK -> CommitResult.NoLock
                 Refusal.LOCK_TOO_WEAK_FOR_KEYS -> CommitResult.LockTooWeak
                 else -> out.reason.storageProblem()?.let { CommitResult.CannotOpen(it) } ?: CommitResult.Failed
@@ -442,7 +484,7 @@ class VaultWallets(
     }
 
     override fun erase(id: String, secret: String): UnlockResult {
-        val r = vault.erase(id, secret)
+        val r = eraseWith(id, secret)
         return when (r) {
             is VaultOutcome.Done -> {
                 refresh()

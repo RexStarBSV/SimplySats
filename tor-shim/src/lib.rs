@@ -186,6 +186,16 @@ static CANCEL: AtomicBool = AtomicBool::new(false);
 #[allow(clippy::type_complexity)]
 static POOL_STATS: Mutex<Option<Box<dyn Fn() -> String + Send>>> = Mutex::new(None);
 
+/// The start was dropped at the last look at the cancel flag: the listener task is told to end and
+/// the pool counters set for this start are taken down, so a stopped shim never reports a pool.
+fn drop_start(tx: oneshot::Sender<()>) -> jint {
+    let _ = tx.send(());
+    if let Ok(mut g) = POOL_STATS.lock() {
+        *g = None;
+    }
+    ERR_CANCELLED
+}
+
 fn pool_stats_json() -> Option<String> {
     POOL_STATS.lock().ok().and_then(|g| g.as_ref().map(|f| f()))
 }
@@ -396,6 +406,30 @@ where
 
 // ── JNI ──────────────────────────────────────────────────────────────────────────────────────────
 
+/// Owns the runtime until it is published; every early return drops it without waiting on blocking work.
+struct RuntimeGuard(Option<Runtime>);
+
+impl std::ops::Deref for RuntimeGuard {
+    type Target = Runtime;
+    fn deref(&self) -> &Runtime {
+        self.0.as_ref().expect("runtime already released")
+    }
+}
+
+impl RuntimeGuard {
+    fn release(mut self) -> Runtime {
+        self.0.take().expect("runtime already released")
+    }
+}
+
+impl Drop for RuntimeGuard {
+    fn drop(&mut self) {
+        if let Some(r) = self.0.take() {
+            r.shutdown_background();
+        }
+    }
+}
+
 #[no_mangle]
 pub extern "system" fn Java_io_github_rexstarbsv_simplysats_app_TorNative_nativeStart(
     mut env: JNIEnv,
@@ -458,7 +492,7 @@ fn start(env: &mut JNIEnv, state_dir: &JString) -> jint {
     let _ = rustls::crypto::ring::default_provider().install_default();
 
     let runtime = match tokio::runtime::Builder::new_multi_thread().enable_all().build() {
-        Ok(r) => r,
+        Ok(r) => RuntimeGuard(Some(r)),
         Err(_) => return ERR_RUNTIME,
     };
 
@@ -580,12 +614,10 @@ fn start(env: &mut JNIEnv, state_dir: &JString) -> jint {
     };
     // A stop that came after the last look at the flag: published nothing, the listener task told to end.
     if CANCEL.load(Ordering::SeqCst) {
-        let _ = tx.send(());
-        runtime.shutdown_background();
         log::info!("tor: stop asked for just before publishing; dropping the start");
-        return ERR_CANCELLED;
+        return drop_start(tx);
     }
-    *guard = Some(Running { runtime, shutdown: Some(tx), port, secret });
+    *guard = Some(Running { runtime: runtime.release(), shutdown: Some(tx), port, secret });
     log::info!("tor: the SOCKS5 listener is up");
     port as jint
 }
@@ -662,6 +694,26 @@ pub extern "system" fn Java_io_github_rexstarbsv_simplysats_app_TorNative_native
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn dropping_the_guard_does_not_wait_for_blocking_work() {
+        let rt = RuntimeGuard(Some(tokio::runtime::Builder::new_multi_thread().enable_all().build().unwrap()));
+        rt.spawn_blocking(|| std::thread::sleep(Duration::from_secs(5)));
+        std::thread::sleep(Duration::from_millis(100));
+        let t = std::time::Instant::now();
+        drop(rt);
+        assert!(t.elapsed() < Duration::from_secs(2));
+    }
+
+    #[test]
+    fn a_start_dropped_at_the_last_cancel_check_leaves_no_pool_counters() {
+        *POOL_STATS.lock().unwrap() = Some(Box::new(|| "{}".to_string()));
+        assert!(pool_stats_json().is_some());
+        let (tx, mut rx) = oneshot::channel::<()>();
+        assert_eq!(drop_start(tx), ERR_CANCELLED);
+        assert!(rx.try_recv().is_ok(), "the listener task was told to end");
+        assert!(pool_stats_json().is_none());
+    }
 
     #[test]
     fn a_cancelled_start_has_its_own_code_apart_from_a_blocked_one() {

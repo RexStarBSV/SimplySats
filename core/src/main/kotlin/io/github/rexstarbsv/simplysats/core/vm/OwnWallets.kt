@@ -40,6 +40,8 @@ object OwnWallets {
         val ageMillis: Long?,
         /** No complete pass has ever read this wallet, so there is no figure at all, not even an old one. */
         val neverScanned: Boolean,
+        /** Its restore check has not completed, so it gives no receive address now. */
+        val scanWait: Boolean = false,
     ) {
         /** This phone holds no key for it: it can receive and watch, and cannot spend. */
         val cannotSpendHere: Boolean get() = watchOnly || level == ColdLevel.TWO
@@ -57,20 +59,30 @@ object OwnWallets {
         s.wallets.wallets()
             .filter { it.id != fromId && it.backupPassed }
             .map { w ->
-                val status = runCatching { s.ledger.status(w.id) }.getOrNull()
-                val coins = runCatching { s.ledger.coins(w.id) }.getOrNull().orEmpty()
+                val status = unlessGuard { s.ledger.status(w.id) }
+                val coins = unlessGuard { s.ledger.coins(w.id) }.orEmpty()
                 Destination(
                     id = w.id,
                     name = w.title,
                     level = w.level,
                     watchOnly = w.watchOnly,
                     seal = w.seal,
-                    address = runCatching { s.addresses.receiveAddress(w.id)?.address }.getOrNull(),
+                    address = unlessGuard { s.addresses.receiveAddress(w.id)?.address },
                     provenSats = coins.sumOf { it.sats },
                     ageMillis = status?.ageMillis,
                     neverScanned = status?.ageMillis == null,
+                    scanWait = unlessGuard { s.addresses.gap(w.id).scanWait } ?: false,
                 )
             }
+
+    /** A read that may fail, as a null; the debug guard against opening a history on the main thread is never swallowed. */
+    private inline fun <T> unlessGuard(block: () -> T): T? = try {
+        block()
+    } catch (e: io.github.rexstarbsv.simplysats.core.ledger.LoadGuardViolation) {
+        throw e
+    } catch (e: Exception) {
+        null
+    }
 
     /**
      * What the first transfer to a given pair must say, once, before any amount is typed.

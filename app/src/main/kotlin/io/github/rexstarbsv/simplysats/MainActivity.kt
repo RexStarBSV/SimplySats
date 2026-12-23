@@ -15,11 +15,11 @@ import android.view.View
 import android.view.WindowManager
 import androidx.activity.compose.setContent
 import androidx.activity.viewModels
-import androidx.fragment.app.FragmentActivity
 import androidx.compose.runtime.LaunchedEffect
 import io.github.rexstarbsv.simplysats.app.AndroidLanguageStore
 import io.github.rexstarbsv.simplysats.app.AppLocale
 import io.github.rexstarbsv.simplysats.app.FingerprintGate
+import io.github.rexstarbsv.simplysats.app.ScreenGuard
 import io.github.rexstarbsv.simplysats.core.model.LanguageChoice
 import io.github.rexstarbsv.simplysats.ui.AddressClipboard
 import io.github.rexstarbsv.simplysats.ui.AppRoot
@@ -27,7 +27,7 @@ import io.github.rexstarbsv.simplysats.ui.observe
 import io.github.rexstarbsv.simplysats.ui.theme.SimplySatsTheme
 
 /** A FragmentActivity, because the phone's fingerprint prompt needs one. */
-class MainActivity : FragmentActivity() {
+class MainActivity : GuardedActivity() {
     private val holder: AppHolder by viewModels()
 
     /** The language this activity was made with; a different choice later recreates it (Android 13 and newer: the system does). */
@@ -38,6 +38,8 @@ class MainActivity : FragmentActivity() {
      * quick power-off then fingerprint unlock can skip (the activity is only paused, never stopped). ACTION_SCREEN_OFF
      * is a protected system broadcast, so a plain registration is allowed.
      */
+    private val inputHook: () -> Unit = { holder.session.idle.input() }
+
     private val screenOff = object : BroadcastReceiver() {
         override fun onReceive(context: Context?, intent: Intent?) {
             if (intent?.action == Intent.ACTION_SCREEN_OFF) holder.session.onBackground()
@@ -50,8 +52,12 @@ class MainActivity : FragmentActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        io.github.rexstarbsv.simplysats.ui.SealShare.clearOld(this)
         madeWith = AndroidLanguageStore(this).load()
-        window.setFlags(WindowManager.LayoutParams.FLAG_SECURE, WindowManager.LayoutParams.FLAG_SECURE)
+        // the extra is never read in a release build, and a malformed one from another app cannot crash the launch
+        if (!(BuildConfig.DEBUG && runCatching { intent?.getBooleanExtra(ScreenshotSwitch.EXTRA, false) == true }.getOrDefault(false))) {
+            window.setFlags(WindowManager.LayoutParams.FLAG_SECURE, WindowManager.LayoutParams.FLAG_SECURE)
+        }
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
             // FLAG_SECURE does not stop an accessibility service: from Android 14 the window says its content is sensitive
             window.decorView.setAccessibilityDataSensitive(View.ACCESSIBILITY_DATA_SENSITIVE_YES)
@@ -68,9 +74,11 @@ class MainActivity : FragmentActivity() {
             }
         }
         registerReceiver(screenOff, IntentFilter(Intent.ACTION_SCREEN_OFF))
+        ScreenGuard.onInput = inputHook
     }
 
     override fun onDestroy() {
+        if (ScreenGuard.onInput === inputHook) ScreenGuard.onInput = {}
         unregisterReceiver(screenOff)
         super.onDestroy()
     }
@@ -96,6 +104,9 @@ class MainActivity : FragmentActivity() {
     override fun onStart() {
         super.onStart()
         holder.session.onForeground()
+        holder.session.idle.input()
+        clipTimer.removeCallbacks(idleSweep)
+        clipTimer.postDelayed(idleSweep, IDLE_TICK_MS)
     }
 
     /** While the app is in front, a copied address comes off the clipboard when its time is up. */
@@ -104,6 +115,14 @@ class MainActivity : FragmentActivity() {
         override fun run() {
             AddressClipboard.sweep(this@MainActivity)
             clipTimer.postDelayed(this, CLIP_SWEEP_MS)
+        }
+    }
+
+    /** Once a second while the app is in front: the idle lock looks at its timer. */
+    private val idleSweep = object : Runnable {
+        override fun run() {
+            holder.session.idleTick()
+            clipTimer.postDelayed(this, IDLE_TICK_MS)
         }
     }
 
@@ -125,6 +144,7 @@ class MainActivity : FragmentActivity() {
     }
 
     override fun onStop() {
+        clipTimer.removeCallbacks(idleSweep)
         super.onStop()
         if (!isChangingConfigurations) holder.session.onBackground()
     }
@@ -144,5 +164,6 @@ class MainActivity : FragmentActivity() {
     private companion object {
         const val SPLASH_FADE_MS = 200L
         const val CLIP_SWEEP_MS = 15_000L
+        const val IDLE_TICK_MS = 1_000L
     }
 }

@@ -27,7 +27,7 @@ import java.util.Random
  *    is refused; a redirect from an onion is never followed, and every template of an onion must name that onion exactly;
  *  - discovery of a clearnet host is `https://<domain>/.well-known/bsvalias` first. Only when that gives no PayMail document (a 404 or
  *    410, an HTML page, an answer that is not JSON, one over the size cap, a name Tor cannot resolve) and the request goes through Tor, the
- *    domain's `_bsvalias._tcp` SRV record is looked up by DNS over HTTPS through Tor ([SrvResolver]; Cloudflare, then Quad9, whose reply states no length and is read to the server's close under the size and time caps, a cut one failing); the host it names must be the domain or
+ *    domain's `_bsvalias._tcp` SRV record is looked up by DNS over HTTPS through Tor ([SrvResolver]; Quad9, whose reply states no length and is read to the server's close under the size and time caps, a cut one failing, then Cloudflare); the host it names must be the domain or
  *    under it, is fetched at `https://<host>:443/.well-known/bsvalias`, and its templates must stay on it or under it;
  *  - TLS is verified against the platform's trust anchors by the transport; a redirect is followed only to the same host
  *    over https, at most [MAX_REDIRECTS] times, and a POST is never re-sent as another kind of request;

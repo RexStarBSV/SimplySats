@@ -4,9 +4,7 @@ package io.github.rexstarbsv.simplysats.ui
 
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.AlertDialog
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -30,13 +28,13 @@ fun DamagedWallets(vm: HomeViewModel, st: HomeState) {
         onDismissRequest = { secret = ""; vm.closeDamaged() },
         title = { Heading(stringResource(R.string.damaged_title)) },
         text = {
-            Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            Column(Modifier.verticalScroll(rememberProbedScroll("DamagedWallets1")), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 st.damaged.forEach { d ->
                     Body(
                         stringResource(
                             when (d.problem) {
                                 StorageProblem.NEWER_VERSION -> R.string.damaged_newer
-                                StorageProblem.BUSY -> R.string.damaged_busy
+                                StorageProblem.BUSY, StorageProblem.CHANGED_NOW -> R.string.damaged_busy
                                 StorageProblem.LOST -> R.string.damaged_lost
                             },
                         ),
@@ -51,7 +49,7 @@ fun DamagedWallets(vm: HomeViewModel, st: HomeState) {
                 ErrorText(
                     when (st.damagedError) {
                         UnlockError.WRONG -> stringResource(R.string.error_password_wrong)
-                        UnlockError.THROTTLED -> stringResource(R.string.error_throttled, st.damagedWait)
+                        UnlockError.THROTTLED -> pluralText(R.plurals.error_throttled, st.damagedWait)
                         UnlockError.STORAGE, UnlockError.UNAVAILABLE -> storageProblemText(st.damagedProblem)
                         null -> null
                     },

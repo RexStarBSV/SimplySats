@@ -21,17 +21,26 @@ class FakeAppLock(
 
     override val isSet: Boolean get() = secret != null
     override val kind: LockKind? get() = lockKind
-    override var isUnlocked: Boolean = true
-        private set
+    private var unlockedFlag = true
+    override val isUnlocked: Boolean get() = unlockedFlag && !mustChange
     override val fingerprintOn: Boolean get() = fingerprint
-    override val fingerprintUsable: Boolean get() = fingerprint
+    override val fingerprintUsable: Boolean get() = fingerprint && !mustChange
+    override var mustChange: Boolean = false
+        private set
 
-    override fun setSecret(kind: LockKind, secret: String, forKeys: Boolean): LockError? {
-        LockRules.check(kind, secret, forKeys)?.let { return it }
+    override fun setSecret(kind: LockKind, secret: String): LockError? {
+        LockRules.check(kind, secret)?.let { return it }
         this.secret = secret
         lockKind = kind
         failures = 0
         return null
+    }
+
+    /** A lock as an older version made it: no rule applied. For the tests of the upgrade path only. */
+    fun seedOlder(kind: LockKind, secret: String) {
+        this.secret = secret
+        lockKind = kind
+        failures = 0
     }
 
     override fun verify(secret: String): UnlockResult {
@@ -39,7 +48,8 @@ class FakeAppLock(
         if (now < lockedUntil) return UnlockResult.Throttled(((lockedUntil - now + 999) / 1000).toInt())
         if (secret == this.secret) {
             failures = 0
-            isUnlocked = true
+            mustChange = lockKind?.let { !LockRules.meets(it, secret) } ?: false
+            unlockedFlag = true
             return UnlockResult.Ok
         }
         failures++
@@ -56,6 +66,7 @@ class FakeAppLock(
         if (old != secret) return VaultOutcome.WrongSecret
         secret = new
         lockKind = kind
+        mustChange = false
         return VaultOutcome.Done(Unit)
     }
 
@@ -65,7 +76,7 @@ class FakeAppLock(
         return VaultOutcome.Done(Unit)
     }
 
-    override fun fingerprintAccepted(): Boolean = fingerprint
+    override fun fingerprintAccepted(): Boolean = fingerprint && !mustChange
     override fun fingerprintRejected(): Boolean = false
-    override fun relock() { isUnlocked = false }
+    override fun relock() { unlockedFlag = false }
 }

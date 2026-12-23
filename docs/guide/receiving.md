@@ -7,13 +7,14 @@ the QR code or the address to whoever pays you. A BSV address looks like `1LqBGS
 
 - The address stays the same until it is paid. Then Home moves on to the next one by itself.
 - Receiving works offline. The address comes from what is stored on the phone, so you can show it with no network.
+- While the restore check of a wallet is still running, no address is shown, and Home says so. This includes a wallet you kept with **Keep the wallet and check later**: it shows no address until that check has completed. Wait for it to finish: it checks addresses in order, and a new address is only safe to give out once every earlier one has been checked. If the check is cancelled, fails or needs two servers that did not answer, Home keeps saying so, with **Check again**, which runs the check once more; an unattended refresh does not repeat it. The address appears as soon as a check completes. While it is held, a backup sheet is made without a receive card, every sweep and every import into it is refused with the same reason, One payment mode included, transfers between your wallets into it are refused too, and New address and the Receive list do not go past the withheld address.
 - No address is shown until the wallet has passed its backup check. See
   [Making a wallet](making-a-wallet.md#6-prove-the-backup).
 
 Tap the QR code for:
 
-- **Copy**: copies the address. Other apps can read the clipboard, so paste it soon.
-- **Request an amount**: makes a QR code that also carries an amount.
+- **Copy**: copies the address. The copy is marked private and clears from the clipboard after about two minutes, but other apps can read the clipboard until then, so paste it soon.
+- **Request an amount**: makes a QR code that also carries an amount. Tick **Receive any amount** to ask for no amount at all: the full-screen view then shows only "Pay me" above a QR code that holds just `bitcoin:` and your current unused receive address, with no amount, rate, address text, seal or wallet name. It follows the same rotation as the home code, and the box is remembered for your next request.
 - **New address**: moves to the next unused address, within the limit below.
 
 More > Addresses lists every address on the **Receive** and **Change** tabs, with its state (Proven, Reported,
@@ -59,7 +60,7 @@ If a payment to the address on screen has been seen but not yet proven, Home say
 used. You can wait for the proof, or tap New address.
 
 If a proven coin is ever found further out than the limit (for example sent to an old address by someone who skipped
-ahead), Home says so: "Found beyond the restore window: move it". Send it to your own current address, and your words
+ahead), Home says so: "Proven coins found beyond the restore window", with how many. Send each one to your own current address, and your words
 will find it again.
 
 ## Change

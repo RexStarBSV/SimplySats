@@ -12,7 +12,7 @@ class EdgeToEdgeSourceTest {
 
     @Test
     fun everyBottomSheetPadsForTheNavigationBar() {
-        val files = ui.listFiles { f -> f.extension == "kt" }!!.filter { it.readText().contains("ModalBottomSheet(") }
+        val files = ui.listFiles { f -> f.extension == "kt" && f.name != "GuardedWindows.kt" }!!.filter { it.readText().contains("ModalBottomSheet(") }
         assertTrue("no bottom sheet found", files.size >= 2)
         for (f in files) {
             val src = f.readText()

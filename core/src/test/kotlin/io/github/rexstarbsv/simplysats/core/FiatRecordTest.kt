@@ -61,7 +61,7 @@ class FiatRecordTest {
             sizes += r.file().size
         }
         assertEquals(setOf(FiatRecord.FILE_BYTES), sizes)
-        assertEquals(208, FiatRecord.FILE_BYTES)
+        assertEquals(4240, FiatRecord.FILE_BYTES)
         assertTrue(r.file().all { it.toInt() in 0x20..0x7e }, "plain Base64 text")
     }
 
@@ -133,13 +133,13 @@ class FiatRecordTest {
         val good = r.file()
         val text = String(good, Charsets.US_ASCII)
         val damaged = mutableListOf<ByteArray>()
-        for (i in listOf(0, 5, 15, 16, 40, 100, 150, 207)) {
+        for (i in listOf(0, 5, 15, 16, 40, 100, 150, 207, 1000, 2000, 2939)) {
             val c = text.toCharArray(); c[i] = if (c[i] == 'A') 'B' else 'A'
             damaged += String(c).toByteArray()
         }
         damaged += good.copyOf(good.size - 4); damaged += good.copyOf(100); damaged += ByteArray(0); damaged += good + good
-        damaged += "not base64 at all !!!".toByteArray(); damaged += ByteArray(208) { 0 }; damaged += ByteArray(208) { 0xff.toByte() }
-        damaged += good.copyOf().also { it[207] = '='.code.toByte() }
+        damaged += "not base64 at all !!!".toByteArray(); damaged += ByteArray(FiatRecord.FILE_BYTES) { 0 }; damaged += ByteArray(FiatRecord.FILE_BYTES) { 0xff.toByte() }
+        damaged += good.copyOf().also { it[FiatRecord.FILE_BYTES - 5] = '='.code.toByte() }
         damaged += (text + "\n").toByteArray()
         val foreign = rig().also { it.write(rate) }.file()
         damaged += foreign
@@ -215,7 +215,7 @@ class FiatRecordTest {
         assertFailsWith<javax.crypto.AEADBadTagException> { SealedFile.open(javax.crypto.spec.SecretKeySpec(lk, "AES"), "fiat.rate", sealed) }
     }
 
-    private companion object { const val PLAIN_OK = 128 }
+    private companion object { val PLAIN_OK = FiatRecord.PLAIN_BYTES }
 
     private class FullDisk(var full: Boolean = false) : MemoryFiles() {
         override fun write(path: String, bytes: ByteArray) {

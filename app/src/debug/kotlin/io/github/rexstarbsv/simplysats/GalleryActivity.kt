@@ -141,7 +141,7 @@ class GalleryHolder : ViewModel() {
  * am start -n io.github.rexstarbsv.simplysats/.GalleryActivity --es route home --es theme dark [--es state picker]
  * The window is deliberately not secure here so screencap works; MainActivity stays secure in every build.
  */
-class GalleryActivity : ComponentActivity() {
+class GalleryActivity : GuardedActivity() {
     private val password = "gallery-pass-1"
     private val passphrase = "river"
     private val wif = "5HueCGU8rMjxEXxiPuD5BDku4MkFqeZyd4dZ1jvhTVqvbTLvyTJ"
@@ -155,6 +155,8 @@ class GalleryActivity : ComponentActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        // --ez probe true logs how far every scrolling part of the entry can scroll (tag SCROLLPROBE), see tools/scroll_probe.py
+        io.github.rexstarbsv.simplysats.ui.ScrollProbe.on = intent.getBooleanExtra("probe", false)
         // --es lang de (or zh-CN, system, ...) shows the entry in that language; the index picker sets the same choice
         intent.getStringExtra("lang")?.let { GalleryLanguage.fromExtra(it) }?.let { wanted ->
             if (wanted != GalleryLanguage.load(this)) {
@@ -202,6 +204,11 @@ class GalleryActivity : ComponentActivity() {
                     route == "importcash" -> GallerySweep.Import(state, holder.seals)
                     route == "signerenrol" -> GallerySigner.Enrol(state, holder.seals)
                     route == "fields" -> GallerySigner.Fields(state)
+                    route == "setupsaving" -> io.github.rexstarbsv.simplysats.ui.ScreenScaffold("New wallet", null) {
+                        io.github.rexstarbsv.simplysats.ui.SetupSavingPanel(
+                            io.github.rexstarbsv.simplysats.core.vm.SetupState(saving = true, fromFile = state == "file", fileTotal = if (state == "file") 20 else 0, fileIndex = if (state == "file") 7 else 0, fileName = "T07 Gifts"),
+                        )
+                    }
                     route == "network" && state in NETWORK_PIECES -> NetworkPiece(state!!)
                     route == "seal" -> Box {
                         AppRoot(session, onExit = { finish() })
@@ -270,7 +277,7 @@ class GalleryActivity : ComponentActivity() {
         val specs = listOf(
             Triple("Everyday", ColdLevel.ONE, 24), Triple("Paper savings", ColdLevel.TWO, 12),
             Triple("Signer watch", ColdLevel.THREE, 0), Triple("Spending", ColdLevel.ONE, 12),
-            Triple("With 25th word", ColdLevel.ONE, 24),
+            Triple("Travel", ColdLevel.ONE, 24),
         )
         return specs.mapIndexed { i, (title, level, count) ->
             val w = if (level == ColdLevel.THREE) {
@@ -329,6 +336,7 @@ class GalleryActivity : ComponentActivity() {
             "xpub" -> Route.Xpub
             "inkanchecker" -> Route.InkanChecker
             "guide" -> Route.Guide
+            "help" -> Route.Help
             "disclaimer" -> Route.Disclaimer
             "about" -> Route.About
             "network" -> Route.Network
@@ -358,6 +366,8 @@ class GalleryActivity : ComponentActivity() {
                     "menu" -> vm.openMenu()
                     "qr-sheet" -> vm.openActions()
                     "request" -> { vm.openRequest(); vm.setRequestText("0.05") }
+                    "request-any" -> { vm.openRequest(); vm.setAnyAmount(true) }
+                    "request-any-present" -> { vm.openRequest(); vm.setAnyAmount(true); vm.confirmRequest() }
                     "request-present" -> { vm.setRequestText("0.05"); vm.openPresent() }
                     "big" -> vm.setRequestText("9999.99999999")
                     "big-present" -> { vm.setRequestText("9999.99999999"); vm.openPresent() }
@@ -370,6 +380,15 @@ class GalleryActivity : ComponentActivity() {
                 val vm = session.scoped(Route.History, "history") { HistoryViewModel(s, session.settings) }
                 if (state == "sats") vm.toggleUnit()
                 if (state == "detail") vm.select(vm.state.rows[3])
+                if (state == "notes") {
+                    // The notes a sweep and an import write on their own transactions, as the app writes them (see AppRoot autoNote).
+                    val paper = getString(R.string.note_from_paper)
+                    val import = getString(R.string.note_from_import)
+                    val rows = vm.state.rows
+                    session.addressBook.addNoteIfAbsent(rows[0].txid, getString(R.string.note_part, import, 3, 50))
+                    session.addressBook.addNoteIfAbsent(rows[2].txid, paper)
+                    session.addressBook.addNoteIfAbsent(rows[3].txid, import)
+                }
             }
             "send" -> sendState(holder, state, ids)
             "more" -> {
@@ -643,6 +662,7 @@ class GalleryActivity : ComponentActivity() {
             "single-source" -> holder.services.net.settings.setMinSources(1)
             "gap-warn" -> b.gapOverride = GapStatus(gap - 4, 4, gap, warn = true)
             "gap-stopped" -> b.gapOverride = GapStatus(gap, 0, gap, stopped = true)
+            "waiting" -> b.gapOverride = GapStatus(0, gap, gap, waiting = true)
             "gap-used" -> b.gapOverride = GapStatus(3, gap - 3, gap, mayHaveBeenUsed = true)
             "states" -> b.rowStates = { i -> ProofState.values()[i % 3] }
             "unavailable" -> b.historyUnavailable = true
@@ -800,7 +820,7 @@ class GalleryActivity : ComponentActivity() {
         )
         typed[state]?.let { vm.edit(it) }
         when {
-            state == null || state == "bridge-typed" -> {}
+            state == null || !state.startsWith("bridge-") || state == "bridge-typed" -> {}
             state.startsWith("bridge-problem") -> vm.add()
             state == "bridge-set" || state == "bridge-onion" -> vm.add()
             else -> {
@@ -913,7 +933,7 @@ class GalleryActivity : ComponentActivity() {
                     vm.opener.fileChosen(sampleFile(holder))
                     if (state != "file-password") vm.opener.open(filePassword)
                     if (state == "file-words" || state == "file-passphrase" || state == "file-seal") {
-                        val keep = if (state == "file-words") "Everyday" else "With 25th word"
+                        val keep = if (state == "file-words") "Everyday" else "Travel"
                         vm.opener.state.views.filter { it.name != keep }.forEach { v -> vm.opener.toggle(v.index) }
                         vm.restoreChosen()
                         if (state == "file-seal") {

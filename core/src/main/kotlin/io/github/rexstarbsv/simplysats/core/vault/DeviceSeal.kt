@@ -109,6 +109,8 @@ class DeviceSeal(private val keys: VaultKeys, private val random: SecureRandom =
     /** Sets a record-specific seal key aside and makes a new one. Every record sealed under the old key is then damaged; the shared key of the scan and network records is never touched. False when the Keystore refuses. */
     fun replaceKey(alias: String): Boolean = synchronized(GATE) {
         require(alias != ALIAS) { "the shared seal key is never replaced" }
+        epoch.incrementAndGet()
+        live.forEach { r -> synchronized(r) { r.zero() } }
         try {
             keys.delete(alias)
             keys.createMac(alias)
@@ -118,8 +120,45 @@ class DeviceSeal(private val keys: VaultKeys, private val random: SecureRandom =
         }
     }
 
+    /** The roots of one [batch] on this thread, with the key epoch they were taken in. All access is under the object's own lock. */
+    private class Roots(var epoch: Int) {
+        val byAlias = HashMap<String, ByteArray>()
+        fun zero() { byAlias.values.forEach { it.fill(0) }; byAlias.clear() }
+    }
+
+    private val roots = ThreadLocal<Roots?>()
+    private val live = java.util.Collections.newSetFromMap(java.util.concurrent.ConcurrentHashMap<Roots, Boolean>())
+    private val epoch = java.util.concurrent.atomic.AtomicInteger()
+
+    /**
+     * Runs [block] with the root of each seal key asked of the Keystore once, not once per record. The root is the same
+     * HMAC every time (one key, one fixed input), so the records open under exactly the same subkeys and every record's
+     * own authentication check still runs; only the repeated hardware call is saved. The roots live on this thread for
+     * the length of [block] and are zeroed when it ends, however it ends, and when a seal key is replaced.
+     */
+    fun <T> batch(block: () -> T): T {
+        if (roots.get() != null) return block()
+        val mine = Roots(epoch.get())
+        roots.set(mine)
+        live += mine
+        try {
+            return block()
+        } finally {
+            roots.remove()
+            live -= mine
+            synchronized(mine) { mine.zero() }
+        }
+    }
+
     /** The 32-byte key of [record], or null when the Keystore has no seal key and [create] is off. */
     private fun subKey(record: Record, create: Boolean): ByteArray? {
+        val held = roots.get()
+        if (held != null) {
+            synchronized(held) {
+                if (held.epoch != epoch.get()) { held.zero(); held.epoch = epoch.get() }
+                held.byAlias[record.alias]?.let { return FiatRecord.hkdfSha256(it, ByteArray(0), record.info(), 32) }
+            }
+        }
         synchronized(GATE) {
             if (!keys.has(record.alias)) {
                 if (!create) return null
@@ -127,6 +166,12 @@ class DeviceSeal(private val keys: VaultKeys, private val random: SecureRandom =
             }
         }
         val root = keys.mac(record.alias, ROOT_INFO)
+        if (held != null) {
+            synchronized(held) {
+                held.byAlias[record.alias] = root
+                return FiatRecord.hkdfSha256(root, ByteArray(0), record.info(), 32)
+            }
+        }
         return try { FiatRecord.hkdfSha256(root, ByteArray(0), record.info(), 32) } finally { root.fill(0) }
     }
 

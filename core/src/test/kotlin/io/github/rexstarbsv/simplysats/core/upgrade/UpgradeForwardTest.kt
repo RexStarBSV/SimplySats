@@ -46,7 +46,7 @@ class UpgradeForwardTest {
         assertEquals(Refusal.NEWER_FORMAT, (d.vault.readFiat(pin) as VaultOutcome.Refused).reason)
         assertEquals(Unreadable.NONE, d.vault.unreadable(), "no erase is offered for a newer file")
         assertEquals(Refusal.NOT_DAMAGED, (d.vault.eraseUnreadable(null) as VaultOutcome.Refused).reason)
-        assertIs<VaultOutcome.Refused>(d.vault.setLock(LockKind.PIN, "1357924680", forKeys = true))
+        assertIs<VaultOutcome.Refused>(d.vault.setLock(LockKind.PIN, "1357924680"))
         assertContentEquals(newer, d.bytes("lock.json"))
         assertEquals(Rc1Fixture.THROTTLE_FAILS, d.throttle.fails(), "a refusal is not a try")
     }

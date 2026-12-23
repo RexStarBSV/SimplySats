@@ -17,6 +17,12 @@ import kotlin.test.assertTrue
 
 /** BRC-225, the animated QR transport: the exact frame text, and every way a reader can be handed frames that do not fit. */
 class AnimatedQrTest {
+    @Test
+    fun `each frame is shown for 300 ms and the chunk stays 160 bytes`() {
+        assertEquals(300L, AnimatedQr.FRAME_DISPLAY_MS)
+        assertEquals(160, AnimatedQr.DEFAULT_CHUNK)
+    }
+
     /** The standard's literal frame prefix, written here in pieces and independently of the code under test. */
     private val prefix = listOf("T", "K", "Q", "R", "1").joinToString("")
 

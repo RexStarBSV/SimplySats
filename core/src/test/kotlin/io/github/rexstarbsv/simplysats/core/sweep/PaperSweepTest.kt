@@ -68,7 +68,7 @@ class PaperSweepTest {
         assertEquals(1, tx.outputs.size)
         assertEquals(41_830L, tx.outputs[0].value)
         assertEquals(Hex.encode(receiveScript), Hex.encode(tx.outputs[0].script))
-        assertEquals(index0, s.wallet.snapshot().receive.index, "the sweep never moves the receive index")
+        assertEquals(index0 + 1, s.wallet.snapshot().receive.index, "Keep apart claims the one address it paid, so another round pays a different one")
         // the whole signed transaction passes the phone's own check, read back from its bytes
         val parsed = io.github.rexstarbsv.simplysats.core.Tx.parseExact(tx.serialize())
         val parents = s.r.rig.knownTxs().associateBy { it.txidHex() }
@@ -105,6 +105,8 @@ class PaperSweepTest {
         assertEquals(2, vm.state.paperAddresses.size)
         assertEquals(30_000L, vm.state.provenSats)
         assertEquals(2, vm.state.inputCount)
+        vm.setMode(SweepBuilder.Mode.ONE_PAYMENT)
+        assertEquals(30_000L, vm.state.provenSats)
         vm.confirm()
         assertEquals(SweepPhase.DONE, vm.state.phase)
         val tx = s.sent()!!
@@ -406,7 +408,8 @@ class PaperSweepTest {
                 assertEquals(s.wallet.address(0, 20), vm.state.receiveAddress)
                 vm.confirm()
                 assertEquals(SweepPhase.DONE, vm.state.phase)
-                assertEquals(before, s.wallet.snapshot().receive, "nothing moved")
+                assertEquals(before.provenUsed, s.wallet.snapshot().receive.provenUsed, "the proven depth did not move")
+                assertTrue(s.wallet.snapshot().receive.waiting, "the destination is on its way: no address is shown until it confirms")
                 assertFalse(s.wallet.newAddress())
                 lr.chain.mine(listOf(s.sent()!!))
                 val restored = lr.ledger("w9").restore()
@@ -447,10 +450,11 @@ class PaperSweepTest {
                     if (vm.state.phase != SweepPhase.REVIEW) return@use       // nothing proven: nothing to sweep
                     funded = vm.state.outputSats
                     val indexBefore = s.wallet.snapshot().receive.index
+                    val parts = vm.state.review!!.lines.size
                     vm.confirm()
                     assertEquals(SweepPhase.DONE, vm.state.phase, "seed $seed")
-                    assertEquals(indexBefore, s.wallet.snapshot().receive.index, "seed $seed")
-                    lr.chain.mine(listOf(s.sent()!!))
+                    assertEquals(indexBefore + parts, s.wallet.snapshot().receive.index, "seed $seed")
+                    lr.chain.mine(s.sentAll())
                     val restored = lr.ledger("restored").restore()
                     assertEquals(expected + funded, restored.proven, "seed $seed")
                 }

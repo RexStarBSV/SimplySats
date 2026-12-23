@@ -10,6 +10,8 @@
     <string name="done">Done</string>
     <string name="cancel">Cancel</string>
     <string name="close">Close</string>
+    <string name="apply">Apply</string>
+    <string name="not_available_here">Not available in this version.</string>
     <string name="clear">Clear</string>
     <string name="save">Save</string>
     <string name="retry">Retry</string>
@@ -17,6 +19,8 @@
     <string name="copied">Copied</string>
     <string name="address_copied_clears">Address copied. SimplySats takes it off the clipboard after about two minutes. If you are in another app by then, it comes off when you come back to SimplySats.</string>
     <string name="address_copy_refused">This phone would not take the address. Nothing was copied.</string>
+    <string name="copied_clears">Copied. SimplySats takes it off the clipboard after about two minutes. If you are in another app by then, it comes off when you come back to SimplySats.</string>
+    <string name="copy_refused">This phone would not take it. Nothing was copied.</string>
     <string name="paste">Paste</string>
     <string name="search">Search</string>
     <string name="unlock">Unlock</string>
@@ -38,6 +42,8 @@
     <string name="check_newer_body">This opens the release page in your phone\'s browser. The browser is not covered by the app\'s Tor setting and the site will see your connection. Nothing is sent by SimplySats.</string>
     <string name="check_newer_open">Open</string>
     <string name="check_newer_copy">Copy link</string>
+    <string name="check_newer_offline">No internet connection, so the link was not opened. Copy the link and open it when you are online.</string>
+    <string name="check_newer_no_app">No app on this phone could open the link. Copy it and open it in a browser.</string>
     <string name="check_newer_copied">The link was copied. Only the web address was copied, nothing secret. Other apps can read the clipboard.</string>
     <string name="amount_in">Amount in %1$s</string>
     <string name="unit_bsv" translatable="false">BSV</string>
@@ -54,9 +60,9 @@
     <string name="field_hide">Hide</string>
     <string name="field_show_description">Show %1$s</string>
     <string name="field_hide_description">Hide %1$s</string>
-    <string name="level_one_blurb">The phone keeps the words, locked with your PIN or password. Simplest, least cold. A 6-digit PIN stops a thief at the screen, not someone who can break into the phone\'s software, so this level asks for a password of 8 or more characters or a PIN of 10 or more digits. For coins you cannot afford to lose, use a long password or level 2.</string>
+    <string name="level_one_blurb">The phone keeps the words, locked with your PIN or password. Simplest, least cold. A short PIN stops a thief at the screen, not a break-in to the phone\'s software, so every lock needs a password of 8 or more characters or a PIN of 10 or more digits. For large sums, use a long password or level 2.</string>
     <string name="level_two_blurb">The words live on paper only. The phone can receive and watch, and you spend from the paper.</string>
-    <string name="level_three_blurb">The words live on a separate offline device. Spends are signed there. An old phone in flight mode is not a hardware wallet. The phone keeps the public key only and passes requests back and forth by QR code.</string>
+    <string name="level_three_blurb">The words live on a separate offline device, which signs the spends. The phone keeps the public key only and passes requests by QR code. A phone kept offline has no secure chip like a dedicated hardware wallet.</string>
 
     <!-- Route -->
     <string name="route_line">Route: %1$s</string>
@@ -88,8 +94,11 @@
     <string name="scan_not_recognised">This is not a BSV address, a payment link, a paper key or a signer answer. Nothing was done.</string>
     <string name="scan_not_recognised_basic">This is not a BSV address, a payment link or a paper key. Nothing was done.</string>
     <string name="scan_no_waiting_send">This is a frame of a signer answer, but no payment is waiting for one. Start the payment first, then scan the answer.</string>
+    <string name="overlay_blocked">Another app is drawing over SimplySats. Close it to continue.</string>
     <string name="request_amount">Request an amount</string>
     <string name="request_frame_label">Requesting</string>
+    <string name="request_any_amount">Receive any amount</string>
+    <string name="request_pay_me">Pay me</string>
     <string name="present_double_tap_to_close">Double-tap to close</string>
     <string name="new_address">New address</string>
     <string name="guard_title">No more new addresses</string>
@@ -133,10 +142,12 @@
     <string name="notice_not_enough">A restore asks two operators for every address, and fewer than two are set.</string>
     <string name="notice_restore_pending">This wallet was kept before its restore could be checked by two sources. The check runs the next time the app is online.</string>
     <string name="notice_restore_checked">The restore check is done: two sources read every address.</string>
-    <string name="notice_beyond_window">%1$d proven coin(s) were found beyond the restore window, more than 20 addresses past the last proven payment. A restore from the words would not look there. Found beyond the restore window: move it, by sending it to your own address.</string>
+    <string name="notice_beyond_window">Proven coins found beyond the restore window: %1$d. They are more than 20 addresses past the last proven payment, and a restore from the words would not look there. Move each one by sending it to your own address.</string>
     <string name="notice_rebuilt">The saved scan state was damaged and is being rebuilt by a fresh check.</string>
-    <string name="notice_bad_source">%1$d source sent a proof that did not fold. Another source was asked.</string>
-    <string name="notice_bad_sources">%1$d sources sent proofs that did not fold. Others were asked.</string>
+    <plurals name="notice_bad_sources">
+        <item quantity="one">%1$d source sent a proof that did not fold. Another source was asked.</item>
+        <item quantity="other">%1$d sources sent proofs that did not fold. Others were asked.</item>
+    </plurals>
     <string name="age_seconds">%1$d s</string>
     <string name="age_minutes">%1$d min</string>
     <string name="age_hours">%1$d h</string>
@@ -149,6 +160,8 @@
     <string name="setting_protection">Protection</string>
     <string name="setting_theme">Theme</string>
     <string name="setting_haptics">Vibration</string>
+    <string name="setting_idle_lock">Auto-lock</string>
+    <string name="idle_lock_note">The app locks itself when it is in front and you have not touched the screen or pressed a key for this long. A payment being sent or a backup file being written finishes first, then the app locks. This wait lasts at most 5 minutes; after that the app locks anyway. A QR code that keeps moving on the screen does not count as use.</string>
     <string name="setting_fee">Fee</string>
     <string name="fee_standard">Standard (0.5 sat/byte)</string>
     <string name="fee_priority">Priority (1 sat/byte)</string>
@@ -195,9 +208,15 @@
     <string name="send_from_address_book">Address book</string>
     <string name="history_note_field">Note</string>
     <string name="history_note_saved">Saved</string>
+    <string name="note_from_import">From wallet import</string>
+    <string name="note_from_paper">From paper key</string>
+    <string name="note_part">%1$s, part %2$d of %3$d</string>
     <string name="more_xpub" translatable="false">XPUB</string>
     <string name="more_sweep">Sweep</string>
     <string name="more_guide">Cold wallet guide</string>
+    <string name="more_help">Help</string>
+    <string name="help_contents">Contents</string>
+    <string name="help_home">Home</string>
     <string name="more_disclaimer">Disclaimer</string>
     <string name="more_network">Network</string>
     <string name="more_signer">Offline signer</string>
@@ -207,7 +226,8 @@
 
     <!-- Print -->
     <string name="print_title">Print backup sheet</string>
-    <string name="print_intro">Prints a sheet with empty boxes for your words and a watch-only card with a receive card. The sheet holds no word and no private key. Write the words by hand.</string>
+    <string name="print_intro">Prints a sheet with an empty box for each word and a watch-only card. The sheet holds no word and no private key. Write the words by hand.</string>
+    <string name="print_intro_receive">The sheet also has a receive card with an address to pay.</string>
     <string name="print_button">Print backup sheet</string>
     <string name="print_secret_title">Print the words and the private key</string>
     <string name="print_secret_off">Off by default. Prints the words and the private key on paper. Most people should write the words by hand instead.</string>
@@ -238,10 +258,13 @@
     <string name="backup_words_signer">This wallet\'s words are on your offline signer. The phone does not hold them.</string>
     <string name="backup_words_none">This wallet has no words on this phone. The phone does not hold them.</string>
     <string name="backup_passphrase_note">A 25th word is set for this wallet. It is not stored anywhere on this phone, so it is not shown here. Keep it safe.</string>
-    <string name="backup_no_copy">The screen blocks screenshots and recording, and these words cannot be copied from here. A tool on the phone that reads the screen for accessibility may still see them. Write them down and close this screen.</string>
-    <string name="data_wipe_notice">Clearing this app\'s data (Android Settings, Apps, SimplySats, Storage, Clear data or Clear storage), or uninstalling the app, erases every wallet and your PIN or password. Only your recovery words or a backup file bring a wallet back. For a level 2 wallet the file holds no words, so only the paper can spend; a 25th word is never in the file. If you are updating to a newer version, install the new file over this app and tap Update: never uninstall it first.</string>
+    <string name="backup_no_copy">Screenshots and recording are blocked and these words cannot be copied, but an accessibility tool may still read them. Write them down, then close this screen.</string>
+    <string name="data_wipe_notice">Clearing this app\'s data or uninstalling it erases every wallet and your PIN or password. Only your recovery words or a backup file bring a wallet back. To update, install the new file over this app: never uninstall first. A backup file never holds the words of a level 2 wallet, or a 25th word: keep the paper.</string>
     <string name="error_password_wrong">That PIN or password is not right.</string>
-    <string name="error_throttled">Too many tries. Wait %1$d seconds and try again.</string>
+    <plurals name="error_throttled">
+        <item quantity="one">Too many tries. Wait %1$d second and try again.</item>
+        <item quantity="other">Too many tries. Wait %1$d seconds and try again.</item>
+    </plurals>
 
     <!-- Erase -->
     <string name="erase_phrase" translatable="false">ERASE</string>
@@ -264,7 +287,7 @@
     <string name="tab_unspent">Unspent</string>
     <string name="second_check_action">Check with a second source</string>
     <string name="second_check_title">Check with a second source</string>
-    <string name="second_check_what">This asks a second operator whether each coin of this wallet is still unspent. It is never the operator that reported the coin.</string>
+    <string name="second_check_what">This asks a second operator whether each coin of this wallet is still unspent. The requests go out over Tor, unless you chose Connect without Tor.</string>
     <string name="second_check_cost">What it costs in privacy: the second operator learns the addresses of these coins too, and that they belong to one wallet. Your xpub is not sent.</string>
     <string name="second_check_offline">If the app is offline it asks first.</string>
     <string name="second_check_go">Check</string>
@@ -278,7 +301,10 @@
     <string name="second_verdict_unknown">Unknown</string>
     <string name="show_gap">Gap</string>
     <string name="gap_title">Unused address limit</string>
-    <string name="gap_numbers">%1$d unused addresses are out. %2$d more can be given before the limit of %3$d.</string>
+    <plurals name="gap_numbers">
+        <item quantity="one">%1$d unused address is out. Room for %2$d more before the limit of %3$d.</item>
+        <item quantity="other">%1$d unused addresses are out. Room for %2$d more before the limit of %3$d.</item>
+    </plurals>
     <string name="state_proven">Proven</string>
     <string name="state_reported">Reported</string>
     <string name="state_unused">Unused</string>
@@ -298,13 +324,14 @@
     <string name="balance_unavailable">Balance unavailable</string>
     <string name="history_unavailable_why">The saved history of this wallet cannot be read right now, so no balance, history or receive address is shown and nothing can be sent. Your backup and recovery words stay available. Try again.</string>
     <string name="figure_unavailable">unavailable</string>
+    <string name="figure_loading">Loading</string>
     <string name="tx_title">Transaction</string>
     <string name="tx_id">Transaction ID</string>
     <string name="tx_height">Block height</string>
     <string name="tx_no_height">Not in a block we have proven</string>
     <string name="tx_proof">Proof</string>
     <string name="tx_time">Time</string>
-    <string name="copy_txid">Copy ID</string>
+    <string name="copy_txid">Copy full ID</string>
 
     <!-- Send -->
     <string name="send_address_label">BSV address, bitcoin: link or PayMail</string>
@@ -324,6 +351,8 @@
     <string name="request_answer_hint">After you approve on the signer, it shows an answer code. Scan that here.</string>
     <string name="request_scan_answer">Scan the signer\'s answer</string>
     <string name="error_address">That is not a BSV address, bitcoin: link or PayMail.</string>
+    <string name="error_peerpay_code">This is a PeerPay code from another wallet. This wallet cannot pay it yet. Ask for a BSV address.</string>
+    <string name="error_public_key">This looks like a public key, not an address. This wallet cannot pay it. Ask for a BSV address.</string>
     <string name="paymail_dns_needs_tor">This PayMail domain publishes its host in a way that needs a DNS lookup. SimplySats makes that lookup only through Tor. Turn Tor on and try again. Nothing was sent.</string>
     <string name="paymail_dns_failed">This PayMail domain publishes its host in a way that needs a DNS lookup, and the lookup did not work. Nothing was sent. Try again later.</string>
     <string name="paymail_dns_refused">The DNS lookup pointed this PayMail name at a host outside its own domain, or at a port or a name that is not accepted, so it was refused. Nothing was sent.</string>
@@ -361,7 +390,21 @@
     <string name="error_host_rejected">The recipient\'s host refused this payment and SimplySats did not broadcast it, but the host has seen the signed payment, so it may still go through. Its coins stay held and count as spent until a check settles it. Do not pay this again before then. If you are sure it never left, you can release the coins on the home screen.</string>
     <string name="send_host_unconfirmed_title">Sent, not confirmed by the recipient\'s host.</string>
     <string name="error_amount">Enter an amount greater than zero.</string>
-    <string name="error_amount_comma">Use a dot for decimals, for example 0.5. Do not use commas.</string>
+    <string name="error_amount_comma">Use a point for decimals, for example 0.5. A comma can only group thousands, as in 1,000.</string>
+    <string name="error_amount_decimals">BSV has at most 8 decimal places.</string>
+    <string name="error_amount_whole">Sats are whole numbers. Use BSV for decimals.</string>
+    <string name="copy_seal_label">Copy the full seal code</string>
+    <string name="copy_address_label">Copy the full address</string>
+    <string name="copy_link_label">Copy the payment link</string>
+    <string name="copy_paymail_label">Copy the PayMail name</string>
+    <string name="seal_actions_label">Copy the code or share the image</string>
+    <string name="seal_actions_body">Copy the full seal code, or share the seal as a picture with no extra data.</string>
+    <string name="seal_copy_code">Copy code</string>
+    <string name="seal_share_image">Share image</string>
+    <string name="seal_share_failed">The seal picture could not be shared.</string>
+    <string name="seal_save_image">Save image</string>
+    <string name="seal_saved">Saved.</string>
+    <string name="seal_save_failed">The seal picture could not be saved.</string>
     <string name="error_no_route">There is no route to the network right now.</string>
     <string name="error_broadcast">The payment could not be sent. Nothing was spent.</string>
     <string name="error_insufficient_numbers">Not enough proven balance. You can spend %1$s, and this payment needs %2$s with its fee.</string>
@@ -409,31 +452,30 @@
     <string name="setup_stopped">Setup was stopped because the app left the screen. Nothing was saved. Start again.</string>
     <string name="setup_new">New wallet</string>
     <string name="setup_new_body">Make a new set of words.</string>
-    <string name="setup_import_body">Your SimplyCash words do not open as a SimplySats wallet. Make a new wallet first and check its backup. The import opens next.</string>
+    <string name="setup_import_body">The words of your other wallet do not open as a SimplySats wallet. Make a new wallet first and check its backup. The import opens next.</string>
     <string name="setup_restore">Restore from words</string>
     <string name="setup_restore_body">Type the words of a wallet you already have.</string>
     <string name="setup_watch">Watch a wallet</string>
     <string name="setup_watch_body">Follow a wallet from its XPUB, the public key that shows its addresses. This phone cannot spend from it.</string>
     <string name="setup_level_heading">How cold?</string>
-    <string name="setup_level_three_note">For level 3 the words are made on the offline signer. Next you show an invite to the signer, scan the one code it shows, and compare two seals. Spends are signed on the signer. An old phone in flight mode is not a hardware wallet.</string>
+    <string name="setup_level_three_note">For level 3 the words are made on the offline signer. Next you show an invite to the signer, scan the one code it shows, and compare two seals. Spends are signed there.</string>
     <string name="setup_signer">Restore with an offline signer</string>
     <string name="setup_signer_body">Enrol an offline signer that already holds the words. Nothing is typed on this phone.</string>
     <string name="setup_signer_title">Offline signer</string>
     <string name="setup_words_heading">Number of words</string>
     <string name="words_n">%d words</string>
     <string name="setup_dice">Dice rolls (optional)</string>
-    <string name="setup_dice_hint">Roll a six sided die many times and type the results to add your own randomness.</string>
+    <string name="setup_dice_hint">Roll a die many times and type the results to add your own randomness.</string>
     <string name="setup_passphrase_heading">Add a 25th word?</string>
     <string name="setup_passphrase_toggle">Use a 25th word</string>
     <string name="setup_passphrase_off">Most people leave this off.</string>
     <string name="setup_passphrase_warning">A 25th word makes a different wallet. It is never stored. If you lose it, the funds are gone, even with all the other words.</string>
     <string name="setup_passphrase_remember">You will type the 25th word again in the next check.</string>
     <string name="setup_words_title">Your words</string>
-    <string name="setup_words_body">Write these %1$d words in order on paper. They are shown once.</string>
-    <string name="setup_path_label">Path line</string>
-    <string name="setup_path_write">Write the path line down too.</string>
-    <string name="setup_seal_hint">The seal and code identify this wallet. Write them next to the words.</string>
-    <string name="setup_seal_hint_passphrase">This wallet has no seal to write down. Its seal is made from your 25th word, so a copy kept beside the words would let anyone holding that paper try 25th-word guesses offline. Write down the words and keep the 25th word somewhere else.</string>
+    <string name="setup_words_body">Write these %1$d words in order on paper. Shown once.</string>
+    <string name="setup_path_label">Path line (write it down too)</string>
+    <string name="setup_seal_hint">Write the seal and code next to the words.</string>
+    <string name="setup_seal_hint_passphrase">This wallet has no seal to write down: its seal is made from your 25th word, so a copy beside the words would let anyone holding that paper try 25th-word guesses offline. Write down the words, and keep the 25th word on paper apart from them.</string>
     <string name="setup_written">I wrote them down</string>
     <string name="setup_gate_title">Prove the backup</string>
     <string name="setup_gate_body">Type every word in order from your paper. The wallet opens only when they match.</string>
@@ -441,9 +483,8 @@
     <string name="setup_gate_no_skip">There is no way to skip this step. Leaving this screen keeps the wallet closed.</string>
     <string name="word_n">Word %1$d</string>
     <string name="setup_password_title">Lock the app</string>
-    <string name="setup_password_body">Choose a PIN or a password. It locks the app and the words on this phone. It is asked when the app is opened again, before the words are shown and before a wallet is erased.</string>
-    <string name="setup_password_hint_keys">A password has 8 or more characters, a PIN 10 or more digits. A forgotten PIN or password is not a loss of coins: restore the wallet from your words.</string>
-    <string name="setup_password_hint">A PIN has 6 or more digits, a password 8 or more characters. A forgotten PIN or password is not a loss of coins: restore the wallet from your words.</string>
+    <string name="setup_password_body">Choose a PIN of 10 or more digits, or a password of 8 or more characters. It locks the app and the words on this phone. It is asked when the app is opened again, before the words are shown and before a wallet is erased.</string>
+    <string name="setup_password_hint">A password has 8 or more characters, a PIN 10 or more digits. A password of digits only needs 10 or more. A forgotten PIN or password is not a loss of coins: restore the wallet from your words.</string>
     <string name="setup_password_set">Set it and save the wallet</string>
     <string name="setup_password_enter_body">Enter your PIN or password to save this wallet on this phone.</string>
     <string name="setup_password_save">Save the wallet</string>
@@ -454,7 +495,7 @@
     <string name="pin_again">PIN again</string>
     <string name="setup_use_watch">Watch only instead</string>
     <string name="error_keys_newer_android">A wallet that keeps its keys on the phone needs Android 11 or newer, and this phone is older. It cannot create or restore one. You can still watch a wallet here, with its keys on paper.</string>
-    <string name="error_pin_short">Use at least 6 digits.</string>
+    <string name="error_pin_short">Use a PIN of 10 or more digits, or a password of 8 or more characters.</string>
     <string name="error_pin_digits">A PIN has digits only.</string>
     <string name="error_lock_long">That is too long. Use at most 128 characters.</string>
     <string name="error_lock_wrong">That PIN or password is not right.</string>
@@ -467,10 +508,13 @@
     <string name="discard_stay">Stay</string>
     <string name="discard_leave">Leave</string>
     <string name="discard_clear">Clear them</string>
-    <string name="setup_keys_refused_here">This phone cannot keep wallet keys: that needs Android 11 or newer. Level 2 restores the same words on this phone. Choose it above before you type.</string>
+    <string name="setup_keys_refused_here">This phone cannot hold a level 1 wallet: keeping the words on the phone needs Android 11 or newer. Level 2 works here: the words stay on paper.</string>
+    <string name="bf_level_one_refused">This phone cannot restore the level 1 wallets in this file: keeping the words on the phone needs Android 11 or newer. They are left unticked. To have one here, go back, choose Restore from words, pick level 2 and type its words from paper.</string>
     <string name="error_gate_passphrase">Every word matches this wallet, but the 25th word does not. Your words are right. Check the 25th word, including its capital letters and any spaces.</string>
     <string name="radio_body_restore">Use the quick settings panel if you can. Leaving SimplySats to reach the Settings app stops this setup and clears the words you have typed.</string>
     <string name="word_not_on_list">Not on the word list</string>
+    <string name="word_check_this">Check this word</string>
+    <string name="word25_check">Check the 25th word</string>
     <string name="send_own_wallet">My wallets</string>
     <string name="own_wallet_title">Send to one of your wallets</string>
     <string name="own_wallet_level_two">paper only, this phone cannot spend from it</string>
@@ -489,8 +533,8 @@
     <!-- Seed-origin hints: shown under error_words_invalid to say what the words actually ARE, so
          somebody holding another wallet's format is not sent hunting a passphrase they remember
          correctly. English only for now; queued for the translation pass. -->
-    <string name="seed_origin_electrum">These look like ElectrumSV or Electrum words (a \"%1$s\" seed). That is a different standard from BIP-39: it carries no BIP-39 check digit, so checking the words again will not help. This wallet cannot read them yet.</string>
-    <string name="seed_origin_electrum_hex">This looks like an Electrum 1.x master seed in hex. This wallet cannot read it yet.</string>
+    <string name="seed_origin_electrum">These look like ElectrumSV or Electrum words (a \"%1$s\" seed). That is a different standard from BIP-39: it carries no BIP-39 check digit, so checking the words again will not help. This wallet cannot restore them as its own wallet. To move their coins here, make this wallet first, then use More > Import from another wallet.</string>
+    <string name="seed_origin_electrum_hex">This looks like an Electrum 1.x master seed in hex. This wallet cannot restore it as its own wallet. To move its coins here, make this wallet first, then use More > Import from another wallet.</string>
     <string name="seed_origin_other_language">These are real BIP-39 words in %1$s. This build reads the English wordlist only.</string>
     <string name="seed_origin_bad_checksum">All %1$d words are real BIP-39 words, but the phrase\'s own check digit fails, so at least one word is wrong. Compare every word with your paper.</string>
     <!-- Repairs are stated as things that WOULD work, never as a diagnosis: nothing in the phrase says
@@ -498,7 +542,7 @@
     <string name="seed_origin_bad_checksum_repairs">All %1$d words are real BIP-39 words, but the phrase\'s own check digit fails, so at least one word is wrong. Each of these would make it valid. Check them against your paper:\n%2$s</string>
     <string name="seed_origin_repair_word">• change word %1$d to a similar word</string>
     <string name="seed_origin_repair_swap">• swap words %1$d and %2$d</string>
-    <string name="seed_origin_electrum_or_bip39">These words could be two different things, and nothing in them says which.\n\n• A BIP-39 phrase with a word wrong: the check digit fails.\n• An Electrum or ElectrumSV seed (a %1$s seed), which these words also match. That is a different standard, and this wallet cannot read it yet.\n\nCheck the words against your paper first. If every word is right, it is the Electrum kind.</string>
+    <string name="seed_origin_electrum_or_bip39">These words could be two different things, and nothing in them says which.\n\n• A BIP-39 phrase with a word wrong: the check digit fails.\n• An Electrum or ElectrumSV seed (a %1$s seed): a different standard. This wallet cannot restore it as its own wallet, but More > Import from another wallet can move its coins here.\n\nCheck the words against your paper. If every word is right, it is the Electrum kind.</string>
     <string name="seed_origin_abbreviated">These look like words shortened to their first four letters. Type each word in full.</string>
     <string name="seed_origin_slip39">These %1$d words look like one share of a Trezor Shamir (SLIP-39) backup, not a recovery phrase. A single share cannot restore a wallet.</string>
     <string name="seed_origin_xprv">That is an account key (xprv), not a recovery phrase. Use Import instead.</string>
@@ -520,6 +564,7 @@
     <string name="fingerprint_prompt_title">Unlock SimplySats</string>
     <string name="fingerprint_prompt_cancel">Use PIN or password</string>
     <string name="restore_body">Type the words in order. Suggestions appear as you type.</string>
+    <string name="restore_no_move">Restoring never moves your coins: it only shows them.</string>
     <string name="restore_passphrase_toggle">This wallet has a 25th word</string>
     <string name="restore_seal_body">Compare this seal and code with the ones on your paper before going on.</string>
     <string name="restore_seal_match">They match</string>
@@ -535,6 +580,7 @@
     <string name="error_passphrase_empty">Enter the 25th word.</string>
     <string name="error_passphrase_mismatch">The two entries are different.</string>
     <string name="error_password_short">Use at least 8 characters.</string>
+    <string name="error_password_digits_short">A password made only of digits needs 10 or more of them.</string>
     <string name="error_password_mismatch">The two passwords are different.</string>
     <string name="error_xpub">That is not a valid XPUB.</string>
 
@@ -564,17 +610,19 @@
     <string name="about_apk_unsigned">Not signed</string>
     <string name="about_apk_commit">Source commit</string>
     <string name="about_apk_limit">Compare these with the release page or the Inkan verifier. A tampered app can lie about itself, so the strong check is on a computer, on the downloaded file, before you install it.</string>
-    <string name="about_copy_limit">A copy of the app cannot vouch for itself. The check that matters is the certificate fingerprint of the APK before you install it. Android Settings may not show the package name; the one shown above is the one that counts. One SimplySats entry without a badge is normal; a second entry with a badge is a copy in another space of this phone.</string>
+    <string name="about_copy_limit">A copy of the app cannot vouch for itself: the check that matters is the certificate fingerprint of the APK before you install it. Android Settings may not show the package name; the one under App file details is the one that counts. One SimplySats entry without a badge in Android Settings is normal; a second one with a badge is a copy in another space of this phone.</string>
     <string name="about_copy_clear">No sign of a copy was found. This is not proof: a copy of the app could say the same.</string>
     <string name="seal_help">The wallet seal comes from the public key of the account only, never the words, the seed or the 25th word, and it holds no chain code, so no address or payment can be traced from it. Anyone who already has your xpub can compute it. Anyone who has your words can use the code on your paper to test a guessed 25th word offline. If you want no such hint, leave the code off the paper.</string>
     <string name="about_libraries">Third party libraries and their licences are listed in the NOTICE and THIRD-PARTY-NOTICES files.</string>
     <string name="network_body">Block headers come from more than one source and are checked on the phone. Each address is asked of one source in everyday use, and of two at a restore and before a spend. A balance is called proven only from proofs the phone checks.</string>
-    <string name="network_sources">Everything goes through Tor, so the sources do not learn where you are, unless you turn on Connect without Tor below, or you ask a PayMail host without Tor for one payment.</string>
+    <string name="network_sources">Everything goes through Tor, unless you turn on Connect without Tor below or ask a PayMail host without Tor for one payment.</string>
     <string name="network_route">Route in use</string>
-    <string name="signer_body">Spends are signed on your offline signer. An old phone in flight mode is not a hardware wallet. The signer holds the words and is never connected to a network. This phone keeps only the public account key and builds each payment.</string>
+    <string name="signer_body">Spends are signed on your offline signer. A phone kept offline keeps your words away from the internet, but it has no secure chip like a dedicated hardware wallet. The signer holds the words and is never connected to a network. This phone keeps only the public account key and builds each payment.</string>
     <string name="signer_steps">To pay: fill in the payment and review it, show the request codes to the signer, approve on the signer, then scan its answer codes here. The phone checks every signature against the payment you reviewed before anything is sent.</string>
 
     <string name="boot_tor_starting">The private route (Tor) is starting. This can take a minute or two, and up to five minutes.</string>
+    <string name="boot_opening_wallets">Opening your wallets: %1$d of %2$d</string>
+    <string name="unlock_opening">Opening your wallets.</string>
 
     <string name="seal_open">Show this seal large</string>
     <string name="seal_kind_wallet">Wallet seal</string>
@@ -600,12 +648,12 @@
     <string name="setup_dice_heading">Dice</string>
     <string name="setup_dice_mixed">Mixed with the phone</string>
     <string name="setup_dice_only">Dice only</string>
-    <string name="setup_dice_only_hint">The words come from your rolls alone, so you can rebuild them in other software. Use a real die and roll at least 99 times for 24 words, or 50 times for 12. Anyone who learns your rolls learns your words.</string>
+    <string name="setup_dice_only_hint">Roll a real die at least 99 times for 24 words, 50 for 12. The words come from your rolls alone: anyone who learns your rolls learns your words.</string>
     <string name="setup_dice_only_field">Dice rolls (1 to 6)</string>
     <string name="setup_dice_count">%1$d of %2$d rolls</string>
     <string name="error_dice_few">Dice only needs at least %1$d rolls for this many words. With fewer the words would be easier to guess than they should be.</string>
     <string name="setup_dice_verify_title">Check these words yourself</string>
-    <string name="setup_dice_verify_body">These %1$d words come from your dice alone. To rebuild them in other software: type your rolls as digits only, with no spaces and no line break, take the SHA-256 of that text (for example printf %%s \'YOUR ROLLS\' | sha256sum), keep the first %2$d hex characters as the BIP 39 entropy, and turn it into words with the English word list.</string>
+    <string name="setup_dice_verify_body">These %1$d words come from your dice alone. To rebuild them elsewhere: type your rolls as digits only (no spaces, no line break), take the SHA-256 of that text (for example printf %%s \'YOUR ROLLS\' | sha256sum), keep the first %2$d hex characters as the BIP 39 entropy, and turn it into words with the English word list.</string>
     <string name="setup_dice_verify_digest">SHA-256 of your rolls</string>
     <string name="dice_info_button">About dice</string>
     <string name="dice_info_title">About the dice</string>
@@ -621,13 +669,13 @@
     <string name="dice_info_wrong_2">Rolls you write down, say aloud, film or type into anything else are as secret as the words. Anyone who learns them learns the words.</string>
     <string name="dice_info_wrong_3">Patterns typed by hand instead of real rolls, for example 123456 repeated, are weak. The app cannot tell real rolls from made-up ones.</string>
     <string name="dice_info_check_head">Check the words yourself</string>
-    <string name="dice_info_check">Dice only shows the words and the SHA-256 of your rolls. With a computer that is offline you can rebuild the words: type your rolls as digits only, with no spaces and no line break, take the SHA-256 of that text (for example printf %%s \'YOUR ROLLS\' | sha256sum), keep the first %1$d hex characters (24 words) or the first %2$d (12 words) as the BIP 39 entropy, and turn it into words with the English word list.</string>
+    <string name="dice_info_check">Rebuild the words offline: type your rolls as digits only (no spaces, no line break), take the SHA-256 of that text (for example printf %%s \'YOUR ROLLS\' | sha256sum), keep the first %1$d hex characters (24 words) or %2$d (12 words) as the BIP 39 entropy, and turn it into words with the English word list.</string>
     <string name="dice_info_closing">If unsure, use \"Mixed with the phone\".</string>
 
     <string name="setup_fingerprint_toggle">Also unlock with my fingerprint</string>
     <string name="setup_fingerprint_hint">The fingerprint only opens the screens. After a restart, and for words, erase and spending, you still type the PIN or password.</string>
 
-    <string name="print_intro_passphrase">This wallet uses a 25th word, so the watch-only card prints on its own page, headed to be kept apart from your recovery words. A blank page sits between them so that two-sided printing never puts the card on the back of the words.</string>
+    <string name="print_intro_passphrase">This wallet uses a 25th word: its watch-only card prints on its own page, apart from your recovery words, with a blank page between on purpose.</string>
     <string name="print_passphrase_intro">This wallet uses a 25th word. Type it again to print the key.</string>
     <string name="print_passphrase_wrong">That 25th word does not open this wallet.</string>
     <string name="print_passphrase_empty">Type the 25th word of this wallet.</string>
@@ -636,12 +684,16 @@
     <string name="error_storage_lost">This phone can no longer open the stored keys. This is not a wrong PIN. Your words on paper restore the wallet.</string>
     <string name="error_storage_newer">The stored data was written by a newer version of SimplySats. Update the app to open it.</string>
     <string name="error_storage_busy">The phone\'s secure storage did not answer. Nothing is lost. Try again, and restart the phone if it keeps happening.</string>
+    <string name="error_storage_changed">This wallet can be read again, or could not be read just now. Nothing was erased.</string>
     <string name="cannot_open_erase">Erase it and restore from my words</string>
     <string name="cannot_open_erase_body">This removes the stored data that cannot be opened. It does not touch your coins: they stay on the chain. Afterwards you restore each wallet from its recovery words (and its 25th word, if it had one). Type %1$s to go on.</string>
     <string name="cannot_open_erase_lock">Erasing removes every wallet stored on this phone, at every level, including watch-only wallets and wallets whose words are on paper. For level 1 wallets this deletes their recovery words from the phone. Nothing can be recovered from the phone. To restore, you need the recovery words on paper or a backup file.</string>
     <string name="cannot_open_erase_secret">If wallets exist that can still be read, this needs your PIN or password.</string>
     <string name="cannot_open_erase_go">Erase and start again</string>
-    <string name="damaged_banner">%1$d wallet(s) on this phone cannot be opened. Restore them from your words.</string>
+    <plurals name="damaged_banner">
+        <item quantity="one">%1$d wallet on this phone cannot be opened. Restore it from your words.</item>
+        <item quantity="other">%1$d wallets on this phone cannot be opened. Restore them from your words.</item>
+    </plurals>
     <string name="damaged_title">Wallets that cannot be opened</string>
     <string name="damaged_lost">This wallet\'s stored keys cannot be opened on this phone. Restore it from your recovery words, then erase this entry.</string>
     <string name="damaged_newer">This wallet was saved by a newer version of SimplySats. Update the app to open it.</string>
@@ -649,15 +701,17 @@
     <string name="damaged_erase">Erase this entry</string>
 
     <!-- the lock for a wallet that holds keys, and the old-phone warning -->
-    <string name="error_pin_short_keys">A wallet with keys on this phone needs a PIN of 10 or more digits, or a password of 8 or more characters.</string>
-    <string name="setup_password_body_keys">This wallet keeps its words on this phone, so the lock must be strong: a password of 8 or more characters, or a PIN of 10 or more digits. A 6-digit PIN stops a thief at the screen, not someone who can break into the phone\'s software. For coins you cannot afford to lose, use a long password or level 2.</string>
+    <string name="setup_password_body_keys">This wallet keeps its words on this phone, so the lock must be strong: a password of 8 or more characters, or a PIN of 10 or more digits. A short PIN stops a thief at the screen, not someone who can break into the phone\'s software. For coins you cannot afford to lose, use a long password or level 2.</string>
     <string name="setup_strengthen_title">A stronger lock</string>
     <string name="setup_strengthen_body">Your PIN or password is too short to guard words kept on this phone. Choose a password of 8 or more characters, or a PIN of 10 or more digits. It replaces the old one for every wallet.</string>
     <string name="setup_strengthen_set">Change the lock and save</string>
+    <string name="unlock_change_body">Your PIN or password does not meet the rule for every wallet: a PIN of 10 or more digits, or a password of 8 or more characters. Choose a new one to go on. Your wallets and coins are not touched.</string>
+    <string name="unlock_change_set">Change and open</string>
+    <string name="unlock_change_cancel">Lock again</string>
     <string name="setup_passphrase_edge_space">The 25th word starts or ends with a space. A space is part of the word, so this makes a different wallet. Remove it unless you mean it.</string>
     <string name="setup_passphrase_strong">Choose a long 25th word. Anyone who has your words can test guesses of it offline, so a short one protects little.</string>
     <string name="restore_passphrase_again">Type the 25th word again</string>
-    <string name="old_phone_warning">This phone runs Android 10 or older, which no longer gets security updates. Words typed here go into a phone that may be compromised. Use one-time spending from paper only if you accept that.</string>
+    <string name="old_phone_warning">This phone runs Android 10 or older. It lacks the stronger key protection of Android 11 and may lack a secure chip, so words typed here may be exposed. Use one-time spending from paper only if you accept that.</string>
 
     <!-- Backup file -->
     <string name="more_backup_file">Backup file</string>
@@ -670,9 +724,17 @@
     <string name="bf_kind_words">words</string>
     <string name="bf_kind_watch">watching only</string>
     <string name="bf_wallet_meta" translatable="false">%1$s, %2$s</string>
-    <string name="bf_watch_note">A level 2 wallet is saved with its xpub, its word count and whether it uses a 25th word, never with the words. It comes back as level 2, and you spend from paper by typing the words. A level 3 wallet is saved for watching only.</string>
-    <string name="bf_passphrase_note">A level 1 wallet with a 25th word goes in without it, without its seal code and without any address: its PDF sheet in the file is the empty front page only. A level 2 wallet with a 25th word goes in with its xpub, so with every address, but without its seal code: keep that file and its password apart from your paper words. Keep the 25th word with your paper backup.</string>
+    <string name="bf_watch_note">A level 2 wallet is saved with its xpub, word count and 25th-word flag, never its words; you spend from paper by typing the words. A level 3 wallet is saved for watching only.</string>
+    <string name="bf_passphrase_note">The 25th word and its seal code are never in the file. A level 1 wallet with a 25th word goes in without any address; a level 2 one goes in with its xpub and every address, so keep that file and its password apart from your paper words. Write the 25th word on paper and keep it apart from your recovery words.</string>
     <string name="bf_none_selected">Choose at least one wallet.</string>
+    <string name="error_wallet_limit">SimplySats holds up to 100 wallets. Remove one to add another.</string>
+    <string name="error_wallet_limit_damaged">A wallet that cannot be opened takes a place too. Erase it first, then add or restore it.</string>
+    <string name="setup_lists_not_saved">Your wallets are back, but the address book, notes or frozen coins of the file could not all be saved. Open the file again to bring them back.</string>
+    <string name="error_file_too_many">This phone has room for %1$d more wallets. Untick some of the wallets in the file.</string>
+    <string name="bf_unreadable_note">%1$d not in this file: the wallet cannot be opened now.</string>
+    <string name="bf_done_partial">Not every wallet is in this file. The rest still need a backup of their own.</string>
+    <string name="bf_too_many_wallets">A backup file holds up to 100 wallets. Make a second file for the rest.</string>
+    <string name="bf_file_too_large">These wallets and their sheets would make a file larger than 8 MB, which this app will not open. Choose fewer wallets, or turn off the words sheets, and make a second file for the rest.</string>
     <string name="bf_unavailable">The wallets could not be read right now.</string>
     <string name="bf_password_title">Choose a backup password</string>
     <string name="bf_password_body">This password is separate from your app PIN or password. Without it the file cannot be opened and nobody can reset it. Use 12 or more characters, or let the app make a phrase of 6 words. Letters are used in Unicode NFC form.</string>
@@ -763,7 +825,7 @@
     <string name="setup_file_words_note">These words come from the backup file. Write them on paper now as a fresh copy. A wallet from a file has not passed the check yet: you type the words back next.</string>
     <string name="setup_file_pass_body">This wallet uses a 25th word. The file does not hold it. Type it twice.</string>
     <string name="setup_file_pass_show">Show the first address</string>
-    <string name="setup_pass_check_body">Nothing here can confirm your 25th word. The paper of a wallet with a 25th word has no seal, and a wrong word opens a different, empty wallet. Below are the FIRST receive address of the wallet you typed and its seal.\n\nA receive card only matches this if it was printed while the wallet was still on its first address. If yours was printed later it shows a different address, and that is not a sign your words are wrong. When in doubt, check the balance before you rely on this wallet.</string>
+    <string name="setup_pass_check_body">Nothing here can confirm your 25th word. A wallet with a 25th word has no seal on paper, and a wrong word opens a different, empty wallet. Below are the FIRST receive address of the wallet you typed and its seal.\n\nA receive card only matches if it was printed while the wallet was still on its first address; a later card shows a different address, which does not mean your words are wrong. When in doubt, check the balance before you rely on this wallet.</string>
     <string name="setup_pass_check_address">First receive address</string>
     <string name="setup_pass_check_ok">Go on with this wallet</string>
     <string name="setup_file_seal_retype">Type the 25th word again</string>
@@ -774,10 +836,16 @@
     <string name="sweep_sending">Signing and sending.</string>
     <string name="sweep_paper_address">Paper address</string>
     <string name="sweep_paper_addresses">Paper addresses (a key with no compression flag has two)</string>
-    <string name="sweep_sources">Read by %1$d of %2$d sources</string>
+    <plurals name="sweep_sources">
+        <item quantity="one">Read by %1$d of %2$d source</item>
+        <item quantity="other">Read by %1$d of %2$d sources</item>
+    </plurals>
     <string name="sweep_receive">Into this wallet at (its current receive address)</string>
-    <string name="sweep_online_warning">This paper key was typed into an online phone. Do not reuse that paper wallet. If this key also holds coins of another chain, move those with a wallet for that chain now: they sit under a key that was typed into an online phone.</string>
-    <string name="sweep_no_coins">No coins found at this key by %1$d of %2$d sources.</string>
+    <string name="sweep_online_warning">This paper key was entered on an online phone. Do not reuse that paper wallet. If this key also holds coins of another chain, move those with a wallet for that chain now: they sit under a key that was entered on an online phone.</string>
+    <plurals name="sweep_no_coins">
+        <item quantity="one">No coins found at this key by %1$d of %2$d source.</item>
+        <item quantity="other">No coins found at this key by %1$d of %2$d sources.</item>
+    </plurals>
     <string name="sweep_only_reported">Coins were reported at this key, but none is proven here yet, so none is swept.</string>
     <string name="sweep_left_title">Listed, not swept</string>
     <string name="sweep_left_row" translatable="false">%1$s: %2$s</string>
@@ -794,7 +862,7 @@
     <string name="error_key_network">This key is for a test network, not for BSV mainnet.</string>
     <string name="error_key_damaged">This key is damaged: it fails its own check. Check every character.</string>
     <string name="error_sweep_too_small">These coins are too small to sweep: %1$s found, the fee is %2$s, nothing would be left.</string>
-    <string name="error_sweep_rejected">The network refused the sweep. Nothing was moved.</string>
+    <string name="error_sweep_rejected">The network refused the sweep. The coins may already have moved: look at your history and the old addresses before you try again.</string>
     <string name="error_sweep_check">The final check of the signed sweep failed. Nothing was sent.</string>
     <string name="error_sweep_no_receive">This wallet has no receive address to sweep into.</string>
     <string name="error_sweep_no_headers">No header source answered, so coins cannot be proven now. Try again.</string>
@@ -802,10 +870,14 @@
     <string name="scan_title">Scan a key</string>
     <string name="scan_permission">The camera is needed to scan. You can type the key instead.</string>
     <string name="scan_allow">Allow the camera</string>
+    <string name="scan_light_on">Light on</string>
+    <string name="scan_light_off">Light off</string>
+    <string name="battery_saver_hint">Battery saver is on. Scanning may be slower.</string>
+    <string name="battery_saver_open">Battery settings</string>
 
     <!-- Import from SimplyCash -->
-    <string name="more_import">Import from SimplyCash</string>
-    <string name="import_intro">Move the BSV of a SimplyCash wallet into this wallet. Type its recovery words, its recovery string (words:path:passphrase) or its account key (xprv). Nothing is saved, and the words are dropped when you leave.</string>
+    <string name="more_import">Import from another wallet</string>
+    <string name="import_intro">Move the BSV of another wallet into this wallet. Type its recovery words, a recovery string (words:path:passphrase) or an account key (xprv). Nothing is saved, and the words are dropped when you leave.</string>
     <string name="import_box">Words, recovery string or account key</string>
     <string name="import_path">Path (optional)</string>
     <string name="import_passphrase">Passphrase (optional)</string>
@@ -819,14 +891,53 @@
     <string name="import_has_passphrase">The passphrase is used exactly as typed.</string>
     <string name="import_no_passphrase">No passphrase was used.</string>
     <string name="sweep_receives">Your wallet receives</string>
+    <string name="sweep_mode_title">How to move the coins</string>
+    <string name="sweep_mode_apart">Keep apart</string>
+    <string name="sweep_mode_one">One payment</string>
+    <string name="sweep_mode_apart_help">One transaction for each old address, each paying its own unused receive address of this wallet, all sent together. Nothing on the chain links the old addresses together. It costs more in fees.</string>
+    <string name="sweep_mode_one_help">One transaction with every coin and one output. It costs the least in fees, but the chain then shows that all the old addresses had one owner.</string>
+    <plurals name="sweep_choice_line">
+        <item quantity="one">%1$s: %2$d transaction, total fee %3$s</item>
+        <item quantity="other">%1$s: %2$d transactions, total fee %3$s</item>
+    </plurals>
+    <string name="sweep_choice_unavailable">%1$s: not possible here, no old address holds enough to pay for its own transaction, or this wallet has no unused receive address left inside its limit.</string>
+    <string name="sweep_still_at">Still at old addresses: %1$s, at %2$d of them. Each is too small to pay for a transaction of its own.</string>
+    <string name="sweep_still_keep">Do not destroy the paper or the words yet. Coins are still at the old addresses.</string>
+    <string name="sweep_swept_now">Swept</string>
+    <string name="sweep_unsent_refused">Transaction %1$d of %2$d was refused. Its coins may already have moved: look at your history and the old addresses before you try again.</string>
+    <string name="sweep_unsent_check">Transaction %1$d of %2$d failed the final check and was not sent. Its coins are still at their old address.</string>
+    <string name="sweep_unsent_lost">Transaction %1$d of %2$d was sent, but no source has confirmed it. Its coins may already have moved. Send again sends the same transaction.</string>
+    <string name="sweep_unsent_route">Transaction %1$d of %2$d could not be sent or checked: there is no route to the network. Its coins may already have moved. Send again when the route is back.</string>
+    <string name="sweep_unsent_waiting">Transaction %1$d of %2$d was not tried yet: one before it is not out, and sending it first could leave a stretch of unused addresses that a restore from your words would not cross. Send again sends it after the others.</string>
+    <string name="receive_holes_notice">A sweep left %1$d of its reserved receive addresses unpaid, and a restore from your words needs them filled. The lowest is the receive address shown: any payment to it helps.</string>
+    <string name="receive_gap_risk">20 or more receive addresses in a row are unpaid before a later paid one, so a restore from your words could miss the coins at the later addresses. Receive any payment at the address shown, for example a small one from another of your own wallets under My wallets. This wallet\'s own scans look further and still find them.</string>
+    <string name="receive_waiting">Waiting for your sweep to confirm. No receive address is shown until it has, so that nobody who pays you can be linked to the coins you moved.</string>
+    <string name="error_sweep_receive_waiting">An earlier sweep is still waiting to confirm, so this wallet has no receive address to sweep into yet. Try again once it has confirmed.</string>
+    <string name="sweep_unsent_blocked">Transaction %1$d of %2$d cannot be sent: one before it was refused or failed its check, and sending this one would leave 20 unused addresses in a row that a restore from your words would not cross.</string>
+    <string name="receive_gap_risk_wait">20 or more receive addresses in a row are unpaid before a later paid one, so a restore from your words could miss the coins at the later addresses. A sweep transaction is still being waited for, and the address to pay appears here when it confirms or is given up on after a few days. This wallet\'s own scans look further and still find them.</string>
+    <string name="receive_gap_risk_none">20 or more receive addresses in a row are unpaid before a later paid one, so a restore from your words could miss the coins at the later addresses. No address is shown yet: it appears here once your sweep confirms, and a payment to it closes the gap. This wallet\'s own scans look further and still find them.</string>
+    <string name="receive_gap_risk_rebuilt">20 or more receive addresses in a row are unpaid before a later paid one, so a restore from your words could miss the coins at the later addresses. This wallet no longer knows which addresses a sweep set aside, so it cannot name one to pay. This wallet\'s own scans look further and still find them.</string>
+    <string name="receive_gap_request">Request a payment here</string>
+    <string name="sweep_total_fee">Total fee</string>
+    <string name="sweep_total_receives">Your wallet receives in all</string>
+    <string name="sweep_tx_title">Transaction %1$d of %2$d</string>
+    <string name="sweep_tx_line">Carries %1$s, fee %2$s, pays %3$s</string>
+    <string name="sweep_receive_fresh">Into this wallet at (an unused receive address)</string>
+    <string name="sweep_uncovered">Not swept: %1$s at one old address does not cover the fee of its own transaction (%2$s). It stays where it is, and is never added to another address\'s transaction.</string>
+    <string name="sweep_sent_list_title">Transactions sent</string>
+    <string name="sweep_partial">Transactions sent: %1$d of %2$d. One that went is never sent twice. Keep the paper or the words until every transaction is settled.</string>
+    <string name="error_sweep_addresses_changed">This wallet\'s receive addresses changed since the review, so the review was made again. Check it and confirm.</string>
     <string name="import_also_trimmed">The passphrase has spaces at an end. The wallet is also scanned with those spaces removed, and the results are labelled.</string>
-    <string name="import_depth_warning">This key is not at depth 3. A SimplyCash account key for m/44\'/145\'/0\' is. It is used as it is, so be sure where it came from.</string>
+    <string name="import_depth_warning">This key is not at depth 3. An account key made at m/44\'/145\'/0\' is. It is used as it is, so be sure where it came from.</string>
     <string name="import_path_m_warning">The path is just m, the root. Coins are looked for below the root key. Be sure your wallet used that.</string>
     <string name="import_ack">I understand</string>
     <string name="import_scan">Scan over Tor</string>
     <string name="import_scan_deeper">Scan deeper</string>
     <string name="import_scanning">Scanning every key set over Tor, apart from this wallet\'s own lookups.</string>
-    <string name="import_gap">Gap: %1$d unused addresses on each chain</string>
+    <plurals name="import_gap">
+        <item quantity="one">Gap: %1$d unused address on each chain</item>
+        <item quantity="other">Gap: %1$d unused addresses on each chain</item>
+    </plurals>
     <string name="import_sets_title">Key sets</string>
     <string name="import_set" translatable="false">%1$s, %2$s, %3$s</string>
     <string name="import_set_list">Read under the %1$s list</string>
@@ -844,29 +955,57 @@
     <string name="import_found_note">SimplySats moves BSV only. Coins on other chains under the same words are not touched. If those words also hold coins of another chain, move those with a wallet for that chain first: after this import they are under words that were typed into an online phone.</string>
     <string name="import_ios_note">Some SimplyCash users on iOS 14 could not see their full backup screen, so a backup may be incomplete.</string>
     <string name="import_incomplete">The scan is not finished: some key sets could not be read to the end, so coins may be missing. The proven coins found so far can be swept. Scan deeper goes on from where it stopped.</string>
+    <string name="import_capped">Only the first 100 addresses of each chain were checked. Keep your old words.</string>
+    <string name="idle_scan_note">The app locks after the idle time you set; a long scan then has to start again.</string>
     <string name="import_sweep">Sweep into this wallet</string>
     <string name="import_left_total">Left behind: %1$s (not proven here, too new, or 1 satoshi or less)</string>
     <string name="import_err_empty">Type the words, a recovery string or an account key.</string>
     <string name="import_err_word">A word is not on any of the BIP 39 word lists this import reads (English, Chinese, Czech, French, Italian, Japanese, Korean, Portuguese, Spanish), the words are not all from one list, or a shortened word fits more than one word.</string>
     <string name="import_err_accents">A word is not on any of the BIP 39 word lists this import reads (English, Chinese, Czech, French, Italian, Japanese, Korean, Portuguese, Spanish), the words are not all from one list, or a shortened word fits more than one word. Words with accents must be typed with their accents.</string>
     <string name="import_err_count">The number of words must be a multiple of 3, and 12 or more.</string>
-    <string name="import_err_checksum">The words fail the BIP 39 check. Check each word.</string>
+    <string name="import_err_checksum">The words fail the BIP 39 check, and they are not Electrum words either. Check each word.</string>
     <string name="import_err_path">That path is not valid. Write it like m/44\'/145\'/0\', with \' for a hardened step.</string>
     <string name="import_err_range">A path index is 2^32 or more.</string>
     <string name="import_err_xprv">That account key is not valid.</string>
     <string name="import_err_xpub">That is a public key. A private key is needed to sweep.</string>
     <string name="import_err_twice">A recovery string holds its own path and passphrase. Clear the path and passphrase fields, or type the words alone.</string>
-    <string name="import_new_words_notice">Your SimplyCash words open a different wallet path. They are not your new SimplySats words. Write down the NEW words you are about to make.</string>
-    <string name="import_next_title">Your old SimplyCash words</string>
-    <string name="import_next_body">The old words still control any coins left under SimplyCash paths and on other chains. For BSV they are retired once your new wallet shows these coins as Proven. Keep them until then. They are never saved here.</string>
+    <string name="import_new_words_notice">Words from another wallet open a different wallet path. They are not your new SimplySats words. Write down the NEW words you are about to make.</string>
+    <string name="import_next_title">Your old words</string>
+    <string name="import_next_body">The old words still control any coins left under the old wallet\'s paths and on other chains. For BSV they are retired once your new wallet shows these coins as Proven. Keep them until then. They are never saved here.</string>
+    <string name="note_from_electrum">From Electrum import</string>
+    <string name="note_from_electrum_old">From old Electrum import</string>
+    <string name="seed_origin_electrum_old">These look like old Electrum words (the older 12 word kind). This wallet cannot restore them as its own wallet. To move their coins here, make this wallet first, then use More > Import from another wallet.</string>
+    <string name="import_paths_line">Paths checked: %1$s. Type a path to check only that one.</string>
+    <string name="import_set_path">Account %1$s</string>
+    <string name="import_passphrase_electrum">passphrase normalised the way Electrum does</string>
+    <string name="import_passphrase_none">no passphrase</string>
+    <string name="import_other_reading_left">%1$s are still under the other reading of these words. Run the import again and pick that reading to move them.</string>
+    <string name="import_sweeping">Sweeping: %1$s</string>
+    <string name="import_set_electrum" translatable="false">%1$s, %2$s</string>
+    <string name="import_preset_title">Words are checked at all three common paths. To check one only, tap it.</string>
+    <string name="import_kind_bip39">BIP 39 words</string>
+    <string name="import_kind_electrum">Electrum / ElectrumSV words</string>
+    <string name="import_kind_electrum_old">Old Electrum words</string>
+    <string name="import_reading_line">These words read as: %1$s</string>
+    <string name="import_ambiguous">These words fit more than one kind of wallet, so every one is looked up. If more than one holds coins, you choose which to sweep.</string>
+    <string name="import_electrum_note">Electrum words use one fixed path, so the path is not used for them. A passphrase is read as the Electrum seed extension.</string>
+    <string name="import_electrum_old_note">Old Electrum words had no passphrase, so none is used for them.</string>
+    <string name="import_offline_note">You are offline. Reading the words happens on this phone, but looking up the coins needs the network. Scan asks before it goes online.</string>
+    <string name="import_pick_title">Coins were found under more than one reading of these words. Choose the wallet that is yours.</string>
+    <string name="import_pick_button">Sweep %1$s: %2$s</string>
+    <string name="import_err_electrum_segwit">These are Electrum segwit words. Their coins are not at ordinary addresses, so they cannot be swept here.</string>
+    <string name="import_err_electrum_2fa">These are Electrum two-factor words. A second key held by a signing service is needed, so they cannot be swept here.</string>
+    <string name="import_preset_145" translatable="false">SimplyCash: m/44\'/145\'/0\'</string>
+    <string name="import_preset_0" translatable="false">ElectrumSVP, Money Button: m/44\'/0\'/0\'</string>
+    <string name="import_preset_236" translatable="false">Yours, Panda, bWalletX: m/44\'/236\'/0\'</string>
 
     <!-- Level 2: watch-only phone plus paper -->
     <string name="level_two_honest">This phone cannot spend. To spend you type your words.</string>
     <string name="honest_not_cold">Not cold. Anyone who takes over this phone can spend.</string>
-    <string name="honest_signer">Spends are signed on your offline device. An old phone in flight mode is not a hardware wallet.</string>
+    <string name="honest_signer">Spends are signed on your offline device. A phone kept offline keeps your words away from the internet, but it has no secure chip like a dedicated hardware wallet.</string>
     <string name="honest_watch_only">This phone cannot spend.</string>
     <string name="radio_title">Turn the radios off</string>
-    <string name="radio_body">While the words are shown or typed, every radio must be off. Switch flight mode on, then check that Wi-Fi, Bluetooth and NFC are off. Use the quick settings panel; leaving SimplySats cancels this payment. SimplySats never switches a radio itself. It waits.</string>
+    <string name="radio_body">While the words are shown or typed, every radio must be off. Switch flight mode on, then check that Wi-Fi, Bluetooth and NFC are off. Use the quick settings panel; leaving SimplySats cancels this payment. SimplySats never switches a radio itself.</string>
     <string name="radio_on_mobile">Flight mode is off, so mobile data may be on. Turn flight mode on.</string>
     <string name="radio_on_wifi">Wi-Fi is on. Turn it off.</string>
     <string name="radio_on_bluetooth">Bluetooth is on. Turn it off.</string>
@@ -876,7 +1015,7 @@
     <string name="radio_cover_body">Nothing is shown or taken while a radio is on. Turn it off and this screen carries on where it was.</string>
     <string name="error_radios_on">A radio is on. Turn every radio off first.</string>
     <string name="radio_may_return">The words are gone from this phone. You can turn the radios back on.</string>
-    <string name="setup_level_two_radios">Level 2 is set up with every radio off. The phone keeps the public key only and forgets the words as soon as you have typed them back.</string>
+    <string name="setup_level_two_radios">Level 2 is set up with every radio off, and the phone forgets the words as soon as you have typed them back.</string>
     <string name="paper_plan_note">The payment below is fixed now and cannot change while you type. Next you turn the radios off, type your words, and this phone signs this one payment and forgets the words.</string>
     <string name="paper_radios_done">The radios are off, continue</string>
     <string name="paper_words_body">Type all %1$d words in order from your paper. Nothing is shown or kept once the payment is signed.</string>
@@ -924,7 +1063,7 @@
     <string name="network_mode_offline">Offline</string>
     <string name="network_mode_tor">Online, through Tor</string>
     <string name="network_mode_direct">Online, without Tor</string>
-    <string name="network_offline_note">SimplySats is offline at every start. Nothing connects until you go online, and it stays online only until you close the app.</string>
+    <string name="network_offline_note">Starts offline; online only until you close the app.</string>
     <string name="network_without_tor">Connect without Tor</string>
     <string name="network_without_tor_note">Off at every start. It is never saved, so closing the app turns it off.</string>
     <string name="without_tor_title">Connect without Tor?</string>
@@ -942,13 +1081,13 @@
     <string name="error_copy_refused">This copy of SimplySats runs in an unusual place, so it does not create wallets, take words or keys, or spend. Nothing was done.</string>
     <string name="banner_back_to_tor">Back to Tor</string>
     <string name="bridge_title">Add your own relay bridge</string>
-    <string name="bridge_body">A relay bridge is a small BSV node you run yourself, at home or as a Tor onion address. Every payment is also handed to it, in addition to the usual sources and never instead of them, and it may serve block headers as one more source. It is off unless you add one.</string>
+    <string name="bridge_body">A relay bridge is a small BSV node you run, at home or as a Tor onion address. Every payment is also handed to it, never instead of the usual sources, and it may serve block headers. It is off unless you add one.</string>
     <string name="bridge_in_use">In use</string>
     <string name="bridge_field">Relay bridge address</string>
     <string name="bridge_add">Add</string>
     <string name="bridge_test">Test</string>
     <string name="bridge_remove">Remove</string>
-    <string name="bridge_note">An onion bridge is always reached through Tor. A bridge on a public host is reached through Tor unless Connect without Tor is on. A public host needs https; an onion address may use http. The bridge is never paid: if it charges for broadcasts it is skipped.</string>
+    <string name="bridge_note">An onion bridge is always reached through Tor. A bridge on a public host is reached through Tor unless Connect without Tor is on. A public host needs https, an onion address may use http. A bridge that charges is skipped.</string>
     <string name="bridge_sable">Sable is a relay bridge you can run yourself, made to work over Tor. It is a fork of Relay Federation, and its source is public under the BSL 1.1 licence.</string>
     <string name="bridge_problem_empty">Type the address of your bridge.</string>
     <string name="bridge_problem_no_scheme">The address must start with https:// (or http:// for an onion address).</string>
@@ -1055,7 +1194,7 @@
     <string name="min_sources_warn">With one source, a server could hide a coin or a spend from you, and a restore could miss coins. Use this only if you run your own server.</string>
     <string name="min_sources_confirm">Use one source</string>
     <string name="min_sources_locked">Your own servers alone, with a single server, need the minimum at 1. Add another server or turn off \"Use only my servers\" before going back to 2.</string>
-    <string name="min_sources_note">Even at 1, a second source still checks your coins before a spend whenever one can be reached. A coin is only called Proven when its proof folds to a block header this phone holds, at either setting.</string>
+    <string name="min_sources_note">Even at 1, a second source still checks before a spend when one can be reached. Proven always needs a proof against a block header this phone holds.</string>
     <string name="single_source_badge">Single source</string>
     <string name="send_one_source">Checked by one source only</string>
     <string name="send_one_source_body">No second source could be reached for these coins, so only one source has confirmed them. Tick the box to spend them anyway. The tick counts for this payment only.</string>
@@ -1077,13 +1216,13 @@
     </plurals>
 
     <string name="servers_title">Your own servers</string>
-    <string name="servers_body">Add an ElectrumX server you run or trust, by host and port. It is a source of its own, never merged with a built-in one, and is used for lookups, a restore, the second check before a spend and for sending, each on its own Tor circuits. It stays on this phone and is never in a backup.</string>
+    <string name="servers_body">Add an ElectrumX server you run or trust, by host and port. It is a source of its own, used for lookups, a restore, the second check and sending, each on its own Tor circuit. It stays on this phone and is never in a backup.</string>
     <string name="servers_address">Server address (host:port)</string>
     <string name="servers_pin">Certificate key pin, optional (SHA-256)</string>
     <string name="servers_add">Add server</string>
     <string name="servers_test">Test</string>
     <string name="servers_remove">Remove</string>
-    <string name="servers_note">TLS is required. Only a .onion address may use plain TCP (tcp://), and it needs Tor. A pin is for a self-signed server: only a certificate with that key is accepted. Offline mode and the Connect without Tor switch apply to these servers like any other.</string>
+    <string name="servers_note">TLS is required; only a .onion address may use plain TCP (tcp://), through Tor. A pin is for a self-signed server: only a certificate with that key is accepted. Offline mode and Connect without Tor apply here too.</string>
     <string name="servers_row_tls" translatable="false">TLS</string>
     <string name="servers_row_pinned">TLS, pinned key</string>
     <string name="servers_row_onion">Onion, plain TCP, needs Tor</string>
@@ -1128,16 +1267,16 @@
     <string name="pdf_done">The PDF was saved.</string>
     <string name="pdf_fail_write">The PDF could not be written.</string>
     <string name="pdf_fail_unavailable">There is nothing to save here right now.</string>
-    <string name="pdf_fail_secret">That page holds words or a key, so it is never written as a plain PDF.</string>
+    <string name="pdf_fail_secret">That page shows your words or a key, so it is not saved as an ordinary PDF file that anyone could open. It can only be kept inside the encrypted backup file.</string>
 
-    <string name="bf_sheets_note">Every wallet in the file also carries its standard sheet as a PDF (no words), so you can print it again from a computer.</string>
+    <string name="bf_sheets_note">Each wallet\'s standard PDF sheet (no words) is in the file too, to print again from a computer.</string>
     <string name="bf_words_sheet">Include a printable words sheet</string>
-    <string name="bf_words_sheet_note">Off by default. A PDF with your words and the private key goes inside the file. It is protected by the backup password, like the words already in the file. It is never added for a watch-only wallet.</string>
+    <string name="bf_words_sheet_note">Off by default. A PDF with your words and private key goes inside the file, protected by the backup password. Never added for a watch-only wallet.</string>
     <string name="bf_words_sheet_passphrase">For a wallet with a 25th word the sheet has the words and no private key, because the 25th word is not kept.</string>
     <string name="bf_done_sheets">The PDF sheets in the file were read back and checked too.</string>
     <string name="bf_frozen_unread">Some coins you kept frozen could not be read and are not in this backup. Make a new backup once the wallet can read them.</string>
     <string name="bf_tool_check">Also save the decryption tool</string>
-    <string name="bf_tool_note">After the file is checked, the app writes a folder named simplysats-decrypt with the age tool for Windows, Linux and macOS, its licence, a short how-to and the SHA-256 hashes of the tools. Keep it with the backup file, so you can open the file years from now without looking for software.</string>
+    <string name="bf_tool_note">After the check, the app also writes a folder simplysats-decrypt with the age tool for Windows, Linux and macOS, its licence, a short how-to and SHA-256 hashes. Keep it with the backup file so you can open it years from now.</string>
     <string name="bf_tool_title">Save the decryption tool</string>
     <string name="bf_tool_body">The backup file is saved and checked. Now choose where the simplysats-decrypt folder goes, best next to your backup file. The app writes the tool, reads every file back and checks it against its hash.</string>
     <string name="bf_tool_choose">Choose the folder</string>
@@ -1155,7 +1294,10 @@
     <string name="tb_sheet_words">words sheet</string>
     <string name="tb_sheet_line">%1$s: %2$s, %3$d KB</string>
     <string name="tb_sheet_words_warn">A words sheet is as secret as the words. Restoring ignores the sheets; they are for printing again from a computer.</string>
-    <string name="tb_sheets_damaged">%1$d PDF sheet(s) in this file could not be read. The wallets are fine. Make a new file to get the sheets.</string>
+    <plurals name="tb_sheets_damaged">
+        <item quantity="one">%1$d PDF sheet in this file could not be read. The wallets are fine. Make a new file to get the sheet.</item>
+        <item quantity="other">%1$d PDF sheets in this file could not be read. The wallets are fine. Make a new file to get the sheets.</item>
+    </plurals>
     <string name="more_change_level">Change cold level</string>
     <string name="cl_title">Change cold level</string>
     <string name="cl_choose_body">This wallet is level %1$d now. Changing the level moves no coin and keeps every address the same, because the words and the path do not change. Pick where it goes.</string>
@@ -1186,6 +1328,7 @@
     <string name="cl_yes_25th">With a 25th word</string>
     <string name="cl_words_body">Type every word in order. The change goes on only when they give this wallet\'s public key.</string>
     <string name="cl_pair_body">Load the same words into the offline signer, then pair it as for a new level 3 wallet. The phone checks that the signer has this wallet\'s public key.</string>
+    <string name="cl_pair_short">Load the same words into the offline signer.</string>
     <string name="cl_secret_body">Type your PIN or password to make the change. The fingerprint is not enough here.</string>
     <string name="cl_make_change">Make the change</string>
     <string name="cl_fresh_body">Fresh words made on the offline signer have never been on an everyday phone. This is the recommended way to a level 3 wallet.</string>
@@ -1291,25 +1434,31 @@
     <string name="fiat_off">Off</string>
     <string name="fiat_hidden">Hidden until you type your PIN or password</string>
     <string name="fiat_menu_value">1 BSV = %1$s %2$s</string>
-    <string name="fiat_explain">Type a currency name or code and what 1 BSV is worth to you in it. SimplySats then shows a second figure beside your amounts. You can change or remove it at any time. It is never used to send, to set a fee or to choose coins, and no amount is typed in or converted from it.</string>
+    <string name="fiat_explain">Pick a currency, or Custom to name your own unit, and type what 1 BSV is worth to you in it. SimplySats then shows a second figure beside your amounts, one currency at a time. You can change or remove each rate at any time. It is never used to send, to set a fee or to choose coins, and no amount is typed in or converted from it. Nothing is looked up: every rate is typed by you.</string>
     <string name="fiat_own_number">Shown beside your amounts only. SimplySats never looks up a price. This is your own number: it is not a market price.</string>
     <string name="fiat_kept_note">The rate stays on this phone, sealed with your lock. It is not in your backup file.</string>
     <string name="fiat_hidden_note">Hidden until you type your PIN or password below. Typing it here shows the rate.</string>
     <string name="fiat_entered">Entered on %1$s</string>
-    <string name="fiat_code_label">Currency name or code</string>
+    <string name="fiat_code_label">Currency</string>
+    <string name="fiat_custom">Custom unit</string>
+    <string name="fiat_unit_name_label">Name of your unit (letters, up to 12)</string>
+    <string name="fiat_rename_note">This unit\'s name is not allowed any more, so its rate shows no value. Give the unit a new name and type its rate again; naming it clears the old rate.</string>
     <string name="fiat_rate_label">Your rate for 1 BSV</string>
     <string name="fiat_read_as">Read as: 1 BSV = %1$s %2$s</string>
-    <string name="fiat_err_code">Use 1 to 6 letters or digits, and at most one currency symbol.</string>
-    <string name="fiat_err_rate_number">Use digits and one decimal mark only, for example %1$s. No spaces, grouping marks, signs or exponents.</string>
+    <string name="fiat_err_code">Use letters of one script, up to 12, with spaces, dots or hyphens inside. A name cannot be for BSV, Bitcoin or satoshis.</string>
+    <string name="fiat_err_rate_number">Use digits, one point and commas that group thousands only, for example %1$s.</string>
     <string name="fiat_err_rate_zero">The rate must be more than zero.</string>
     <string name="fiat_err_rate_decimals">Use at most 8 digits after the decimal mark.</string>
     <string name="fiat_err_rate_digits">Use at most 12 digits before the decimal mark.</string>
-    <string name="fiat_err_rate_ambiguous">Type the rate with the decimal sign of your language and no thousands separators.</string>
+    <string name="fiat_err_rate_ambiguous">Use a point for decimals. A comma only groups thousands, as in 60,000.50.</string>
     <string name="fiat_err_unavailable">The rate could not be saved or opened now. Nothing else was changed.</string>
     <string name="fiat_show">Show the rate</string>
     <string name="fiat_remove">Remove the rate</string>
-    <string name="fiat_line">%1$s %2$s at your rate (%3$s)</string>
-    <string name="fiat_line_tiny">less than %1$s %2$s at your rate (%3$s)</string>
+    <string name="fiat_line">%1$s at your rate (%2$s)</string>
+    <string name="fiat_line_old">%1$s at your rate (%2$s, old rate)</string>
+    <string name="fiat_line_rate">%1$s at your rate (%2$s, %3$s)</string>
+    <string name="fiat_line_rate_old">%1$s at your rate (%2$s, %3$s, old rate)</string>
+    <string name="fiat_did_you_mean">Did you mean %1$s?</string>
     <string name="fiat_cd">Fiat figure at your own rate: %1$s</string>
 
     <!-- Inkan Checker -->
@@ -1351,4 +1500,52 @@
     <string name="bf_fresh_unconfirmed">Your lists may have changed since your last backup.</string>
     <string name="bf_fresh_when_block">Last backup around block %1$s.</string>
     <string name="bf_fresh_when_both">Last backup on %1$s, around block %2$s.</string>
+    <string name="setting_explorer">Block explorer</string>
+    <string name="explorer_explain">Off until you set it. This lets you look up a transaction on a block explorer website of your choice. The website learns which transaction you looked at, and that you are interested in it. The page opens only in Tor Browser, so the site does not see your network address. Nothing is contacted unless you turn this on and tap Open in explorer on a transaction. The site can link several lookups to each other and to you; use New Identity in Tor Browser between lookups. A lookup soon after a payment hints that you sent or received it. Enter the address of your explorer, for example https://whatsonchain.com/tx/. SimplySats adds the transaction ID. It must start with https://, or with http:// for a .onion address.</string>
+    <string name="explorer_template_field">Explorer address, for example https://whatsonchain.com/tx/</string>
+    <string name="explorer_turn_on">Save and turn on</string>
+    <string name="explorer_turn_off">Turn off</string>
+    <string name="explorer_open">Open in explorer</string>
+    <string name="explorer_no_tor">Tor Browser is not installed, so nothing was opened. SimplySats never opens this in your normal browser, which would not use Tor. Copy the address and open it in Tor Browser yourself. The explorer will learn which transaction you looked at.</string>
+    <string name="explorer_unconfirmed">Nothing was opened: the installed Tor Browser could not be confirmed as the Tor Project\'s. SimplySats never opens this in your normal browser, which would not use Tor. Install Tor Browser from torproject.org, or copy the address and open it in a Tor Browser you trust. The explorer will learn which transaction you looked at.</string>
+    <string name="receive_scan_wait">A scan of this wallet is still running. Please wait for it to finish before you receive. No receive address is shown until then: the scan checks addresses in order, and a new address is only safe to give out once every earlier one has been checked.</string>
+    <string name="restore_scan_wait">Please wait until this check finishes. No receive address is shown before then: a restore checks addresses in order, and a new address is only safe to give out once every earlier one has been checked, so that it is not one that was already used.</string>
+    <string name="receive_scan_retry">The check of this wallet has not finished: it was cancelled, it failed, or it is waiting for a connection or for two servers to answer. No receive address is shown until a check has finished. Tap Check again.</string>
+    <string name="receive_held_neutral">A wallet whose restore check has not finished gives no receive address yet. Let the check finish on Home, then try again.</string>
+    <string name="receive_scan_retry_away">The check of this wallet has not finished: it was cancelled, it failed, or it is waiting for a connection or for two servers to answer. No receive address is shown until a check has finished. Tap Check again on Home.</string>
+    <string name="explorer_address">Explorer address</string>
+    <string name="explorer_copy_address">Copy address</string>
+    <string name="explorer_err_scheme">The address must start with https://, or with http:// for a .onion address.</string>
+    <string name="explorer_err_chars">The address is too long or has spaces or characters that cannot be used.</string>
+    <string name="explorer_err_host">The site name in the address is not valid.</string>
+    <string name="explorer_err_txid">Give the explorer\'s address, for example https://whatsonchain.com/tx/. SimplySats adds the transaction ID itself, once.</string>
+    <string name="explorer_err_has_id">The address holds a transaction ID. Give only the explorer\'s address, without any transaction in it, so the ID is not saved and not sent with every lookup.</string>
+    <string name="explorer_err_placeholder">Only {txid} may be written in braces.</string>
+    <string name="fold_show">Show</string>
+    <string name="fold_hide">Hide</string>
+    <string name="fold_none">None added</string>
+    <string name="servers_summary">%1$d added</string>
+    <string name="servers_summary_only">Only yours (%1$d)</string>
+    <string name="about_apk_details">App file details</string>
+    <string name="min_sources_summary_one">1 (weaker checking)</string>
+    <string name="import_preset_one">Check one path only</string>
+    <string name="import_preset_all">All three common paths</string>
+    <string name="fold_on">On</string>
+    <string name="fold_off">Off</string>
+    <string name="level_one_short">Words on the phone, locked by PIN or password.</string>
+    <string name="level_two_short">Words on paper only; you spend from paper.</string>
+    <string name="level_three_short">Words on a separate offline device that signs.</string>
+    <string name="setup_password_file_pin">Enter the PIN you unlock SimplySats with. This is not the backup file\'s password.</string>
+    <string name="setup_password_file_password">Enter the password you unlock SimplySats with. This is not the backup file\'s password.</string>
+    <string name="setup_password_file_new">You will unlock SimplySats with this PIN or password. It is not the backup file\'s password.</string>
+    <string name="setup_password_save_n">Save the wallets (%1$d)</string>
+    <string name="setup_saving_wallet">Saving the wallet. This takes a moment. Keep the app open.</string>
+    <string name="setup_saving_file">Saving wallet %1$d of %2$d: %3$s. This takes a moment. Keep the app open.</string>
+    <string name="setup_file_counts">Restored: %1$d. Already on this phone, skipped: %2$d.</string>
+    <string name="setup_read_first">Read down to the end of the notes first, then Next works.</string>
+    <string name="setup_file_interrupted">%1$d of %2$d wallets were restored. Open the file again for the rest. The address book, notes and frozen coins in the file come with that second run.</string>
+    <string name="setup_file_failed">Could not be restored: %1$d.</string>
+    <string name="setup_file_interrupted_all">Every wallet in the file is back. Open the file again to bring back its frozen coins, notes and address book.</string>
+    <string name="setup_file_lists_only">Every wallet in this file is already on this phone. Restore brings back its frozen coins, notes and address book.</string>
+    <string name="setup_file_lists_only_full">This phone is full. Restore brings back only the frozen coins, notes and address book of this file.</string>
 </resources>

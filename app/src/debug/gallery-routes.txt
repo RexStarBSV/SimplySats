@@ -58,6 +58,8 @@ home menu
 home qr-sheet
 home request
 home request-present
+home request-any
+home request-any-present
 home big
 home big-present
 home scan-reported
@@ -69,6 +71,7 @@ home scan-checkpoint
 home scan-incomplete
 home scan-bad-source
 home scan-rebuilt
+home waiting
 home gap-warn
 home gap-stopped
 home gap-used
@@ -88,6 +91,7 @@ history -
 history sats
 history detail
 history states
+history notes
 history unavailable
 send -
 send empty
@@ -268,6 +272,8 @@ sweep no-coins
 sweep only-reported
 sweep too-small
 sweep review
+sweep review-apart
+sweep unsent
 sweep review-two
 sweep review-warning
 sweep sending
@@ -320,6 +326,7 @@ level3off more
 level3off guide
 level3off backup
 guide -
+help -
 disclaimer -
 about -
 network -
@@ -407,6 +414,8 @@ changelevel watch-done
 erase -
 erase typed
 erase error
+setupsaving wallet
+setupsaving file
 sheet-words -
 sheet-card -
 sheet-level2 -

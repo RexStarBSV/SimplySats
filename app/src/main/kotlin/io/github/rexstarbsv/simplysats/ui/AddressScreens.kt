@@ -12,10 +12,8 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
@@ -85,10 +83,9 @@ fun AddressesScreen(vm: AddressesViewModel, unit: AmountUnit, onBack: () -> Unit
             val g = vm.gap
             InfoCard {
                 Text(stringResource(R.string.gap_title), color = MaterialTheme.colorScheme.onSurface)
-                Muted(stringResource(R.string.gap_numbers, g.unusedOut, g.remaining, g.limit))
-                if (g.warn) Text(stringResource(R.string.gap_warn, g.remaining), color = LocalSatsColors.current.warning)
+                Muted(pluralText(R.plurals.gap_numbers, g.unusedOut, g.unusedOut, g.remaining, g.limit))
                 if (g.stopped) Text(stringResource(R.string.guard_body), color = LocalSatsColors.current.warning)
-                if (g.mayHaveBeenUsed) Text(stringResource(R.string.gap_may_be_used), color = LocalSatsColors.current.warning)
+                gapNoticeTextId(g)?.let { Text(gapNoticeText(g, it), color = LocalSatsColors.current.warning) }
             }
         }
         SecondCheckDialogs(vm, st, unit)
@@ -102,7 +99,7 @@ fun AddressesScreen(vm: AddressesViewModel, unit: AmountUnit, onBack: () -> Unit
                 ) {
                     Text(a.pathLabel, fontFamily = FontFamily.Monospace, color = ink)
                     Column(Modifier.weight(1f)) {
-                        Text(shortAddress(a.address), fontFamily = FontFamily.Monospace, color = ink)
+                        Text(shortAddress(a.address), Modifier.copyFullAddress(a.address), fontFamily = FontFamily.Monospace, color = ink)
                         Text(proofLabel(a.state), style = MaterialTheme.typography.bodyMedium, color = stateColor(a.state))
                     }
                     if (st.tab == AddressTab.UNSPENT) {
@@ -145,7 +142,7 @@ private fun SecondCheckDialogs(vm: AddressesViewModel, st: AddressesState, unit:
             onDismissRequest = { vm.closeSecondCheck() },
             title = { Text(stringResource(R.string.second_check_title)) },
             text = {
-                Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Column(Modifier.verticalScroll(rememberProbedScroll("AddressScreens1")), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     when (val o = st.checkOutcome) {
                         is SecondSourceOutcome.Checked -> {
                             val spent = o.rows.count { it.verdict == CoinVerdict.SPENT }
@@ -155,7 +152,7 @@ private fun SecondCheckDialogs(vm: AddressesViewModel, st: AddressesState, unit:
                             o.rows.forEach { r ->
                                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
                                     Column(Modifier.weight(1f)) {
-                                        Text(shortAddress(r.address), fontFamily = FontFamily.Monospace)
+                                        Text(shortAddress(r.address), Modifier.copyFullAddress(r.address), fontFamily = FontFamily.Monospace)
                                         Muted(amountWithUnit(r.sats, unit))
                                     }
                                     Text(
@@ -198,9 +195,9 @@ fun AddressScreen(entry: AddressEntry?, onBack: () -> Unit, onCopy: (String) -> 
     ScreenScaffold(stringResource(R.string.address_title), onBack) {
         if (entry == null) return@ScreenScaffold
         Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(12.dp)) {
-            Text(entry.address, fontFamily = FontFamily.Monospace, color = MaterialTheme.colorScheme.onBackground)
+            Text(entry.address, Modifier.copyFullAddress(entry.address), fontFamily = FontFamily.Monospace, color = MaterialTheme.colorScheme.onBackground)
             FitQr(entry.address, max = 240.dp, below = 96.dp)
-            SealLine(entry.seal, 40.dp, subject = entry.address)
+            SealLine(entry.seal, SealSizes.ADDRESS, subject = entry.address)
             Text(proofLabel(entry.state) + "  " + entry.pathLabel, color = stateColor(entry.state))
             QuietButton(stringResource(R.string.address_print), onPrint)
             savePdf()
@@ -222,7 +219,7 @@ fun XpubScreen(vm: XpubViewModel, onBack: () -> Unit, onCopy: (String) -> Unit) 
             Text(vm.xpub, fontFamily = FontFamily.Monospace, color = MaterialTheme.colorScheme.onBackground)
             FitQr(vm.xpub, max = 260.dp, below = 96.dp)
             Muted(stringResource(R.string.xpub_seal_hint))
-            SealLine(vm.wallet.seal, 40.dp)
+            SealLine(vm.wallet.seal, SealSizes.ADDRESS)
             if (st.copied) Muted(stringResource(R.string.copied))
         }
         PinnedBottom { AppButton(stringResource(R.string.copy), { vm.requestCopy() }, Modifier.fillMaxWidth()) }

@@ -8,9 +8,71 @@ is not yet done. Each line is: what to do, then what should happen.
 
 - Use a new wallet and a tiny amount only. Never use your main coins.
 - No screenshots with words in them. Do not photograph recovery words.
+- Screenshots on a debug build: the app blocks screenshots (FLAG_SECURE). A debug build, and only a debug build, lifts that
+  until that task is closed (swipe it from Recents) when it is started with an extra: `adb shell am start -n <package>/io.github.rexstarbsv.simplysats.MainActivity --ez io.github.rexstarbsv.simplysats.ALLOW_SCREENSHOTS true`.
+  It is off unless you pass it, and a release build ignores it: release always blocks screenshots. Never put words on a screen you capture.
 - Charge the phone. Some checks take minutes (Tor start, a backup, a scan).
 - Write down the Android version and the phone model (Settings, About phone).
 - Items marked [2 phones] or [computer] need a second phone or a computer.
+
+## New in rc4: walk these first
+
+These are what changed since rc3. Walk them on a real phone before the full list below; the rc2 items and the full
+sections still apply.
+
+- [ ] (S) Install rc4 over rc3 with Update, never uninstall. Every wallet, the address book, notes, frozen coins, the
+  language and the network choices are all still there. The unlock screen shows the version, 0.1.0-rc4.
+- [ ] (S) Import from another wallet: standard Electrum or ElectrumSV words that hold a coin are named as Electrum words
+  and the coin is found; the same with a seed extension; old Electrum 12 words (or the hex seed) are named as old
+  Electrum words.
+- [ ] (S) A phrase that reads both ways (BIP 39 and Electrum) with coins under each: both readings are shown, you pick
+  one, the review names the reading, and after the sweep the done screen says coins remain under the other reading and
+  does not offer to retire the words.
+- [ ] Segwit and two-factor Electrum words are refused, each with its own message. With no path typed, all three paths
+  are checked and each shows on the result; a typed path checks only that path.
+- [ ] Restore screen: typing old Electrum words shows a hint that points to Import from another wallet.
+- [ ] (S) Keep apart sweep: the review shows the number of transactions, the total fee and each one's amount and
+  destination seal. Turn the radio off mid-send: the done screen says which went and which did not, and Send again
+  sends only the rest.
+- [ ] Copy an address: the notice says SimplySats takes it off the clipboard after about two minutes, and it does.
+- [ ] (S) Send, My wallets: pick another of your own wallets as the destination. The review shows its name and seal,
+  the address is a fresh one, and the warning says the two wallets are linked on chain by this payment.
+- [ ] Lifecycle: on wallet setup while it saves, the backup word check, Send review and the import screens, rotate,
+  press Home and come back, and lock and unlock. Nothing typed that should be kept is lost, secrets are cleared in the
+  background, nothing crashes and nothing is saved twice.
+- [ ] Printing: the receive card and the recovery sheet open the system print dialog, cancel works, the app is not
+  locked behind it, and a saved PDF opens and carries no extra metadata.
+- [ ] (S) One lock rule: making or changing the lock shows the minimum before you type (10 digits or 8 characters) and
+  refuses less. On an install upgraded from a version with a shorter lock, the old lock still opens the app and the app
+  then asks for a new one before going on.
+- [ ] Idle lock: with Menu > Auto-lock at 1 minute, leave an unlocked screen alone and the unlock screen appears. A moving
+  code on screen or a running scan does not hold it off. Touching the screen resets the wait.
+- [ ] Tap-jacking notice: with a screen dimmer or chat bubble app drawing on top, a tap on SimplySats is ignored and the
+  notice "Another app is drawing over SimplySats" shows. On Android 12 and newer the overlay is hidden while SimplySats is
+  in front and returns when you leave.
+- [ ] Android 7-11: select text in Send and tap a button; no overlay notice may appear. Also tap into a filled address field so
+  the cursor handle shows, then tap Next; open a menu and tap outside it. On Android 7 (Note 5) and on Android 11, a covered window
+  still drops the tap, but the app's own text handles, menus and notices must never trigger the notice.
+- [ ] Torch: on every scan screen of a phone with a flash a Light button shows; it lights the torch, and the torch is off
+  again after leaving the screen, going to the Home screen and locking. A phone without a flash shows no button.
+- [ ] Explorer lookup: Copy full ID on a payment copies the whole id and it leaves the clipboard after about two minutes.
+  Open in explorer is absent until an explorer address is set in the menu; with it set and Tor Browser installed, the page
+  opens in Tor Browser only; with Tor Browser missing, nothing opens and the address is shown to copy.
+- [ ] (S) Receive hold: after a restore or an import whose check was cancelled or could not finish, Home shows the waiting
+  text and **Check again**, and no receive address shows on Home, the receive list, the backup and print sheets or as a
+  sweep destination. The text and the button do not overlap at the largest font. Check again starts the check; the address
+  appears when it ends.
+- [ ] Seals: the seal beside an address is at least 48 dp tall and, on the review of a send or a sweep, 96 dp tall, in
+  light and dark and at the largest font, and still compares with the paper.
+- [ ] (S) Scanner speed [2 phones]: scan an animated code (the offline signer's, or any multi-frame code shown on a second
+  phone) and a single dense code; both read, the animated one without long stalls, and a code shown slightly rotated still
+  reads.
+- [ ] Battery saver: with battery saver on, every scan screen and every moving code shows "Battery saver is on. Scanning
+  may be slower." in one line with a button; the line does not cover the camera picture or the code; the button opens the
+  battery saver settings (or the phone's settings); with battery saver off the line is gone, also after returning from
+  the settings.
+- [ ] Manual: More > About and licences > Help opens the manual in the phone's language; a link jumps to its section and
+  the back arrow returns; after you unlock, the app opens on Home.
 
 ## New in rc2: walk these first
 
@@ -53,7 +115,7 @@ A debug build reaches the request screens without funds through the gallery:
 - [ ] (S) Settings, Apps shows one SimplySats (a second entry with a work badge or lock is a copy in another space). More > About and licences shows the package name `io.github.rexstarbsv.simplysats` (App info does not), the version name and code, the signing certificate SHA-256, the file SHA-256 and the seal, and they match the release page and the sidecar of the universal APK. The "Copy check" line says no sign of a copy was found. There is no banner at the top of Home or Setup. Run this on the Android 7 phone (Note 5: app file `/data/app/<package>-1`, `/data/user/0` a link to `/data/data`) and on the Android 13 phone (Note 20: `~~x/<package>-y`): both must say "no sign of a copy". A debug build also shows the raw values under the About card.
 - [ ] (S) Copy check false positives. Install a debug build with `adb install --incremental` on Android 11 or newer, and one install moved to adopted storage if a phone offers it: About says "no sign of a copy" in both (they have unit tests only; the debug line under the card shows the raw folders if it does not).
 - [ ] (S) Another user space is a notice, never a refusal. Install the APK in a second user, a Guest user, a work profile (`adb install --user <id> <apk>`) or Samsung Secure Folder. Open it there: a quiet line at the top of every screen says it runs in another user space and who may see that space. There is no red warning. New wallet, Restore from words, Restore from backup file, Sweep, Send and Change cold level all work as in the main user. About's Copy check line names the other space.
-- [ ] (S) Cloner (refusal). On a test phone, install a cloner or virtual-space app (a parallel-space or app-clone app) and add SimplySats inside it. Open it: a full-width red warning names the app file, the data folder, the package name or the process, on Home and on Setup, at every start. New wallet, Restore from words, Restore from backup file (it must not ask for the file's password), Sweep, Import from SimplyCash, Change cold level and Send each refuse with "Nothing was done". An existing wallet there still shows its balance, its words (Backup wallet) and a backup export, and Erase works; Send refuses. Watch a wallet by its xpub still works. The cloner app also needs the test phone's usual rules (radios off, no personal data in it).
+- [ ] (S) Cloner (refusal). On a test phone, install a cloner or virtual-space app (a parallel-space or app-clone app) and add SimplySats inside it. Open it: a full-width red warning names the app file, the data folder, the package name or the process, on Home and on Setup, at every start. New wallet, Restore from words, Restore from backup file (it must not ask for the file's password), Sweep, Import from another wallet, Change cold level and Send each refuse with "Nothing was done". An existing wallet there still shows its balance, its words (Backup wallet) and a backup export, and Erase works; Send refuses. Watch a wallet by its xpub still works. The cloner app also needs the test phone's usual rules (radios off, no personal data in it).
 - [ ] (S) Not detected, by design: install a build with another package name (a rebuilt app with a changed application id). It shows no warning and can only be told apart by Settings, Apps and the package name in About. Do not call this a failure.
 - [ ] Clearing the data. Settings, Apps, SimplySats, Storage, Clear data (or Clear storage): the app starts as new, with no wallets and no PIN or password, and Restore from words (or Restore from backup file) brings a wallet back. The words screen of a new wallet and the Backup wallet screen show the notice that says so.
 
@@ -66,7 +128,7 @@ A debug build reaches the request screens without funds through the gallery:
 - [ ] (S) Press Home, then return within 2 minutes (still unlocked) and after more than 2 minutes (locked).
 - [ ] (S) Lock the device with the power button, then unlock it (fingerprint or the device PIN): the app opens on its own Unlock screen, not where you left it. Try it from Home and from the full-screen payer view, and with a quick press-off-then-unlock. The app re-locks the moment the screen turns off, not only when Android stops it.
 - [ ] (S) A wallet made before this build (if one exists): unlock once; the move from level 1 to 2 works, and an app kill between its steps leaves a usable wallet.
-- [ ] Switch level 2 to 1 on Android 11 or newer, with a 6 digit PIN and with a password. Level 1 to 2 leaves only `wallet.json` in the wallet folder ([computer], debug build).
+- [ ] Switch level 2 to 1 on Android 11 or newer, with a 10 digit PIN and with a password. Level 1 to 2 leaves only `wallet.json` in the wallet folder ([computer], debug build).
 - [ ] Paper steps (level 2 spend from paper): toggle flight mode, Wi-Fi, Bluetooth and NFC; the cover appears within about half a second and the words are not drawn. Test a phone without NFC, and Wi-Fi on while in flight mode.
 - [ ] Press Home, rotate or lock on each paper step: typed words are gone and a signed unsent payment is dropped. Leaving for quick settings and returning within 5 minutes at the signed step offers the payment again; after 5 minutes it is gone.
 - [ ] Screenshot, recent-apps thumbnail and screen recorder on the paper words step are blocked. A long-pressed word pasted elsewhere, and the keyboard's suggestions, show nothing; the 25th word field is a password field.
@@ -84,7 +146,7 @@ A debug build reaches the request screens without funds through the gallery:
 - [ ] Save as PDF and print the paper sheet: QR codes scan, seal pictures are sharp, and the sheet fits A4 and Letter. A wallet name in another script shows `?` where a glyph is missing. Export with and without the words sheet. [computer] to open the PDF.
 - [ ] Print ID and page seal: print the paper sheet twice (words wallet, then a wallet with a 25th word, and a receive card). Every page of one print shows the same `Print XXXX-XXXX` and its own `page n of m` at the foot, small and grey, clear of the content and about a third of an inch above the bottom edge on A4 and Letter, the blank page of a 25th-word sheet included. The two prints have different IDs. Each page seal differs from the others on the same print. [computer] The seal matches the ID: recompute it from the text `ID|n|m|ref` (Print ID without the hyphen, page, count, the 16 hex characters of the wallet seal code after `ik1`, or `-`) with kind `ss:page` (see the gold file `g11-sheet-page.json`) and compare the picture. A page with its number changed by hand no longer matches. In German and Russian the labels stay `Print`, `page`, `of`.
 - [ ] Inkan Checker, page: More > Inkan Checker > Sheet page. Type the Print ID of a printed page (once in lower case with no dash), its page and page count, and `none` for a receive card or the wallet seal code printed on a sheet (**This wallet** fills in the open wallet's code, or `none` for a 25th-word wallet). The seal drawn updates with each character and looks the same as the small seal printed on that page. Change the page number by one: the picture changes. Give a bad ID (with a 0 or an O): a plain message shows and no picture.
-- [ ] Seals read clearly at real sizes (32, 40, 64 dp and the 72 pt card).
+- [ ] Seals read clearly at real sizes (48 dp wherever an address seal is drawn, 96 dp on the send review and sweep review, 64 dp and the 72 pt card). At the largest font nothing is clipped on a small phone.
 - [ ] Seal detail sheet: tap the seal on Home, in the wallet list, on an address, on Backup wallet, in a send review, in a sweep review and on About. Each sheet names the kind and the cell count, the code, what it was computed from and the data to type. Tap **Open in Inkan Checker** on a wallet seal and on an address seal: the checker opens with the kind and the data filled in and draws the same picture and code. The button is missing during setup and on the seal inside the checker. English and German, largest font.
 - [ ] Seal detail sheet on a debug build, for a screenshot: the debug gallery opens the enlarged sheet over Home on sample data, with no wallet to set up. `adb shell am start -n io.github.rexstarbsv.simplysats/.GalleryActivity --es route seal --es theme dark` shows the wallet seal; add `--es state address`, `signer` or `release` for the other kinds, `--es lang de` for German, and `--activity-clear-top` when a second call with other extras does not refresh. `adb exec-out screencap -p > seal.png` saves it. The sheet is the same one a tap on a seal opens.
 - [ ] Seal labels on paper: print the sheet of a words wallet, of a wallet with a 25th word and a receive card, on A4 and on Letter, in English and German. Every seal picture has its small grey label beside or under it (wallet seal on the front and the card, address seal on the receive card, page seal at the foot), none overlaps a picture, the QR code or the next line, and it is readable. The receive card prints the full address under the short one. In the Inkan Checker, kind address with the printed address, and Sheet page with the foot of a page, draw the same seals as on the paper; the wallet seal does after Open in Inkan Checker from the seal in the app.
@@ -127,6 +189,7 @@ has none of this code, and the build checks fail if it is there.
 - [ ] (S) Sweep a funded test key: scan a printed WIF QR (compressed and not) and a `6P` key; deny the camera once and the typed path still works. BIP 38 shows its progress note; a wrong passphrase can be retried; a damaged key says so. Airplane mode right after "Sweep" gives "Sent, not yet seen", then "Send again"; leaving the screen forgets the key.
 - [ ] (S) Spend from paper with small coins: "you can turn the radios back on" shows only after the signature, and the broadcast waits for Tor.
 - [ ] Import a real SimplyCash wallet's words (with and without a passphrase, spaces at an end): per-set results show, "Scan deeper" works, coins of other chains are not touched. Pressing Home during the scan forgets the words.
+- [ ] Import from another wallet with Electrum or ElectrumSV words (a funded wallet of each: new style with and without a seed extension, and an old 12-word Electrum 1.x wallet): the Read screen says "Electrum / ElectrumSV words" or "Old Electrum words" and shows no path; the scan finds the coins; Keep apart sends one transaction for each old address; the History notes say "From Electrum import" or "From old Electrum import". A segwit and a two-factor phrase are refused with their own message. A phrase valid as both BIP 39 and Electrum shows both readings and the choice after the scan.
 
 ## 6. Network and privacy behaviour
 
@@ -144,14 +207,14 @@ has none of this code, and the build checks fail if it is there.
 - [ ] On a 1080x1920 high density phone and a smaller one, pinned buttons stay in view and codes are as large as the room allows.
 - [ ] (R) Inkan Checker layout and typing, Galaxy Note5 (1080x1920), the largest font, English and German, light and dark: More > Inkan Checker. The explainer is above the seal, the seal and both codes show without scrolling, and on Sheet page **This wallet** stays pinned at the bottom. Choose kind **No kind (default)** and type `Hello`: each letter changes the seal, and the full text gives `ik1ae63a28a7b3fbae6`. The Kind row lists the 13 reserved kinds, no kind and **Other kind**. With Other kind `acme:invoice@t1` the line under the codes says 72 cells; a kind of 256 characters shows the 255 bytes message and no picture. The keyboard offers no suggestions, and leaving the screen and coming back shows empty fields.
 
-- [ ] Your rate: open the menu, **Your rate**, type USD and 50, type the PIN or password, Save. The balance, the wallet list, a request amount, History rows, an unspent address (More > Addresses > Unspent) and the send review (amount, fee, total) each show a small grey "at your rate (date)" line. Change the language: the numbers and the date follow the language. Remove the rate: every line is gone and nothing else changed.
+- [ ] Your rate: open the menu, **Your rate**, type USD and 50, type the PIN or password, Save. The balance, the wallet list, a request amount, History rows, an unspent address (More > Addresses > Unspent) and the send review (amount, fee, total) each show a small grey "at your rate (date)" line. Change the language: the date follows the language and the numbers stay in one format (point for decimals, comma for thousands). Remove the rate: every line is gone and nothing else changed.
 - [ ] Your rate, locked: set a rate, press Home and wait for the lock, unlock with the fingerprint: no fiat figure shows; in **Your rate** type the PIN or password and tap Show the rate: the figures return. Lock again: they are hidden. Make the lock stronger when A stronger lock asks for it: after the next unlock with the new one the rate is still there.
 - [ ] Your rate, looks: in light and dark theme and with the largest font the lines stay readable and wrap rather than cut off; turning the phone keeps the open dialog and what was typed, the PIN or password included, until the dialog is closed or the app locks.
 
-- [ ] Your rate, numbers: set a rate of 1234.5 and look at a balance of several BSV in French and in Russian (the grouping is a no-break space) and in German (dots and a comma); in one language check a very large figure. In German, Spanish and Portuguese type 60,5 (accepted) and 60.5 (refused, with the message about the decimal sign); in every language 60.000 is refused.
+- [ ] Your rate, numbers: set a rate of 1234.5 and look at a balance of several BSV in French, Russian and German: the same format everywhere (comma for thousands, point for decimals); in one language check a very large figure. In every language type 60,5 (refused, with the message "Use a point for decimals") and 60,000.5 (accepted); 60.000 reads as sixty and asks "Did you mean 60,000?".
 - [ ] Your rate, wallet list: with a rate set, open the wallet list: each wallet shows its sat balance with the fiat line under it; hide the balance on Home and open the list again: no balance and no fiat line.
 - [ ] (R) Setup keeps the screen on: set the screen timeout to 15 seconds, start a new 24 word wallet and wait on the words screen, then on the check, and during a restore scan: the screen stays on. Press Home during the words and return (after unlocking if a lock is set): the first step says that setup was stopped because the app left the screen, and no wallet was made.
-- [ ] (R) The screen stays on during Import from SimplyCash (Scan over Tor), a Sweep waiting to be seen, and the Tor start panel: set the timeout to 15 seconds and wait; nothing is wiped. With the phone language set to Arabic, the app shows English, left to right, with Latin digits.
+- [ ] (R) The screen stays on during Import from another wallet (Scan over Tor), a Sweep waiting to be seen, and the Tor start panel: set the timeout to 15 seconds and wait; nothing is wiped. With the phone language set to Arabic, the app shows English, left to right, with Latin digits.
 - [ ] The pinned buttons bar opens at its top at 360 x 640 dp and the largest font (Send to a PayMail host that refuses Tor, Sweep review, secret print): the first line of the warning is visible, a fade shows there is more below. On Android 7 to 9 with on-screen keys in the light theme the Back, Home and Recents icons can be seen. TalkBack on the Tor start panel reaches only the panel.
 - [ ] (R) Wallet list, Language, the damaged-wallets list and the lost-lock erase dialog on a small phone (360 x 640 dp) and in landscape: each scrolls to its last row. In the erase dialog the ERASE field is the first thing shown and the Erase button can be reached.
 - [ ] (R) Font size at the maximum, unit sats, a balance of 8 or more digits: the balance on Home and History and each History amount wrap onto a second line and show every digit and the unit.

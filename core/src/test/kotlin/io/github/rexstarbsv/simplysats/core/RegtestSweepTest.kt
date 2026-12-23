@@ -2,7 +2,6 @@
 
 package io.github.rexstarbsv.simplysats.core
 
-import io.github.rexstarbsv.simplysats.core.data.AddressBook
 import io.github.rexstarbsv.simplysats.core.data.Services
 import io.github.rexstarbsv.simplysats.core.electrum.Circuit
 import io.github.rexstarbsv.simplysats.core.electrum.ElectrumConnection
@@ -18,9 +17,6 @@ import io.github.rexstarbsv.simplysats.core.ledger.LedgerStore
 import io.github.rexstarbsv.simplysats.core.ledger.Notice
 import io.github.rexstarbsv.simplysats.core.ledger.SyncOutcome
 import io.github.rexstarbsv.simplysats.core.ledger.WalletLedger
-import io.github.rexstarbsv.simplysats.core.model.AddressEntry
-import io.github.rexstarbsv.simplysats.core.model.ProofState
-import io.github.rexstarbsv.simplysats.core.model.Seal
 import io.github.rexstarbsv.simplysats.core.sweep.LedgerSweepNetwork
 import io.github.rexstarbsv.simplysats.core.vm.SweepPhase
 import io.github.rexstarbsv.simplysats.core.vm.SweepViewModel
@@ -163,13 +159,7 @@ class RegtestSweepTest {
 
         // the sweep, through the view model, over the real endpoint
         val env = TestEnv(seeded = 1)
-        val book = object : AddressBook by env.backend {
-            override fun receiveAddress(walletId: String): AddressEntry {
-                val index = wallet.snapshot().receive.index
-                return AddressEntry(io.github.rexstarbsv.simplysats.core.model.Chain.RECEIVE, index.toInt(), wallet.address(0, index), ProofState.UNUSED, 0,
-                    Seal("address", "ab".repeat(32)), false)
-            }
-        }
+        val book = realBook(env, wallet, account.pubKey, account.xpub(), LedgerStore(files, io.github.rexstarbsv.simplysats.core.vault.DeviceSeal(SoftKeys())))
         val services = Services(env.backend, env.backend, env.backend, book, env.backend, env.backend, env.lock, env.services.words, env.seals,
             secrets = env.backend, clock = env.services.clock).also { it.sweepNet = LedgerSweepNetwork(Chain.REGTEST, service, engine) }
         val vm = SweepViewModel(services)

@@ -34,10 +34,10 @@ What has been checked mechanically:
   apostrophe or double quote, a lost protected term (BSV, sats, PayMail, BIP 39, BIP 38, xpub, XPUB, WIF, Tor, Sable,
   age, SHA-256, QR, SimplySats, SimplyCash, Inkan Checker, Print ID), a copied fixed string, and an incomplete set of plural forms.
 - Tests prove that the check really fails on those faults (`TranslationCheckTest`).
-- For each language, the 239 security texts listed in `docs/i18n/security-keys.txt` were translated back into English
+- For each language, the 269 security texts listed in `docs/i18n/security-keys.txt` were translated back into English
   and compared with the English source (section 6). A test (`BackTranslationDocsTest`) pins those tables.
-- Amounts, dates and the printed sheet follow the language, and tests pin that files, QR codes and links never depend on
-  it (`LocaleTest`).
+- Dates and the printed sheet follow the language. Amounts are written one way in every language (a point for the decimal, a
+  comma for thousands), and tests pin that, and that files, QR codes and links never depend on the language (`LocaleTest`).
 
 What has not been checked:
 
@@ -100,12 +100,12 @@ If you cannot find the key, say which screen the text is on and quote it.
 5. Run the repository's check: `./gradlew :core:checkTranslations`. The full `./gradlew check` also runs it.
 6. In the pull request, give the key, the old text, the new text and the reason, as in the issue block above.
 
-If you change one of the 239 security texts, the matching row in `docs/i18n/back-translations-<lang>.md` goes out of
+If you change one of the 269 security texts, the matching row in `docs/i18n/back-translations-<lang>.md` goes out of
 date. Say so in the pull request; the maintainers regenerate the table.
 
 ## 6. Back-translations
 
-`docs/i18n/back-translations-de.md`, `-es`, `-fr`, `-ja`, `-pt`, `-ru` and `-zh-CN` each hold a table for the 239
+`docs/i18n/back-translations-de.md`, `-es`, `-fr`, `-ja`, `-pt`, `-ru` and `-zh-CN` each hold a table for the 269
 security texts (those that warn about money, words, keys, the 25th word, cold levels, backups, sweeps, the network or
 erasing). Each row has the key, the English, a back-translation into English, and a verdict. The back-translation was
 written from the translated text alone, before the English was looked at again.

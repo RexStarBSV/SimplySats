@@ -83,4 +83,14 @@ abstract class Store<S>(initial: S) {
         }
         fire()
     }
+
+    /** Changes the state only if [test] holds for it, in one step under the lock; false when it did not (or the work is stale). Two calls cannot both pass the same test. */
+    protected fun updateIf(test: (S) -> Boolean, change: (S) -> S): Boolean {
+        synchronized(lock) {
+            if (stale || !test(current)) return false
+            current = change(current)
+        }
+        fire()
+        return true
+    }
 }

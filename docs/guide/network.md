@@ -3,6 +3,8 @@
 SimplySats talks to the network as little as it can, through Tor by default, and only after you agree. This page
 explains the network settings (More > Network) and what each server can learn.
 
+On the Network page, **Minimum independent sources**, **Your own servers** and **Add your own relay bridge** are each one row with its state under the name; tap **Show** to open it. A row opens by itself when it has a problem or something to answer.
+
 ## Offline at every start
 
 Every time SimplySats starts, it is **offline**: Tor is not started and nothing connects.
@@ -105,6 +107,48 @@ them; removing the app's data does.
   their own. A payment is never sent on a circuit that carried lookups.
 - **Your xpub is never sent** to anyone. Servers see script hashes of single addresses (a script hash is a fingerprint
   of an address; a server that indexes the chain can match it back to the address).
+
+## Block explorer, off by default
+
+A payment's details show its full transaction id with **Copy full ID**. The id goes to the clipboard marked private and
+comes off it again after about two minutes, like every copy in the app.
+
+**Open in explorer** appears only after you turn it on. Menu > **Block explorer**: type the address of the explorer you
+choose, for example `https://whatsonchain.com/tx/`. The app adds a `/` if one is missing and then the transaction id itself.
+You may also write `{txid}` once where the id goes, for example `https://explorer.example/tx/{txid}`. It must start with
+`https://`, or with `http://` for a `.onion` address; the app refuses other braces, a second `{txid}`, or a `{txid}` inside
+the site name. No explorer is built in, so the setting starts empty and off. Saving turns it on; **Turn
+off** turns it off again and keeps the address.
+
+What the explorer learns: which transaction you looked at, and that you are interested in it. Nothing contacts it unless
+you turned this on and tapped **Open in explorer** on that payment.
+
+Two more things the explorer can use. First, lookups in one Tor Browser session share that site's cookies and circuit, so
+the site can link several lookups to each other and to one person or wallet: choose **New Identity** in Tor Browser
+between lookups. Second, timing: a lookup soon after a payment suggests that you sent or received it.
+
+How Tor is guaranteed: the app's own Tor only carries the app's own traffic, so it cannot carry a page shown by another
+app. The link is therefore handed to Tor Browser (the Tor Project's app), named in the request, and to no other app. The
+phone's normal browser is never used, not even as a fallback. Before it hands over the link, SimplySats checks the signing certificate of the installed package: its SHA-256 must be the
+Tor Project's pinned value, and the package must have exactly one signer. If Tor Browser is not installed, will not start,
+or cannot be confirmed as the Tor Project's, nothing is opened; the address is shown with **Copy address** so you can open it
+yourself where you trust the route.
+
+The pinned certificate SHA-256 values (lower-case hex):
+
+- `org.torproject.torbrowser` (release): `20061f045e737c67375c17794cfedb436a03cec6bacb7cb9f96642205ca2cec8`
+- `org.torproject.torbrowser_alpha`: `15f760b41acbe4783e667102c9f67119be2af62fab07763f9d57f01e5e1074e1`
+
+How they were established (2026-12-20). Release: the Tor Browser 16.0.4 Android APKs (aarch64, x86_64) from
+dist.torproject.org/torbrowser/16.0.4/, each with a good signature (.asc) from the Tor Browser Developers signing key
+`EF6E286DDA85EA2A4BA7DE684E2C6E8793298290` (fingerprint as published on support.torproject.org/tbb/how-to-verify-signature/),
+then `apksigner verify --print-certs`; and, as a second source, the Guardian Project F-Droid repository: its index lists the
+same signer for 16.0.4 and 15.0.26, and its 15.0.26 APK (a different release) and the Tor Project's archive copy of it
+(signature good) both show this certificate. Alpha: the 17.0a2 APK from dist.torproject.org (signature good), checked with
+apksigner, and the signer the Guardian Project index lists for the alpha package. If the Tor Project ever changes its
+signing key, a proper rotation signed from the pinned key is accepted; a fresh key with no rotation proof is shown as not
+confirmed until the pin is updated in a release. The check is made just before the link is handed over; the small gap between
+the check and the start is accepted, since swapping the app in that instant is not practical.
 
 ## Check with a second source
 

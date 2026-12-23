@@ -18,8 +18,9 @@ The app starts offline every time. Only when you go online does it ask other par
 | A header source | That someone downloads block headers. |
 | A PayMail host, only when you pay a PayMail name | The name and the amount you ask it about, when you press Send, also if you then cancel; and then the payment. With the BEEF route it also receives the parent transaction and merkle proof of each coin spent. A host that offers only the basic destination is only asked where to pay: it receives the name in the web address, a placeholder sender handle and the time, nothing about the wallet and no amount, and it is not sent the payment. |
 | A relay bridge, only if you add one | The transactions you send through it. |
+| A block explorer, only if you set one and tap **Open in explorer** | The transaction id you look up, and that someone opened it. The app hands the link to Tor Browser, so the explorer does not see your network address. Off until you set an explorer. |
 
-When a PayMail domain's own address gives no PayMail document, the domain's DNS SRV record is looked up by DNS over HTTPS, only through Tor, never with the system's resolver. The first resolver asked is Cloudflare (`cloudflare-dns.com`), over https through Tor: it sees the domain name and the exit address of a Tor circuit, not your network address. Only if it cannot answer is Quad9 (`dns.quad9.net`) asked the same way, and it then sees the same. Nothing is cached or logged. With Tor off the lookup is not made.
+When a PayMail domain's own address gives no PayMail document, the domain's DNS SRV record is looked up by DNS over HTTPS, only through Tor, never with the system's resolver. The first resolver asked is Quad9 (`dns.quad9.net`), over https through Tor: it sees the domain name and the exit address of a Tor circuit, not your network address. Only if it cannot answer is Cloudflare (`cloudflare-dns.com`) asked the same way, and it then sees the same. Nothing is cached or logged. With Tor off the lookup is not made.
 
 A PayMail host on a private Tor address (onion) is reached only through Tor, never directly, and may serve plain http behind its hidden service: Tor already encrypts that link end to end.
 
@@ -41,7 +42,7 @@ erase a wallet or uninstall the app. Delete them yourself.
 ## What Android and others may record
 
 Android itself records that the app is installed and when it is used, and Google Play Protect may scan a sideloaded file.
-The clipboard may keep what you copy, and the keyboard app sees what you type. These are outside the app's control.
+What the app copies is marked private and is cleared from the clipboard after about two minutes, but another app or a clipboard history may have read it before then, and the keyboard app sees what you type. These are outside the app's control.
 
 More detail: [Network and privacy](docs/guide/network.md), [Lookups, spreading and circuits](docs/reference/lookups-and-privacy.md)
 and [Security model](docs/guide/security-model.md).

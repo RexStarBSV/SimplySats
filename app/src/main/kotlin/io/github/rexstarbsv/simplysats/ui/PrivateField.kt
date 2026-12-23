@@ -2,6 +2,7 @@
 
 package io.github.rexstarbsv.simplysats.ui
 
+import io.github.rexstarbsv.simplysats.app.ScreenGuard
 import android.annotation.SuppressLint
 import android.graphics.Typeface
 import android.graphics.drawable.GradientDrawable
@@ -70,6 +71,8 @@ fun PrivateField(
     focus: FieldFocus? = null,
     /** True only for the setup and restore word and 25th-word fields; every other private field reports the hide-wipe as empty text. */
     keepWhenHidden: Boolean = false,
+    /** Shown (not hidden) over up to four lines instead of one that scrolls sideways. */
+    wrap: Boolean = false,
 ) {
     val rules = FieldPolicy.rules(kind)
     val toggle = rules.hidden || hideable
@@ -157,12 +160,13 @@ fun PrivateField(
                     }
                 }.apply {
                     focus?.edit = this
-                    applyPrivateRules(rules, hidden = applied.hidden)
+                    applyPrivateRules(rules, hidden = applied.hidden, wrap = wrap)
                     typeface = if (mono) Typeface.MONOSPACE else Typeface.SANS_SERIF
                     textSize = 16f
                     val pad = (12 * density).toInt()
                     setPadding(pad, pad, pad, pad)
                     val focusHolder = focus
+                    val edit = this
                     if (toggle) {
                         setOnFocusChangeListener { _, focus ->
                             reveal.fieldFocusChanged(focus); shown = reveal.shown
@@ -188,6 +192,7 @@ fun PrivateField(
                             val now = s?.toString().orEmpty()
                             if (now != tag) {
                                 tag = now
+                                if (edit.hasFocus()) ScreenGuard.input()
                                 onChangeNow(now)
                             }
                         }
@@ -209,7 +214,7 @@ fun PrivateField(
                     applied.hidden = hidden
                     applied.kind = kind
                     val at = et.selectionStart
-                    et.applyPrivateRules(rules, hidden)
+                    et.applyPrivateRules(rules, hidden, wrap)
                     et.typeface = if (mono) Typeface.MONOSPACE else Typeface.SANS_SERIF
                     if (at >= 0) et.setSelection(at.coerceAtMost(et.text.length))
                 }
@@ -235,9 +240,10 @@ private class Applied(var hidden: Boolean, var kind: FieldKind)
  * dots and the letters; the private keyboard flags are the same either way.
  */
 @SuppressLint("InlinedApi")
-internal fun EditText.applyPrivateRules(rules: FieldRules, hidden: Boolean = rules.hidden) {
+internal fun EditText.applyPrivateRules(rules: FieldRules, hidden: Boolean = rules.hidden, wrap: Boolean = false) {
     setSingleLine(true)
-    inputType = when {
+    val flow = wrap && !hidden && !rules.digitsOnly
+    inputType = (when {
         rules.digitsOnly && hidden -> InputType.TYPE_CLASS_NUMBER or InputType.TYPE_NUMBER_VARIATION_PASSWORD
         rules.digitsOnly -> InputType.TYPE_CLASS_NUMBER
         // D4, settled on the test phones rather than from the code.
@@ -260,6 +266,15 @@ internal fun EditText.applyPrivateRules(rules: FieldRules, hidden: Boolean = rul
         rules.mayCompose && Build.VERSION.SDK_INT >= Build.VERSION_CODES.O ->
             InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_FLAG_NO_SUGGESTIONS
         else -> InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_VISIBLE_PASSWORD or InputType.TYPE_TEXT_FLAG_NO_SUGGESTIONS
+    }) or (if (flow) InputType.TYPE_TEXT_FLAG_MULTI_LINE else 0)
+    if (flow) {
+        setHorizontallyScrolling(false)
+        minLines = 2
+        maxLines = 4
+        filters = arrayOf(android.text.InputFilter { src, _, _, _, _, _ -> if (src.contains('\n')) src.toString().replace("\n", "") else null })
+    } else {
+        minLines = 1
+        filters = emptyArray()
     }
     var ime = EditorInfo.IME_ACTION_DONE or EditorInfo.IME_FLAG_NO_EXTRACT_UI
     if (rules.noPersonalizedLearning) ime = ime or EditorInfo.IME_FLAG_NO_PERSONALIZED_LEARNING

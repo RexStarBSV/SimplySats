@@ -50,6 +50,12 @@ interface Wipeable {
     fun wipe()
 }
 
+/** The phases of the backup file flow in which a file is being made, written or read back. */
+private val WORKING_PHASES = setOf(ExportPhase.WORKING, ExportPhase.WRITING, ExportPhase.CHECKING, ExportPhase.TOOL_WRITING)
+
+/** The file this export would make is over the size the reader accepts; nothing has been written. */
+private class FileTooLarge : Exception()
+
 enum class ExportPhase {
     PIN, SELECT, PASSWORD, PHRASE, PHRASE_CONFIRM, WORKING, LOCATION, CLOUD_WARNING, WRITING, CHECKING,
     TOOL_LOCATION, TOOL_CLOUD_WARNING, TOOL_WRITING, DONE, FAILED,
@@ -58,6 +64,10 @@ enum class ExportPhase {
 enum class ExportError {
     PIN_WRONG, THROTTLED, STORAGE, NOT_AVAILABLE, NONE_SELECTED, PASSWORD_WEAK, PASSWORD_MISMATCH, PHRASE_MISMATCH,
     NOT_ENOUGH_MEMORY, WRITE_FAILED, READBACK_FAILED, MISMATCH, EXPORT_FAILED,
+    /** More wallets ticked than one file holds ([BackupFormat.MAX_WALLETS]); said before the password is asked. */
+    TOO_MANY_WALLETS,
+    /** The made file would be over what the reader accepts ([Age.MAX_FILE_BYTES]); said before anything is written. */
+    FILE_TOO_LARGE,
 }
 
 /** What became of the optional decryption tool folder. */
@@ -87,6 +97,10 @@ data class ExportState(
     val tool: ToolOutcome? = null,
     /** Whether the mutable user data (address book, notes, frozen coins) has changed since the last backup, for the passive indicator. */
     val freshness: BackupFreshnessState? = null,
+    /** Wallets that cannot be opened now, so they are not among the candidates and not in the file. */
+    val unreadable: Int = 0,
+    /** Set when the file was made: it does not hold every wallet of the phone (some left unticked, or some that cannot be opened). */
+    val partial: Boolean = false,
 ) {
     /** The words sheet can be added only for a wallet that has words. */
     val wordsSheetPossible: Boolean get() = candidates.any { it.id in selected && it.kind == BackupKind.WORDS }
@@ -112,8 +126,12 @@ class BackupExportViewModel(
     private val frozen: FrozenCoinsStore = MemoryFrozenCoinsStore(),
     /** The last-backup marker, written when a file is checked, so the screen can say whether the mutable data changed since. */
     private val freshness: BackupFreshnessStore = MemoryBackupFreshnessStore(),
+    private val freshnessBackground: ((() -> Unit) -> Unit)? = null,
     private val encrypt: (plain: ByteArray, password: ByteArray) -> ByteArray = { p, w -> Age.encrypt(p, w) },
-) : Store<ExportState>(ExportState(paper = defaultPaper)), Wipeable {
+) : Store<ExportState>(ExportState(paper = defaultPaper)), Wipeable, Busy {
+    override val busy: Boolean get() = state.phase in WORKING_PHASES
+
+    private val freshGen = java.util.concurrent.atomic.AtomicInteger()
     private var collected: List<Collected> = emptyList()
     private var expected: List<Expected> = emptyList()
     private var expectedFiles: List<ExpectedAttachment> = emptyList()
@@ -130,8 +148,14 @@ class BackupExportViewModel(
     private var pendingStamp: Long = 0
 
     init {
-        state = state.copy(candidates = s.backupVault.candidates())
-        state = state.copy(freshness = computeFreshness())
+        state = state.copy(candidates = s.backupVault.candidates(), unreadable = s.wallets.damaged().size)
+        val look = {
+            val g = freshGen.get()
+            val f = s.wallets.batched { computeFreshness() }
+            // a look that was slow must not overwrite what a backup made in the meantime
+            update { if (freshGen.get() == g) it.copy(freshness = f) else it }
+        }
+        if (freshnessBackground == null) look() else freshnessBackground.invoke(look)
     }
 
     /** The wallet whose sync state carries the clock hint (chain-global, so any one does); null when there is none. */
@@ -206,6 +230,7 @@ class BackupExportViewModel(
     fun continueFromSelect() {
         if (state.phase != ExportPhase.SELECT) return
         if (state.selected.isEmpty()) return update { it.copy(error = ExportError.NONE_SELECTED) }
+        if (state.selected.size > BackupFormat.MAX_WALLETS) return update { it.copy(error = ExportError.TOO_MANY_WALLETS) }
         update { it.copy(phase = ExportPhase.PASSWORD, error = null, problem = null) }
     }
 
@@ -264,12 +289,14 @@ class BackupExportViewModel(
             // one flat list for the file: the union of the chosen wallets' frozen coins, deduped by outpoint. A wallet whose record
             // cannot be read adds none AND raises frozenUnread, so the backup is still made (the words are what matter) but the user
             // is told loudly that its freezes are not in this file, rather than losing them in silence.
-            val frozenCoins = chosen.flatMap { c ->
-                when (val f = try { frozen.load(c.id) } catch (e: Exception) { FrozenCoins.Unreadable }) {
-                    is FrozenCoins.Known -> f.coins
-                    FrozenCoins.Unreadable -> { frozenUnread = true; emptyList() }
-                }
-            }.distinctBy { it.txid to it.vout }
+            val frozenCoins = s.wallets.batched {
+                chosen.flatMap { c ->
+                    when (val f = try { frozen.load(c.id) } catch (e: Exception) { FrozenCoins.Unreadable }) {
+                        is FrozenCoins.Known -> f.coins
+                        FrozenCoins.Unreadable -> { frozenUnread = true; emptyList() }
+                    }
+                }.distinctBy { it.txid to it.vout }
+            }
             // The fingerprint of exactly what this file holds, so the indicator reads "up to date" right after a successful check.
             pendingBookHash = BackupFreshness.bookHash(book)
             pendingNotesHash = BackupFreshness.notesHash(notes)
@@ -278,6 +305,7 @@ class BackupExportViewModel(
             pendingStamp = s.clock()
             payload = BackupPayload(date, chosen.map { it.wallet }, files, addressBook = book, txNotes = notes, frozenCoins = frozenCoins)
             plain = BackupFormat.encode(payload)
+            if (!Age.fits(plain.size)) throw FileTooLarge()
             val made = encrypt(plain, pw)
             synchronized(lock) {
                 // a wipe that ran while scrypt was working has already zeroed everything: keep nothing
@@ -285,6 +313,8 @@ class BackupExportViewModel(
                 file = made
                 password = pw
             }
+        } catch (e: FileTooLarge) {
+            failure = ExportError.FILE_TOO_LARGE
         } catch (e: AgeException) {
             failure = ExportError.NOT_ENOUGH_MEMORY
         } catch (e: OutOfMemoryError) {
@@ -305,7 +335,7 @@ class BackupExportViewModel(
             expectedFiles = emptyList()
             update { it.copy(phase = ExportPhase.FAILED, error = failure) }
         } else {
-            update { it.copy(phase = ExportPhase.LOCATION, suggestedName = suggested(), error = null, frozenUnread = frozenUnread) }
+            update { it.copy(phase = ExportPhase.LOCATION, suggestedName = suggested(), error = null, frozenUnread = frozenUnread, partial = it.selected.size < it.candidates.size || it.unreadable > 0) }
         }
     }
 
@@ -357,7 +387,8 @@ class BackupExportViewModel(
         when (result) {
             VerifyResult.Ok -> {
                 recordBackup()
-                val fresh = computeFreshness()
+                freshGen.incrementAndGet()
+                val fresh = s.wallets.batched { computeFreshness() }
                 update { it.copy(phase = if (it.saveTool) ExportPhase.TOOL_LOCATION else ExportPhase.DONE, error = null, freshness = fresh) }
             }
             VerifyResult.Mismatch -> update { it.copy(phase = ExportPhase.FAILED, error = ExportError.MISMATCH) }
@@ -421,6 +452,16 @@ class BackupExportViewModel(
 
     /** Back to the start (cancel, or the screen goes). Everything held is zeroed. */
     fun reset() = wipe()
+
+    /**
+     * The screen was taken down. A turn of the phone is not leaving: the step, the chosen wallets and the other choices stay, and
+     * only what the screen itself typed is gone. Anything else wipes, as [reset] does. Returns whether it wiped.
+     */
+    fun screenGone(rotating: Boolean): Boolean {
+        if (rotating) return false
+        reset()
+        return true
+    }
 
     val lockKind get() = s.lock.kind
 }
@@ -496,7 +537,7 @@ class BackupOpenViewModel(
             // a wipe that ran during scrypt has already gone: the records decoded after it are zeroed, not kept
             val kept = synchronized(lock) { if (stale || !keepRecords) false else { payload = p; true } }
             if (!kept) { p.wipe(); if (stale) return@work }
-            update { it.copy(phase = OpenPhase.SHOWN, views = views, created = p.created, attachmentsDamaged = p.damagedAttachments, selected = views.filter { v -> v.restorable && v.onPhone == null }.map { v -> v.index }.toSet()) }
+            update { it.copy(phase = OpenPhase.SHOWN, views = views, created = p.created, attachmentsDamaged = p.damagedAttachments, selected = views.filter { v -> v.restorable && v.onPhone == null && !needsNewerAndroid(v) }.map { v -> v.index }.toSet()) }
         } catch (e: AgeException) {
             // a wrong password can be tried again; anything else is the file itself
             if (e.error == io.github.rexstarbsv.simplysats.core.backup.AgeError.WRONG_PASSPHRASE) {
@@ -514,10 +555,13 @@ class BackupOpenViewModel(
         }
     }
 
+    /** A wallet that comes with its words is level 1, which a phone before Android 11 cannot hold: it is shown and never ticked. */
+    fun needsNewerAndroid(v: BackupWalletView): Boolean = v.kind == BackupKind.WORDS && !s.wallets.mayHoldKeys()
+
     fun toggle(index: Int) {
         if (state.phase != OpenPhase.SHOWN) return
         val v = state.views.firstOrNull { it.index == index } ?: return
-        if (!v.restorable) return
+        if (!v.restorable || needsNewerAndroid(v)) return
         update { it.copy(selected = if (index in it.selected) it.selected - index else it.selected + index) }
     }
 

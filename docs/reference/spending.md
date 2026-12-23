@@ -197,7 +197,7 @@ connection, a 500, a JSON document without capabilities, or an untrusted certifi
   ordinary outcome for the domain's own address stands. A lookup that fails is `DNS_LOOKUP_FAILED`. When the resolver says there is no
   record (NXDOMAIN or no answer), the earlier outcome stands: `NOT_PAYMAIL`.
 - Resolvers (`DohSrvResolver.BUILT_IN`, one constant), tried in order, each with its own time (20 s) and size cap
-  (4096 bytes): `https://cloudflare-dns.com/dns-query`, then `https://dns.quad9.net/dns-query` (Cloudflare's onion resolver
+  (4096 bytes): `https://dns.quad9.net/dns-query`, then `https://cloudflare-dns.com/dns-query` (Cloudflare's onion resolver
   did not answer over Tor in a live check and is not listed). An RFC 8484 POST of `application/dns-message`; the answer must be 200 with that
   media type. An unreachable resolver, a late or oversized answer, a malformed one or SERVFAIL hands over to the next;
   NXDOMAIN or an empty NOERROR answer ends the lookup. The lookup rides a Tor credential of its own, not the payment's.

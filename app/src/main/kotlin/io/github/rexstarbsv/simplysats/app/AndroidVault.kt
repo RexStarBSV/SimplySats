@@ -34,6 +34,20 @@ class FileVaultFiles(private val root: File) : VaultFiles {
 
     override fun exists(path: String): Boolean = at(path).isFile
 
+    /** Absent only when the system itself says there is no such file or folder; any other failure of the look is not an answer. */
+    override fun provenAbsent(path: String): Boolean = try {
+        Os.stat(at(path).path)
+        false
+    } catch (e: ErrnoException) {
+        e.errno == OsConstants.ENOENT || e.errno == OsConstants.ENOTDIR
+    }
+
+    /** Every name that is not a proven folder: an entry whose look fails stays in the list, so a seed that cannot be looked at is never missing. Null when the folder cannot be listed. */
+    override fun allNames(dir: String): List<String>? {
+        val d = at(dir)
+        return d.list()?.filter { !File(d, it).isDirectory }?.sorted()
+    }
+
     /**
      * A temp file, synced, renamed over the old one, and then the folder synced too: without that, a power cut right after
      * the rename can bring the old file back (an old PIN that still works and a new one that does not).

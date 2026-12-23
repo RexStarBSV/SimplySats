@@ -10,7 +10,6 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -94,6 +93,7 @@ private fun PayeeRow(p: BackupPayee, onClick: () -> Unit) {
         }
         Text(
             p.value,
+            modifier = Modifier.copyOnLongPress(p.value, stringResource(if (p.kind == "address") R.string.copy_address_label else R.string.copy_paymail_label), CopyKind.ADDRESS, onClick),
             style = MaterialTheme.typography.bodyMedium,
             fontFamily = if (p.kind == "address") FontFamily.Monospace else FontFamily.Default,
             color = if (p.label.isEmpty()) MaterialTheme.colorScheme.onBackground else MaterialTheme.colorScheme.onSurfaceVariant,

@@ -107,7 +107,7 @@ object LivePayMailProof {
             if (i > 0) Thread.sleep(2_000)
             val name = PayMailName.parse("${alias()}@$h")!!
             say("HOST $h (alias hidden, 8-hex random)")
-            // SRV lookup alone, built-in resolvers (Cloudflare, then Quad9 on failure)
+            // SRV lookup alone, built-in resolvers (Quad9, then Cloudflare on failure)
             t.lines.clear()
             val srvResult = try {
                 "target=" + DohSrvResolver(t, SecureRandom()).lookup(h, TorGroups.tag("live-proof-srv\u0000$h")) { 60_000 }

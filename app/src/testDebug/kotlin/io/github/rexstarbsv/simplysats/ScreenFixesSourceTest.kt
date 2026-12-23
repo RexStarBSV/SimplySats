@@ -57,11 +57,11 @@ class ScreenFixesSourceTest {
 
     @Test
     fun theLongDialogsScrollAndTheEraseFieldComesFirst() {
-        assertTrue(text("HomeScreen.kt").substringAfter("private fun WalletPicker(").contains("verticalScroll(rememberScrollState())"))
-        assertTrue(text("DamagedWallets.kt").contains("verticalScroll(rememberScrollState())"))
-        assertTrue(text("Components.kt").substringAfter("fun <T> ChoiceDialog(").substringBefore("fun ListRow").contains("verticalScroll(rememberScrollState())"))
+        assertTrue(text("HomeScreen.kt").substringAfter("private fun WalletPicker(").contains("verticalScroll(rememberProbedScroll("))
+        assertTrue(text("DamagedWallets.kt").contains("verticalScroll(rememberProbedScroll("))
+        assertTrue(text("Components.kt").substringAfter("fun <T> ChoiceDialog(").substringBefore("fun ListRow").contains("verticalScroll(rememberProbedScroll("))
         val erase = text("UnreadableScreens.kt").substringAfter("AlertDialog(")
-        assertTrue(erase.contains("verticalScroll(rememberScrollState())"))
+        assertTrue(erase.contains("verticalScroll(rememberProbedScroll("))
         assertTrue(erase.indexOf("R.string.erase_phrase_label") < erase.indexOf("R.string.cannot_open_erase_lock"))
     }
 
@@ -125,11 +125,12 @@ class ScreenFixesSourceTest {
 
     @Test
     fun theNavigationBarIsNeverWhiteOnCream() {
-        assertFalse(res("values/themes.xml").contains("navigationBarColor\">@android:color/transparent"))
-        val v27 = res("values-v27/themes.xml")
-        assertTrue(v27.contains("windowLightNavigationBar\">true"))
-        assertTrue(v27.contains("navigationBarColor\">@color/window_ground"))
-        assertTrue(res("values-v31/themes.xml").contains("windowLightNavigationBar\">true"))
+        // the base themes are dark from the first frame, so no bar is drawn light over a dark window
+        for (f in listOf("values/themes.xml", "values-v27/themes.xml", "values-v31/themes.xml")) {
+            val t = res(f)
+            assertFalse(f, t.contains("windowLightNavigationBar\">true"))
+            assertFalse(f, t.contains("windowLightStatusBar\">true"))
+        }
     }
 
     @Test

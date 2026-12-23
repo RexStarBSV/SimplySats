@@ -29,8 +29,8 @@ class FeeShareReviewTest {
 
     @Test
     fun `the import review warns at a tenth of what is swept, and not under 546 satoshis`() {
-        assertEquals(10L, ImportState(provenSats = 10_000, feeSats = 1_000).feeSharePercent)
-        assertNull(ImportState(provenSats = 10_000, feeSats = 999).feeSharePercent)
-        assertNull(ImportState(provenSats = 500, feeSats = 400).feeSharePercent)
+        assertEquals(10L, ImportState(sweptSats = 10_000, feeSats = 1_000).feeSharePercent)
+        assertNull(ImportState(sweptSats = 10_000, feeSats = 999).feeSharePercent)
+        assertNull(ImportState(sweptSats = 500, feeSats = 400).feeSharePercent)
     }
 }

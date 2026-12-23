@@ -31,9 +31,9 @@ the original, and please report it. How to report a problem, or to propose a fix
 The BIP 39 words of a new wallet are always from the **English** word list, whatever the app's language. That keeps
 your backup readable by every wallet and tool, and avoids letters that look alike in different scripts.
 
-Restoring from words, spending from paper and the backup file use the English list. **Import from SimplyCash** also reads
+Restoring from words, spending from paper and the backup file use the English list. **Import from another wallet** also reads
 the other official BIP 39 lists SimplyCash could make (Chinese simplified and traditional, Czech, French, Italian,
-Japanese, Korean, Portuguese, Spanish); see [Import from SimplyCash](import-from-simplycash.md).
+Japanese, Korean, Portuguese, Spanish); see [Import from another wallet](import-from-another-wallet.md).
 
 The two words you type to confirm (`ERASE` and `PRINT SECRET`) are also the same in every language.
 
@@ -45,12 +45,13 @@ the PDF are in English, and the Print and Save as PDF screens say so in one line
 
 ## Numbers and dates
 
-Amounts are shown in BSV or sats (open the menu, then Unit). On screen, the grouping mark and the decimal sign of an
-amount, and the dates and times in History, follow the language you chose (for example 1.234,50000000 in German and
-1,234.50000000 in English). The paper sheet prints dates as year-month-day in every language.
+Amounts are shown in BSV or sats (open the menu, then Unit), and written one way in every language: a point for the
+decimal and a comma for thousands (1,234.50000000 in German as in English), the typed fiat rate included. Only the dates
+and times in History follow the language you chose. The paper sheet prints dates as year-month-day in every language.
 
-What you type is read the same way in every language. In the amount field type a **dot** as the decimal point and no
-thousands mark. Any comma is refused, with the line "Use a dot for decimals, for example 0.5. Do not use commas.", in
+What you type is read the same way in every language. In the amount field type a **point** as the decimal point. A comma is never a decimal point: it is a thousands mark, and is
+accepted only when the grouping is well formed (1,000 or 12,345,678.5). Any other comma (0,5, 1,5, 1,00,000) is refused,
+with the line "Use a point for decimals, for example 0.5. A comma can only group thousands, as in 1,000.", in
 every language and in every place an amount is typed (Send, including spending from paper, and Request amount), so a
-German 0,5 is never read as 5 BSV. Check the amount on the confirmation screen before you send. Amounts written into files, QR codes, payment links and sent to the network never
+0,5 is never read as 5 BSV. Check the amount on the confirmation screen before you send. Amounts written into files, QR codes, payment links and sent to the network never
 depend on the language.

@@ -4,6 +4,7 @@
 
     <application>
         <activity
+            android:windowSoftInputMode="adjustResize"
             android:name=".GalleryActivity"
             android:exported="true" />
 

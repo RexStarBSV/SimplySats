@@ -189,9 +189,10 @@ class StartupTimelineTest {
     @Test
     fun theResourcesCarryTheApprovedColours() {
         fun hex(v: Int) = "#%06x".format(v)
-        val light = res("values/colors.xml")
+        // Dark is the default from the first frame, so the base resources carry the dark set, as the night ones do
+        val base = res("values/colors.xml")
         val dark = res("values-night/colors.xml")
-        for ((text, set) in listOf(light to StartupColors.LIGHT, dark to StartupColors.DARK)) {
+        for ((text, set) in listOf(base to StartupColors.DARK, dark to StartupColors.DARK)) {
             assertTrue(text.contains("name=\"splash_tile\">${hex(set.tile)}<"), "tile ${hex(set.tile)}")
             assertTrue(text.contains("name=\"splash_ink\">${hex(set.ink)}<"), "ink ${hex(set.ink)}")
             assertTrue(text.contains("name=\"splash_ground\">${hex(set.ground)}<"), "ground ${hex(set.ground)}")

@@ -159,6 +159,7 @@ class PrintViewModel(
 
     /** The job ended (printed, cancelled or failed). The secrets are dropped; the reminder to destroy test prints shows in DONE. */
     fun finished() {
+        io.github.rexstarbsv.simplysats.core.print.QrFalseFinder.clear()
         held?.wipe()
         held = null
         secretStamp = null
@@ -168,6 +169,7 @@ class PrintViewModel(
 
     /** The app locked while a secret print was open: nothing is held, but the reminder to destroy the test prints still shows. */
     fun showReminder() {
+        io.github.rexstarbsv.simplysats.core.print.QrFalseFinder.clear()
         held?.wipe()
         held = null
         secretStamp = null
@@ -180,6 +182,7 @@ class PrintViewModel(
 
     fun reset() {
         resets++
+        io.github.rexstarbsv.simplysats.core.print.QrFalseFinder.clear()
         held?.wipe()
         held = null
         secretStamp = null
@@ -189,17 +192,26 @@ class PrintViewModel(
 
     private fun fail(e: PrintError) = update { it.copy(error = e) }
 
+    private fun waitingFor(id: String) = s.addresses.gap(id).let { it.waiting || it.scanWait }
+
+    /** The receive card is missing because the restore check of this wallet has not completed (not because of a sweep). */
+    val receiveScanHeld: Boolean get() = s.addresses.gap(wallet.id).scanWait
+
+    /** No receive address is given out now, so the sheet is made without its receive card: the screen says why. */
+    val receiveWaiting: Boolean get() = waitingFor(wallet.id) && s.addresses.receiveAddress(wallet.id) == null
+
     private fun sheetInput(w: WalletInfo = wallet): SheetInput? {
-        val receive = s.addresses.receiveAddress(w.id) ?: return null
+        val receive = s.addresses.receiveAddress(w.id)
+        if (receive == null && !waitingFor(w.id)) return null
         return SheetInput(
             walletName = w.title,
             wordCount = w.wordCount,
             passphraseUsed = w.hasPassphrase,
             created = w.createdMillis?.let { date(it) },
             xpub = s.addresses.xpub(w.id),
-            receiveAddress = receive.address,
+            receiveAddress = receive?.address,
             walletSeal = w.seal,
-            addressSeal = receive.seal,
+            addressSeal = receive?.seal,
         )
     }
 

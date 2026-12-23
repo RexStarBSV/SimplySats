@@ -28,7 +28,7 @@ class HomeStringsTest {
         assertEquals("Not cold. Anyone who takes over this phone can spend.", line(HonestLine.NOT_COLD))
         assertEquals("This phone cannot spend. To spend you type your words.", line(HonestLine.TYPE_WORDS))
         assertEquals(
-            "Spends are signed on your offline device. An old phone in flight mode is not a hardware wallet.",
+            "Spends are signed on your offline device. A phone kept offline keeps your words away from the internet, but it has no secure chip like a dedicated hardware wallet.",
             line(HonestLine.SIGNER),
         )
         assertEquals("This phone cannot spend.", line(HonestLine.WATCH_ONLY))

@@ -77,14 +77,14 @@ class DohSrvResolver(
         const val DNS_MESSAGE = "application/dns-message"
 
         /**
-         * The built-in resolvers, in the order they are asked, all over Tor with https and the platform's trust: Cloudflare's,
-         * then Quad9's. The first sees every name looked up and the exit address of a Tor circuit, not the phone's; the second
+         * The built-in resolvers, in the order they are asked, all over Tor with https and the platform's trust: Quad9's,
+         * then Cloudflare's. The first sees every name looked up and the exit address of a Tor circuit, not the phone's; the second
          * sees a name only when the first could not answer. Cloudflare's onion resolver did not answer over Tor in a live
          * check, so it is not listed.
          */
         val BUILT_IN: List<DohResolver> = listOf(
-            DohResolver("https://cloudflare-dns.com"),
             DohResolver("https://dns.quad9.net"),
+            DohResolver("https://cloudflare-dns.com"),
         )
     }
 }
