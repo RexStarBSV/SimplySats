@@ -106,6 +106,31 @@ class AppSessionTest {
     }
 
     @Test
+    fun theScreenGoingOffLocksEvenWithThePickerOrAPrintDialogOpen() {
+        for (secret in listOf(null, false, true)) {
+            val lock = FakeAppLock()
+            lock.setSecret(LockKind.PASSWORD, "a long enough password")
+            val s = session(lock)
+            assertTrue(lock.verify("a long enough password") == io.github.rexstarbsv.simplysats.core.data.UnlockResult.Ok)
+            s.nav.replaceAll(Route.Unlock)
+            var wiped = 0
+            s.scoped(Route.BackupFile, "x") { object : io.github.rexstarbsv.simplysats.core.vm.Wipeable { override fun wipe() { wiped++ } } }
+            if (secret == null) s.picker.begin() else s.printJob.begin(secret)
+            s.onBackground()
+            assertTrue("the dialog on top is not leaving", lock.isUnlocked)
+            s.onScreenOff()
+            assertTrue("the phone went dark", !lock.isUnlocked)
+            assertEquals(1, wiped)
+            assertTrue(!s.picker.holding() && !s.printJob.holding())
+            assertEquals("a secret print still owes its reminder", secret == true, s.printReminderDue)
+            // the dialog's late answer changes nothing
+            s.printJob.finish(); s.picker.end()
+            s.onForeground()
+            assertTrue(!lock.isUnlocked)
+        }
+    }
+
+    @Test
     fun theBackupFileScreensZeroTheirRecordsInTheBackground() {
         val s = session()
         var wiped = 0

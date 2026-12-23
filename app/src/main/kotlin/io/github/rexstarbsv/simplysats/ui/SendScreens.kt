@@ -215,8 +215,7 @@ fun SendScreen(vm: SendViewModel, walletId: String, onHistory: () -> Unit, onNew
             SendPhase.DONE -> SendDone(st, walletId, onHistory, onNewWallet)
             else -> {
                 AppField(
-                    st.input, { vm.setInput(it) }, stringResource(R.string.send_address_label), mono = true,
-                    keyboard = KeyboardType.Email, autoCorrect = false,
+                    st.input, { vm.setInput(it) }, stringResource(R.string.send_address_label), mono = true, kind = FieldKind.ADDRESS,
                     trailing = { QuietButton(stringResource(R.string.paste), { clipboard.getText()?.text?.let { vm.setInput(it) } }) },
                 )
                 Muted(stringResource(R.string.send_address_hint))
@@ -365,9 +364,9 @@ fun SendScreen(vm: SendViewModel, walletId: String, onHistory: () -> Unit, onNew
             title = { Text(stringResource(R.string.unlock_title)) },
             text = {
                 DialogColumn {
-                    AppField(st.password, { vm.setPassword(it) }, stringResource(R.string.pin_or_password), password = true)
+                    AppField(st.password, { vm.setPassword(it) }, stringResource(R.string.pin_or_password), password = true, keepWhenHidden = true)
                     if (vm.needsPassphrase) {
-                        AppField(st.passphrase, { vm.setPassphrase(it) }, stringResource(R.string.passphrase), password = true, kind = FieldKind.PASSPHRASE)
+                        AppField(st.passphrase, { vm.setPassphrase(it) }, stringResource(R.string.passphrase), password = true, kind = FieldKind.PASSPHRASE, keepWhenHidden = true)
                     }
                     ErrorText(sendErrorText(st))
                     if (st.working) {

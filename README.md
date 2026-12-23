@@ -1,7 +1,7 @@
 # <img src="docs/icon.png" width="36" alt=""> SimplySats
 
-> **Beta.** SimplySats 0.1.0-rc4 is a release candidate for testing. Use small amounts only, keep your recovery words on
-> paper, and try a restore before you trust it with more. [Release notes](docs/release-notes/0.1.0-rc4.md).
+> **Beta.** SimplySats 0.1.0-rc5 is a release candidate for testing. Use small amounts only, keep your recovery words on
+> paper, and try a restore before you trust it with more. [Release notes](docs/release-notes/0.1.0-rc5.md).
 >
 > **Already running an earlier version? Install the new APK OVER the old app and tap Update. Do NOT uninstall it first,
 > and do NOT clear its data: either one erases every wallet on the phone, and only your recovery words bring them back.**
@@ -357,7 +357,7 @@ and sends nothing) the fingerprint library's biometric permissions and `io.githu
 
 A step-by-step guide for non-technical readers: [Installing SimplySats](docs/guide/install.md). When a new beta arrives: [Updating and migrating](docs/guide/updating.md).
 
-Release notes for the current candidate: [0.1.0-rc4](docs/release-notes/0.1.0-rc4.md).
+Release notes for the current candidate: [0.1.0-rc5](docs/release-notes/0.1.0-rc5.md).
 
 ### Latest release
 
@@ -446,7 +446,7 @@ shows what it found, and sweeps the BSV into your SimplySats wallet, by default 
 
 ## Screens
 
-Pictures are from the 0.1.0-rc4 app on an emulator with a Pixel 6 profile (1080 by 2400 pixels), in dark mode, with sample data. The app also has a light theme. Three of them show the printed paper pages (the backup sheet and the two cards).
+Pictures are from the 0.1.0-rc4 and 0.1.0-rc5 apps on an emulator with a Pixel 6 profile (1080 by 2400 pixels), in dark mode, with sample data. The app also has a light theme. Three of them show the printed paper pages (the backup sheet and the two cards).
 
 <table>
 <tr><td valign="top" width="33%"><img src="docs/screens/01-home.png" width="220" alt="Home"><br><b>Home</b><br>The proven balance, the amount that is reported but not yet proven, and your receive address as a QR code. The seal under the code lets you compare the address with the one on paper. Press and hold to scan.</td><td valign="top" width="33%"><img src="docs/screens/02-set-up.png" width="220" alt="Set up a wallet"><br><b>Set up a wallet</b><br>Five ways to begin: a new wallet, restore from words, import from another wallet, restore from a backup file, or watch a wallet from its public key. Nothing can receive money until the backup is proven.</td><td valign="top" width="33%"><img src="docs/screens/03-your-words.png" width="220" alt="Your words"><br><b>Your words</b><br>The 24 words of a new wallet are shown once, with the path line and a seal. You write them on paper. On a real phone this screen blocks screenshots; this picture uses sample words.</td></tr>

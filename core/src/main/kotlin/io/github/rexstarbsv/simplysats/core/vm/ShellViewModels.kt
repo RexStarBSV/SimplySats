@@ -189,6 +189,8 @@ data class LockScreenState(
      */
     val mustChange: Boolean = false,
     val changeError: SetupError? = null,
+    /** The new PIN or password is being set: a second press does nothing until this ends. */
+    val changing: Boolean = false,
     /** The secret was accepted and the wallets are being opened: no further secret is taken until this ends. */
     val opening: Boolean = false,
 )
@@ -249,11 +251,14 @@ class LockScreenViewModel(
      * usual under the new secret; the old one stops working. Nothing else is touched.
      */
     fun submitChange(kind: LockKind, new: String, confirm: String) {
+        if (state.changing) return
         val old = pendingOld ?: return
         val started = generation.get()
         LockRules.check(kind, new)?.let { return update { st -> st.copy(changeError = it.toSetupError()) } }
         if (new != confirm) return update { it.copy(changeError = SetupError.PASSWORD_MISMATCH) }
-        when (val r = s.lock.change(old, kind, new)) {
+        update { it.copy(changing = true, changeError = null) }
+        val r = try { s.lock.change(old, kind, new) } finally { update { it.copy(changing = false) } }
+        when (r) {
             is VaultOutcome.Done -> {
                 pendingOld = null
                 val mine = s.lock.acceptances

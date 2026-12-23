@@ -141,7 +141,8 @@ able to spend everything).
   The app never saves the words sheet as an ordinary PDF; the only file that can carry it is the encrypted backup file,
   and only if you tick it there. Every PDF the app does save carries no metadata: no date, no device, no name or other
   identifying information.
-- The sheet is dropped from memory when the print dialog closes. Destroy any test print.
+- The sheet is dropped from memory when the print dialog closes, and when the screen goes off while it is open: the app
+  locks and the print has to be started again. Destroy any test print.
 
 ## The encrypted backup file
 

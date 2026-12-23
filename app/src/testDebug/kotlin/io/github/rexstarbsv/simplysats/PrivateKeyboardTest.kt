@@ -72,7 +72,7 @@ class PrivateKeyboardTest {
     fun theAppFieldSendsEverySecretKindToThePrivateField() {
         val components = File(ui, "Components.kt").readText()
         assertTrue(components.contains("if (fieldKind.privateKeyboard)"))
-        assertTrue(components.contains("PrivateField(value, onChange, label, modifier, fieldKind, mono, error, readOnly, hideable, focus, keepWhenHidden, wrap)"))
+        assertTrue(components.contains("PrivateField(value, onChange, label, modifier, fieldKind, mono, error, readOnly, hideable, focus, keepWhenHidden, wrap, trailing)"))
         assertTrue(components.contains("if (numeric) FieldKind.PIN else if (password) FieldKind.PASSWORD else FieldKind.TEXT"))
     }
 
@@ -90,8 +90,8 @@ class PrivateKeyboardTest {
     @Test
     fun everyAppFieldIsEitherAPublicFieldOrAPrivateKind() {
         val publicLabels = listOf(
-            "R.string.watch_xpub", "R.string.search", "R.string.wallet_name", "R.string.erase_phrase_label",
-            "R.string.send_address_label", "R.string.amount_in", "R.string.import_path",
+            "R.string.search", "R.string.wallet_name", "R.string.erase_phrase_label",
+            "R.string.amount_in", "R.string.import_path",
             "R.string.enrol_label", "R.string.fiat_code_label", "R.string.fiat_unit_name_label", "R.string.fiat_rate_label",
             "R.string.address_book_name", "R.string.address_book_note_field", "R.string.history_note_field", "R.string.explorer_template_field",
         )
@@ -112,7 +112,8 @@ class PrivateKeyboardTest {
     fun theBridgeAndServerFieldsUseTheAddressKeyboardThatLearnsAndSuggestsNothing() {
         val servers = File(ui, "ServersScreens.kt").readText()
         val bridge = File(ui, "BridgeScreens.kt").readText()
-        for ((text, label) in listOf(bridge to "R.string.bridge_field", servers to "R.string.servers_address", servers to "R.string.servers_pin")) {
+        for ((text, label) in listOf(bridge to "R.string.bridge_field", servers to "R.string.servers_address", servers to "R.string.servers_pin",
+            File(ui, "SetupScreens.kt").readText() to "R.string.watch_xpub", File(ui, "SendScreens.kt").readText() to "R.string.send_address_label")) {
             val call = calls(text).single { it.contains(label) }
             assertTrue("$label is not on the address keyboard: $call", call.contains("kind = FieldKind.ADDRESS"))
         }

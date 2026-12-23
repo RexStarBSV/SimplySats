@@ -155,7 +155,7 @@ if __name__ == "__main__":
     ap.add_argument("--png")
     ap.add_argument("--only", nargs="*")
     ap.add_argument("--source")
-    ap.add_argument("--version", default="0.1.0-rc4")
+    ap.add_argument("--version", default="0.1.0-rc5")
     ap.add_argument("--device", default=None)
     a = ap.parse_args()
     if a.cmd == "capture":

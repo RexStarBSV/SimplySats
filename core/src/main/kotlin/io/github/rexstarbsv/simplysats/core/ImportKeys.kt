@@ -140,7 +140,8 @@ object ImportKeys {
 
     /** Words of one list the app knows, the test Electrum's own phrases pass: a typo never reads as an Electrum phrase by luck. */
     private fun knownWords(text: String): Boolean {
-        val words = SeedOrigin.electrumNormalize(text).split(' ').filter { it.isNotEmpty() }
+        // split first: Electrum's own normalisation joins East Asian words into one
+        val words = Bip39.normalizeWords(text)
         if (words.isEmpty()) return false
         return words.all { Bip39Wordlist.isWord(it) } || SeedOrigin.languageOf(words) != null
     }

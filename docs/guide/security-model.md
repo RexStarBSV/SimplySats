@@ -69,7 +69,7 @@ wait doubles with each further wrong try, up to 5 minutes.
 
 ## When the app locks itself
 
-The app locks when you leave it, when the screen goes off, and when it sits in front, unlocked, without a touch or a key press for the idle time. The idle time is 5 minutes unless you change it: menu > Auto-lock, with 1, 2, 5, 10 or 15 minutes. There is no "never". The timer restarts on every real touch or key press, in any screen, dialog or menu. What the screen draws does not count: a QR code that keeps moving on a screen, or a camera that keeps scanning, does not keep the app open.
+The app locks when you leave it, when the screen goes off (also while the system file picker or print dialog is open), and when it sits in front, unlocked, without a touch or a key press for the idle time. The idle time is 5 minutes unless you change it: menu > Auto-lock, with 1, 2, 5, 10 or 15 minutes. There is no "never". The timer restarts on every real touch or key press, in any screen, dialog or menu. What the screen draws does not count: a QR code that keeps moving on a screen, or a camera that keeps scanning, does not keep the app open.
 
 The idle lock is the same lock as leaving the app: every screen is cleared, anything held in memory for spending is wiped, and work that was still running cannot reopen the app.
 

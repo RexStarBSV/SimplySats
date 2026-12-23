@@ -78,19 +78,18 @@ fun SweepScreen(vm: SweepViewModel, unit: AmountUnit, onBack: () -> Unit, onDone
         scan = { scanning = true }, done = onDone, canSweep = vm.canSweep, setMode = vm::setMode,
     )
     ScreenScaffold(stringResource(R.string.more_sweep), onBack) { SweepBody(st, unit, actions) }
-    if (st.phase == SweepPhase.PASSPHRASE) PassphraseDialog(actions, st.error == SweepError.WRONG_PASSPHRASE) { vm.setKey(st.key) }
+    if (st.phase == SweepPhase.PASSPHRASE) PassphraseDialog(actions, st.passphrase, st.error == SweepError.WRONG_PASSPHRASE) { vm.setKey(st.key) }
 }
 
 @Composable
-fun PassphraseDialog(a: SweepActions, wrong: Boolean, onCancel: () -> Unit) {
-    var pass by remember { mutableStateOf("") }
+fun PassphraseDialog(a: SweepActions, pass: String, wrong: Boolean, onCancel: () -> Unit) {
     AlertDialog(
         onDismissRequest = { },
         title = { Text(stringResource(R.string.sweep_passphrase_title)) },
         text = {
             val passFocus = rememberFieldFocus(true)
             DialogColumn(0.dp) {
-                AppField(pass, { pass = it; a.setPassphrase(it) }, stringResource(R.string.passphrase), password = true, kind = FieldKind.PASSPHRASE, focus = passFocus,
+                AppField(pass, a.setPassphrase, stringResource(R.string.passphrase), password = true, kind = FieldKind.PASSPHRASE, focus = passFocus, keepWhenHidden = true,
                     error = if (wrong) stringResource(R.string.error_sweep_passphrase) else null)
             }
         },
@@ -153,7 +152,7 @@ fun SweepBody(st: SweepState, unit: AmountUnit, a: SweepActions) {
         }
         SweepPhase.INPUT, SweepPhase.PASSPHRASE -> {
             Body(stringResource(R.string.sweep_intro))
-            AppField(st.key, a.setKey, stringResource(R.string.sweep_key), mono = true, kind = FieldKind.SECRET_KEY, wrap = true)
+            AppField(st.key, a.setKey, stringResource(R.string.sweep_key), mono = true, kind = FieldKind.SECRET_KEY, wrap = true, keepWhenHidden = true)
             QuietButton(stringResource(R.string.sweep_scan), a.scan)
             ErrorText(sweepErrorText(st.error, st, unit))
             if (st.error == SweepError.NOTHING_FOUND || st.error == SweepError.ONLY_REPORTED) LeftList(st.left, unit)
@@ -342,7 +341,7 @@ fun ImportBody(st: ImportState, unit: AmountUnit, a: ImportActions, offline: Boo
         ImportPhase.INPUT -> {
             WarningCard(stringResource(R.string.import_new_words_notice))
             Body(stringResource(R.string.import_intro))
-            AppField(st.box, a.setBox, stringResource(R.string.import_box), mono = true, kind = FieldKind.WORD, wrap = true)
+            AppField(st.box, a.setBox, stringResource(R.string.import_box), mono = true, kind = FieldKind.WORD, wrap = true, keepWhenHidden = true)
             AppField(st.pathField, a.setPath, stringResource(R.string.import_path), mono = true)
             FoldSection(stringResource(R.string.import_preset_one), st.pathField.ifBlank { stringResource(R.string.import_preset_all) }, startOpen = st.pathField.isNotBlank()) {
                 Muted(stringResource(R.string.import_preset_title))
@@ -350,7 +349,7 @@ fun ImportBody(st: ImportState, unit: AmountUnit, a: ImportActions, offline: Boo
                 QuietButton(stringResource(R.string.import_preset_0), { a.setPath("m/44'/0'/0'") }, Modifier.fillMaxWidth())
                 QuietButton(stringResource(R.string.import_preset_236), { a.setPath("m/44'/236'/0'") }, Modifier.fillMaxWidth())
             }
-            AppField(st.passphraseField, a.setPassphrase, stringResource(R.string.import_passphrase), kind = FieldKind.PASSPHRASE)
+            AppField(st.passphraseField, a.setPassphrase, stringResource(R.string.import_passphrase), kind = FieldKind.PASSPHRASE, keepWhenHidden = true)
             ErrorText(st.refused?.let { importRefusedText(it) })
             ErrorText(importErrorText(st, unit))
             PinnedBottom { AppButton(stringResource(R.string.import_read), a.read, Modifier.fillMaxWidth(), st.box.isNotBlank()) }

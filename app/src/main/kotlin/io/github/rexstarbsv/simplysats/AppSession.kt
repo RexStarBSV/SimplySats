@@ -203,6 +203,16 @@ class AppSession(
     }
 
     /**
+     * The phone's screen went off. The picker and print guards only say that another app's window on top is not leaving;
+     * a phone that goes dark is, so they end here and the app locks.
+     */
+    fun onScreenOff() {
+        picker.end()
+        printJob.cut()
+        onBackground()
+    }
+
+    /**
      * The app left the screen: let go of anything shown or typed, words included, in every state (also on a first run,
      * where no lock exists yet and the first wallet's words may be on screen), then lock the screen when a lock is set.
      */

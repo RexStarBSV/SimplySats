@@ -88,4 +88,30 @@ class PrintGuardTest {
         assertTrue(g.holding())
         assertFalse(g.tryStart(secret = true) { false })
     }
+
+    @Test
+    fun theScreenGoingOffEndsTheGuardAndASecretPrintKeepsItsReminder() {
+        val g = PrintGuard { 0L }
+        g.cut()
+        assertFalse(g.takeReminder())
+        g.begin(secret = false); g.cut()
+        assertFalse(g.holding()); assertFalse(g.takeReminder())
+        g.begin(secret = true); g.cut()
+        assertFalse(g.holding()); assertFalse(g.expired()); assertTrue(g.takeReminder())
+    }
+
+    @Test
+    fun theSecretPageIsLetGoWhenTheAppLocksUnderTheDialogAndOnlyThen() {
+        val t = longArrayOf(0L)
+        val g = PrintGuard { t[0] }
+        var dropped = 0
+        g.begin(secret = true); g.onLock { dropped++ }; g.cut()
+        assertTrue(dropped == 1)
+        g.cut()
+        assertTrue(dropped == 1)
+        g.begin(secret = true); g.onLock { dropped++ }; t[0] = PrintGuard.MAX_MS; g.expire()
+        assertTrue(dropped == 2)
+        g.begin(secret = true); g.onLock { dropped++ }; g.finish(); g.cut()
+        assertTrue(dropped == 2)
+    }
 }

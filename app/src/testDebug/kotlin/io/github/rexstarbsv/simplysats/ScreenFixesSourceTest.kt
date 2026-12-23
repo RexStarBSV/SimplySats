@@ -50,8 +50,8 @@ class ScreenFixesSourceTest {
     @Test
     fun theRecipientFieldNeverAutoCorrects() {
         val call = text("SendScreens.kt").substringAfter("R.string.send_address_label").substringBefore("Muted(")
-        assertTrue(call.contains("autoCorrect = false"))
-        assertTrue(call.contains("KeyboardType.Email"))
+        assertTrue("the private field neither corrects nor suggests", call.contains("kind = FieldKind.ADDRESS"))
+        assertTrue(io.github.rexstarbsv.simplysats.core.model.FieldPolicy.rules(io.github.rexstarbsv.simplysats.core.model.FieldKind.ADDRESS).noSuggestions)
         assertTrue(text("Components.kt").contains("KeyboardOptions(keyboardType = keyboard, autoCorrect = autoCorrect)"))
     }
 

@@ -1,13 +1,13 @@
-version: 0.1.0-rc4
+version: 0.1.0-rc5
 source: f6ffb65c7ebc997807ae9c4848fe8b459d2757db
-checked: 86b128d962770682812fce90fef8c44444a51f87 (every panel compared with the changes since source; no pictured screen changed, none retaken)
+checked: 8267aee50170b580f69334ff5f0d6ecc95dbd15a (all 29 retaken and compared with the committed ones; only the panels that changed were replaced: 02, 06, 15, 16, 29, source of those five is this commit)
 device: Android emulator Shot34 (Pixel 6 profile, API 34, 1080x2400, 420 dpi), debug build gallery, dark theme, English, status-bar clock fixed at 12:00 by demo mode, sample data only, level 3 off for the setup chooser as in a release build
 155dc7b23f4138636ac7184444d1472ade455557abad78ddfc6b3e32245143c4  01-home.png
-876566413141bd85386b06545a8c3ba6f1681822494b08cccc32a1fcad211252  02-set-up.png
+191530dbd933d94f528165bca84def0156d768404ae69d8a6240bfa7f605e3b5  02-set-up.png
 118dc86508c516324967c02135f4f63e25d8e7a4d2697008897aae831948e1ed  03-your-words.png
 aff73dae5ac2532dae8e02e95af95710c319913d7c88ada3895ba659769d50e8  04-prove-the-backup.png
 9efad24ed21fda568302b3e678e668699ba2b470c630bf452a09650b5d489379  05-request-an-amount.png
-67168d6c3ac057aa91d616b74e39116852636ce16e9f4f845a01d5815d147973  06-check-this-payment.png
+52c88ca8c31fc201ea71c9fc1976c9f04f0b8302643678d59957caa0e45c7f53  06-check-this-payment.png
 e4457af5971e9ac658d4c10dbe35e07c4a0fe7fa1b058956e5660cbd2c6be077  07-history.png
 ca1972855bdb15608e281738b8ce99eb77112ff85419020c18d1cacde71f3386  08-network.png
 761b2fbbb1d68f0e86fb8e53eb5671f9965eae274811b65cddc52db34fbf227c  09-sweep.png
@@ -16,8 +16,8 @@ ca1972855bdb15608e281738b8ce99eb77112ff85419020c18d1cacde71f3386  08-network.png
 23305729c6b62ac7d83d6fb2c7d7deb78e862cb6ce6efa92e670b3302f2d5e31  12-print-backup-sheet.png
 dc325b9305a020d267583479f6e8a837d393dd165d3a18ec041ab4e9da627af6  13-backup-file.png
 3f4adf34f9fe689f62ec69b3c1ec216f04eed9dbccca247ed12253a453f07fad  14-change-cold-level.png
-93dd8fe8f46363fd620818e252986f66120dfb5f3ff3c1578239b94ac1e6b998  15-unlock.png
-eae26622f7543f2ac58b82b3d363566268a62e21318c89be4ce1597a9c52917a  16-about.png
+74f61fec45090d9f09073abbd3ab1226751082a7ceeb8b257701b31dbab9db5e  15-unlock.png
+3a5353e16ab85ce0ea9c694e5939bb4af5849921c24f1c4532384caf39263caa  16-about.png
 1be4efa0b9ff72c6d88b4af3a43450bef0ca8e38ab8e3b1e9a5547237b8add9f  17-inkan-checker.png
 e2257ea93d712cf6b291e02080c22c890d2b52222289cbcdbb9d2d8bb17ad3dd  18-paper-backup-sheet.png
 4a78e7ea2c1cd0f3e058965af8291cba2a167cd5e8504c4092836cdd711aa468  19-paper-watch-card.png
@@ -30,4 +30,4 @@ e31c063e3ff3dc3255f595dd89493cc238b076138a0326e9175b0a4185cb59cf  25-sweep-keep-
 ad428af5aea89a36db1b04a953859b1792f27cc24ae3f89a7390dd6d0681e4df  26-sweep-partly-sent.png
 83cf389181434ad5db7a0be9c1db7491a7862ee702c5f9a977efe3af470572ec  27-home-waiting-for-sweep.png
 f63d2c16bc9dda433b4123ffad17bcc01eedfbb47da4c5ee5f3dc1efa76a9aaa  28-history-automatic-notes.png
-c3439d5db2cb7d8d71161a624c820d513b0146d02358f76e4f4fab9e00ae28ef  29-send-my-wallets.png
+e0df1b20a49b73e5a0fc134f4cac60930e1fb8e4bece64eaa3fb7b2b0952615f  29-send-my-wallets.png

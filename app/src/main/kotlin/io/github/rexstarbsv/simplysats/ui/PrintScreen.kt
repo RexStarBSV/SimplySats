@@ -95,6 +95,7 @@ fun PrintScreen(vm: PrintViewModel, printJob: PrintGuard, onBack: () -> Unit,
                             val typed = password
                             val word = passphrase
                             password = ""
+                            passphrase = ""
                             offMain { vm.unlock(typed, word) }
                         },
                         Modifier.fillMaxWidth(), password.isNotEmpty(),
@@ -113,9 +114,10 @@ fun PrintScreen(vm: PrintViewModel, printJob: PrintGuard, onBack: () -> Unit,
                             // document the view model no longer holds.
                             printJob.tryStart(secret = true, onFail = { vm.reset() }) {
                                 if (!vm.startPrinting()) return@tryStart false
-                                startPrint(context, jobSecret, { paper -> vm.secretDocument(paper) }) {
+                                val sheet = startPrint(context, jobSecret, { paper -> vm.secretDocument(paper) }) {
                                     printJob.finish(); vm.finished()
                                 }
+                                printJob.onLock(sheet::drop)
                                 true
                             }
                         },

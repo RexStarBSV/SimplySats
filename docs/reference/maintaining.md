@@ -18,7 +18,8 @@ The upgrade and migration gate: these tests must pass and the on-device procedur
   rc4, and checks the rc4-only data (address book, notes, frozen coins, Keep apart records, backup version 2). Each pair is made by the writers of that
   release, never by hand: check out the release's source commit in a scratch worktree, run `Rc1FixtureMakerTest` (rc1 to rc3 source) or
   `Rc4FixtureMakerTest` with `UPGRADE_WRITE_GOLD=1` with the file absent, and add it with a dated ledger row. For every new release candidate, add its pair the
-  same way before its tag, and add it to `UpgradeChainTest`.
+  same way before its tag, and add it to `UpgradeChainTest`. A candidate that changes no storage or backup writer needs none:
+  rc5 writes what rc4 writes.
 - Hashes: `StorageGoldTest` fails when any file in `gold/` (except `g9-backup`, which has its own `SHA256SUMS`), any vendored Inkan vector or any file under
   `releases/<version>/` has no ledger line or differs from its latest line. When a release's records are added to `releases/`, add one ledger row per file in
   the same commit.

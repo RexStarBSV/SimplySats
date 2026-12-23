@@ -15,7 +15,8 @@ import io.github.rexstarbsv.simplysats.R
 /**
  * Protection against a tap-jacking overlay: another app that draws over this one so the person taps something other
  * than what they see. Every window of the app asks Android to hide other apps' overlay windows (Android 12 and newer),
- * and every touch that arrives while something covers the window is dropped, with a short notice.
+ * and every touch that arrives while something covers the window is dropped, with a short notice. From Android 14 every
+ * window also marks its content as sensitive, so an accessibility service that is not declared as one cannot read it.
  */
 object ScreenGuard {
     /** The least time between two notices, so a finger resting on a covered screen does not flood the person with them. */
@@ -73,6 +74,7 @@ object ScreenGuard {
     fun protect(window: Window) {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) window.setHideOverlayWindows(true)
         window.decorView.filterTouchesWhenObscured = true
+        markSensitive(window.decorView)
     }
 
     /** The same for a window the app opens itself (a dialog or sheet): its callback drops covered touches before the view does. */
@@ -83,9 +85,15 @@ object ScreenGuard {
         window.callback = Guarded(inner, context)
     }
 
-    /** A view in a window that is not a dialog (a popup menu): the flag on its root view. */
+    /** A view in a window that is not a dialog (a popup menu or a sheet): the flags on its root view. */
     fun protectView(view: View) {
         view.rootView.filterTouchesWhenObscured = true
+        markSensitive(view.rootView)
+    }
+
+    /** FLAG_SECURE does not stop an accessibility service; a window does not take this mark from the one under it. */
+    private fun markSensitive(root: View) {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) root.setAccessibilityDataSensitive(View.ACCESSIBILITY_DATA_SENSITIVE_YES)
     }
 
     private class Guarded(private val inner: Window.Callback, private val context: Context) : Window.Callback by inner {

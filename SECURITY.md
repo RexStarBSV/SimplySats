@@ -24,7 +24,7 @@ Not in scope: a phone that is already controlled by malware or by someone who kn
 app asks, which are run by others. What the app does and does not defend against is written down in the
 [security model](docs/guide/security-model.md).
 
-For the release candidate, a bug bounty may apply: see the scope and exclusions in the [rc4 release notes](docs/release-notes/0.1.0-rc4.md).
+For the release candidate, a bug bounty may apply: see the scope and exclusions in the [rc5 release notes](docs/release-notes/0.1.0-rc5.md).
 
 ## Supported versions
 

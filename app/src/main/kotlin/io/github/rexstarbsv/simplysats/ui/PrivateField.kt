@@ -69,10 +69,12 @@ fun PrivateField(
     /** Words that are typed from paper (Spend from paper) also get the show/hide toggle, hidden by default. */
     hideable: Boolean = false,
     focus: FieldFocus? = null,
-    /** True only for the setup and restore word and 25th-word fields; every other private field reports the hide-wipe as empty text. */
+    /** True only where the value lives in a view model that is wiped when the app locks; every other private field reports the hide-wipe as empty text. */
     keepWhenHidden: Boolean = false,
     /** Shown (not hidden) over up to four lines instead of one that scrolls sideways. */
     wrap: Boolean = false,
+    /** A button at the end of the label line, such as Paste for an address. */
+    trailing: @Composable (() -> Unit)? = null,
 ) {
     val rules = FieldPolicy.rules(kind)
     val toggle = rules.hidden || hideable
@@ -116,6 +118,7 @@ fun PrivateField(
                     contentPadding = PaddingValues(horizontal = 8.dp, vertical = 0.dp),
                 ) { Text(word, style = MaterialTheme.typography.bodySmall) }
             }
+            trailing?.invoke()
         }
         AndroidView(
             modifier = Modifier.fillMaxWidth().padding(top = 4.dp),

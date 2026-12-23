@@ -848,7 +848,7 @@ private fun PassphraseCheck(st: SetupState) {
 @Composable
 private fun Watch(vm: SetupViewModel, st: SetupState, onScan: () -> Unit) {
     Body(stringResource(R.string.watch_body))
-    AppField(st.xpub, { vm.setXpub(it) }, stringResource(R.string.watch_xpub), mono = true)
+    AppField(st.xpub, { vm.setXpub(it) }, stringResource(R.string.watch_xpub), mono = true, kind = FieldKind.ADDRESS, wrap = true)
     QuietButton(stringResource(R.string.sweep_scan), onScan)
     ErrorText(setupError(st.error))
     PinnedBottom { AppButton(stringResource(R.string.next), { vm.submitWatch() }, Modifier.fillMaxWidth(), st.xpub.isNotEmpty()) }

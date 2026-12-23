@@ -15,13 +15,23 @@ is not yet done. Each line is: what to do, then what should happen.
 - Write down the Android version and the phone model (Settings, About phone).
 - Items marked [2 phones] or [computer] need a second phone or a computer.
 
-## New in rc4: walk these first
+## New in rc5: walk these first
+
+- [ ] (S) Install rc5 over rc4 with Update, never uninstall. Every wallet is still there and the unlock screen shows 0.1.0-rc5.
+- [ ] (S) Test backup file, Choose a file, then press the power key while the picker is open. Turn the screen on and go
+  back: the app asks for the PIN or password. The same with the print dialog open.
+- [ ] Type into Sweep and into Import from another wallet, turn the phone both ways: the text is still there. Leave to the
+  Home screen and come back: the app is locked and the text is gone.
+- [ ] Send: Paste on the label line of the recipient field fills it, and an address and a PayMail name can be typed.
+- [ ] Watch a wallet: a scanned or pasted XPUB shows in full over several lines.
+
+## New in rc4
 
 These are what changed since rc3. Walk them on a real phone before the full list below; the rc2 items and the full
 sections still apply.
 
 - [ ] (S) Install rc4 over rc3 with Update, never uninstall. Every wallet, the address book, notes, frozen coins, the
-  language and the network choices are all still there. The unlock screen shows the version, 0.1.0-rc4.
+  language and the network choices are all still there. The unlock screen shows the version.
 - [ ] (S) Import from another wallet: standard Electrum or ElectrumSV words that hold a coin are named as Electrum words
   and the coin is found; the same with a seed extension; old Electrum 12 words (or the hex seed) are named as old
   Electrum words.

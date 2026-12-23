@@ -13,8 +13,8 @@ class WrappedKeyFieldSourceTest {
     @Test
     fun theSweepKeyAndTheImportWordsWrap() {
         val s = src("SweepScreens.kt")
-        assertTrue(s.contains("kind = FieldKind.SECRET_KEY, wrap = true)"))
-        assertTrue(s.contains("kind = FieldKind.WORD, wrap = true)"))
+        assertTrue(s.contains("kind = FieldKind.SECRET_KEY, wrap = true,"))
+        assertTrue(s.contains("kind = FieldKind.WORD, wrap = true,"))
     }
 
     @Test

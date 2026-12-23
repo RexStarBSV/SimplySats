@@ -13,9 +13,13 @@ class PrintGuard(private val now: () -> Long) {
     private var since = -1L
     private var secret = false
     private var lost = false
+    private var drop: () -> Unit = {}
 
     fun begin(secret: Boolean) { since = now(); this.secret = secret }
-    fun end() { since = -1L; secret = false }
+    fun end() { since = -1L; secret = false; drop = {} }
+
+    /** What lets go of a secret page that the open print dialog still holds; run when the app locks under the dialog. */
+    fun onLock(letGo: () -> Unit) { drop = letGo }
 
     /**
      * Opens the print dialog under the guard. A second tap while a job holds the guard is ignored, so two dialogs never
@@ -42,11 +46,18 @@ class PrintGuard(private val now: () -> Long) {
 
     /** The cap ran out on a secret print: remember it, and let go of the guard. Call when the app locks. */
     fun expire() {
-        if (expired() && secret) lost = true
-        if (expired()) end()
+        if (expired()) cut()
     }
 
-    /** True once if a secret print was cut off by the cap. */
+    /** The phone's screen went off: the guard ends at once, and a secret print still owes its reminder. */
+    fun cut() {
+        if (since >= 0 && secret) lost = true
+        val letGo = drop
+        end()
+        letGo()
+    }
+
+    /** True once if a secret print was cut off by the cap or by the screen going off. */
     fun takeReminder(): Boolean = lost.also { lost = false }
 
     companion object { const val MAX_MS = 600_000L }

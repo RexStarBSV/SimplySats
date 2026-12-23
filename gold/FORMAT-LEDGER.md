@@ -366,3 +366,10 @@ Hashed since 2026-12-18 (sweep 1). `StorageGoldTest` fails if a file here change
 | `releases/0.1.0-rc3/simplysats-emulator-x86_64.apk.inkan.png` | `47b3cf12d38790258734295ed424495367531756636a77157fb2dc72265ad702` | 2026-12-18 | Past release record, entered as frozen. |
 | `releases/0.1.0-rc3/simplysats-universal.apk.inkan.json` | `7a890835d482453e89bbfe3b0f2192ad9fe155eaca813cceb38e9c6235daaf9b` | 2026-12-18 | Past release record, entered as frozen. |
 | `releases/0.1.0-rc3/simplysats-universal.apk.inkan.png` | `3d351ab8d9efa85225328dd38d94904934bcaadcd3b1546ac5f714b37d9e996a` | 2026-12-18 | Past release record, entered as frozen. |
+| `releases/0.1.0-rc4/RELEASE.txt` | `d33045e48f6cbb263347bb8c49432037b9f2ae6ba2da918ed92d45c82ba77a0b` | 2026-12-23 | Past release record, entered as frozen. |
+| `releases/0.1.0-rc4/SHA256SUMS` | `e53a7be786b82ed57985c60a04d879e5c51fba3054a20b72284272661300ff74` | 2026-12-23 | Past release record, entered as frozen. |
+| `releases/0.1.0-rc4/signing-certificate.sha256.txt` | `d38ea263bc2d56314dde196733f2958d5a9448b53c020c622b5ee57a661308af` | 2026-12-23 | Past release record, entered as frozen. |
+| `releases/0.1.0-rc4/simplysats-emulator-x86_64.apk.inkan.json` | `e4ba8812815311b82e0f18bc366cc24442dbdd6258867fd36659bb327cc8df08` | 2026-12-23 | Past release record, entered as frozen. |
+| `releases/0.1.0-rc4/simplysats-emulator-x86_64.apk.inkan.png` | `02bca03ec4f1bbd1affed8d856f56e09431b3b96b7d65dce80cc510419cd2069` | 2026-12-23 | Past release record, entered as frozen. |
+| `releases/0.1.0-rc4/simplysats-universal.apk.inkan.json` | `17cb3626f29cb2c164dbc0a8beffd1a643f7086ffb9f3a9617ee7eadd9477f89` | 2026-12-23 | Past release record, entered as frozen. |
+| `releases/0.1.0-rc4/simplysats-universal.apk.inkan.png` | `571c3528c18296a2d17876c84eee7a16724d23f369de85131ae59e47380a3c0d` | 2026-12-23 | Past release record, entered as frozen. |

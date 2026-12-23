@@ -43,4 +43,15 @@ class PrintGuardWiringTest {
         assertTrue(root.contains("printVm.showReminder()"))
         assertTrue(root.contains("if (holder.printReminderDue) nav.navigate(Route.Print)"))
     }
+
+    @Test
+    fun theScreenGoingOffHasItsOwnLockAndTheOpenDialogLosesTheSecretPage() {
+        val activity = File(main, "MainActivity.kt").readText()
+        assertTrue(activity.contains("Intent.ACTION_SCREEN_OFF) holder.session.onScreenOff()"))
+        assertTrue(File(main, "ui/PrintScreen.kt").readText().contains("printJob.onLock(sheet::drop)"))
+        val adapter = File(main, "print/SheetPrinting.kt").readText()
+        val drop = adapter.substringAfter("fun drop() {").substringBefore("}")
+        assertTrue(drop.contains("builder = null") && drop.contains("document = null"))
+        assertTrue(adapter.contains("if (doc == null || attrs == null) return callback.onWriteFailed(null)"))
+    }
 }

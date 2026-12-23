@@ -81,10 +81,15 @@ class SheetPrintAdapter(
         }
     }
 
-    override fun onFinish() {
+    /** Lets go of the page while the dialog is still open: a later layout or write then fails. */
+    fun drop() {
         builder = null
         document = null
         attributes = null
+    }
+
+    override fun onFinish() {
+        drop()
         onEnd()
     }
 
@@ -98,8 +103,10 @@ class SheetPrintAdapter(
     }
 }
 
-fun startPrint(context: Context, jobName: String, build: (Paper) -> PrintDocument, onEnd: () -> Unit = {}) {
+fun startPrint(context: Context, jobName: String, build: (Paper) -> PrintDocument, onEnd: () -> Unit = {}): SheetPrintAdapter {
     val manager = context.getSystemService(Context.PRINT_SERVICE) as PrintManager
     val attributes = PrintAttributes.Builder().setMinMargins(PrintAttributes.Margins.NO_MARGINS).build()
-    manager.print(jobName, SheetPrintAdapter(context, jobName, build, onEnd), attributes)
+    val adapter = SheetPrintAdapter(context, jobName, build, onEnd)
+    manager.print(jobName, adapter, attributes)
+    return adapter
 }

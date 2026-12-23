@@ -59,8 +59,8 @@ android {
         applicationId = "io.github.rexstarbsv.simplysats"
         minSdk = 24
         targetSdk = 34
-        versionCode = 4
-        versionName = "0.1.0-rc4"
+        versionCode = 5
+        versionName = "0.1.0-rc5"
         buildConfigField("boolean", "LEVEL3_ENABLED", "true")
     }
 

@@ -11,7 +11,6 @@ import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
 import android.provider.Settings
-import android.view.View
 import android.view.WindowManager
 import androidx.activity.compose.setContent
 import androidx.activity.viewModels
@@ -42,7 +41,7 @@ class MainActivity : GuardedActivity() {
 
     private val screenOff = object : BroadcastReceiver() {
         override fun onReceive(context: Context?, intent: Intent?) {
-            if (intent?.action == Intent.ACTION_SCREEN_OFF) holder.session.onBackground()
+            if (intent?.action == Intent.ACTION_SCREEN_OFF) holder.session.onScreenOff()
         }
     }
 
@@ -57,10 +56,6 @@ class MainActivity : GuardedActivity() {
         // the extra is never read in a release build, and a malformed one from another app cannot crash the launch
         if (!(BuildConfig.DEBUG && runCatching { intent?.getBooleanExtra(ScreenshotSwitch.EXTRA, false) == true }.getOrDefault(false))) {
             window.setFlags(WindowManager.LayoutParams.FLAG_SECURE, WindowManager.LayoutParams.FLAG_SECURE)
-        }
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
-            // FLAG_SECURE does not stop an accessibility service: from Android 14 the window says its content is sensitive
-            window.decorView.setAccessibilityDataSensitive(View.ACCESSIBILITY_DATA_SENSITIVE_YES)
         }
         handOverFromSystemSplash()
         val session = holder.session

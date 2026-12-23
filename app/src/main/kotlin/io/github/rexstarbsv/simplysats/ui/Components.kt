@@ -367,7 +367,7 @@ fun AppField(
     kind: FieldKind? = null,
     /** Words typed from paper get the show/hide toggle too (every password and PIN field has it already). */
     hideable: Boolean = false,
-    /** Only the setup and restore word fields and the 25th-word fields set this: their value lives in the setup state and is shown again after the wipe. */
+    /** Only for a field whose value lives in a view model that is wiped when the app locks: the value is shown again after the wipe. */
     keepWhenHidden: Boolean = false,
     /** Takes focus (and the keyboard) when it appears, or lets the caller focus it later. */
     focus: FieldFocus? = null,
@@ -376,7 +376,7 @@ fun AppField(
 ) {
     val fieldKind = kind ?: if (numeric) FieldKind.PIN else if (password) FieldKind.PASSWORD else FieldKind.TEXT
     if (fieldKind.privateKeyboard) {
-        PrivateField(value, onChange, label, modifier, fieldKind, mono, error, readOnly, hideable, focus, keepWhenHidden, wrap)
+        PrivateField(value, onChange, label, modifier, fieldKind, mono, error, readOnly, hideable, focus, keepWhenHidden, wrap, trailing)
         return
     }
     val c = MaterialTheme.colorScheme

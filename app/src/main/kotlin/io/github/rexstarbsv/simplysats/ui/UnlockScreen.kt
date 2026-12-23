@@ -54,7 +54,7 @@ fun UnlockScreen(vm: LockScreenViewModel, onFingerprint: () -> Unit) {
         CenteredScroll(horizontalAlignment = androidx.compose.ui.Alignment.Start) {
             Text(stringResource(R.string.unlock_title_screen), style = MaterialTheme.typography.headlineLarge, color = MaterialTheme.colorScheme.onBackground)
             VersionLabel()
-            if (st.mustChange) ChangeLockForm(vm, st.changeError, st.waitSeconds) else {
+            if (st.mustChange) ChangeLockForm(vm, st.changeError, st.waitSeconds, st.changing || st.opening) else {
                 Body(stringResource(R.string.unlock_body))
                 AppField(secret, { secret = it }, stringResource(R.string.pin_or_password), password = !pin, numeric = pin, focus = focus)
                 ErrorText(
@@ -87,7 +87,8 @@ fun UnlockScreen(vm: LockScreenViewModel, onFingerprint: () -> Unit) {
  * The minimum is written before anything is typed. Cancelling locks the app again.
  */
 @Composable
-private fun ChangeLockForm(vm: LockScreenViewModel, error: io.github.rexstarbsv.simplysats.core.vm.SetupError?, waitSeconds: Int) {
+private fun ChangeLockForm(vm: LockScreenViewModel, error: io.github.rexstarbsv.simplysats.core.vm.SetupError?, waitSeconds: Int, busy: Boolean) {
+    if (busy) KeepScreenOn()
     var kind by remember { mutableStateOf(LockKind.PIN) }
     var first by remember { mutableStateOf("") }
     var again by remember { mutableStateOf("") }
@@ -109,8 +110,13 @@ private fun ChangeLockForm(vm: LockScreenViewModel, error: io.github.rexstarbsv.
     AppField(again, { again = it }, stringResource(if (pin) R.string.pin_again else R.string.password_again), password = !pin, numeric = pin)
     Muted(stringResource(R.string.setup_password_hint))
     ErrorText(setupError(error, waitSeconds))
+    if (busy) androidx.compose.material3.LinearProgressIndicator(Modifier.fillMaxWidth())
     PinnedBottom {
-        AppButton(stringResource(R.string.unlock_change_set), { val a = first; val b = again; offMain { vm.submitChange(kind, a, b) } }, Modifier.fillMaxWidth())
+        AppButton(
+            stringResource(R.string.unlock_change_set),
+            { val a = first; val b = again; first = ""; again = ""; offMain { vm.submitChange(kind, a, b) } },
+            Modifier.fillMaxWidth(), first.isNotEmpty() && again.isNotEmpty() && !busy,
+        )
         // Pressed while a change is already being applied, this does not undo it: the new secret was typed twice, so it completes and the app stays locked.
         AppButton(stringResource(R.string.unlock_change_cancel), { first = ""; again = ""; vm.cancelChange() }, Modifier.fillMaxWidth())
     }

@@ -114,7 +114,7 @@ object GallerySweep {
         ScreenScaffold("Sweep", {}) {
             if (state == "scan-permission") ScanPermissionBody({}, {}) else SweepBody(st, AmountUnit.BSV, if (st.phase == SweepPhase.REVIEW) yesSweep else noSweep)
         }
-        if (st.phase == SweepPhase.PASSPHRASE) PassphraseDialog(noSweep, st.error == SweepError.WRONG_PASSPHRASE) {}
+        if (st.phase == SweepPhase.PASSPHRASE) PassphraseDialog(noSweep, st.passphrase, st.error == SweepError.WRONG_PASSPHRASE) {}
     }
 
     private val words = "glimpse basket south private later black flush you rocket arm stool castle"

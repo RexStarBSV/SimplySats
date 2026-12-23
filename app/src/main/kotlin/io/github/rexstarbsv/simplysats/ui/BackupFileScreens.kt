@@ -119,8 +119,8 @@ fun openErrorText(e: OpenError?): String? = when (e) {
 
 // ── export ──────────────────────────────────────────────────────────────────────────────────────
 
-/** A phrase copied onto paper by hand, and the encryption after it: a screen timeout here would wipe it and lock the app. */
-private val EXPORT_KEEP_ON = setOf(ExportPhase.PHRASE, ExportPhase.PHRASE_CONFIRM, ExportPhase.WORKING)
+/** A phrase copied onto paper by hand, and the encryption, writing and check after it: a screen timeout here would wipe it and lock the app. */
+private val EXPORT_KEEP_ON = setOf(ExportPhase.PHRASE, ExportPhase.PHRASE_CONFIRM, ExportPhase.WORKING, ExportPhase.WRITING, ExportPhase.CHECKING, ExportPhase.TOOL_WRITING)
 
 @Composable
 fun BackupFileScreen(vm: BackupExportViewModel, picker: PickerGuard, onBack: () -> Unit) {
@@ -434,7 +434,10 @@ fun OpenFlow(vm: BackupOpenViewModel, picker: PickerGuard, selectable: Boolean, 
                 QuietButton(stringResource(R.string.tb_again), { password = ""; vm.reset() }, Modifier.fillMaxWidth())
             }
         }
-        OpenPhase.WORKING -> WorkingNote(stringResource(R.string.tb_working))
+        OpenPhase.WORKING -> {
+            KeepScreenOn()
+            WorkingNote(stringResource(R.string.tb_working))
+        }
         OpenPhase.SHOWN -> {
             Body(stringResource(R.string.tb_shown))
             Muted(stringResource(R.string.tb_created, st.created))

@@ -2,6 +2,7 @@
 
 package io.github.rexstarbsv.simplysats.core
 
+import io.github.rexstarbsv.simplysats.core.data.SampleWordList
 import io.github.rexstarbsv.simplysats.core.lock.LockError
 import io.github.rexstarbsv.simplysats.core.lock.LockKind
 import io.github.rexstarbsv.simplysats.core.lock.LockRules
@@ -91,6 +92,31 @@ class LockRuleTest {
         again.submit("plum-tree")
         assertFalse(again.state.mustChange)
         assertTrue(env.lock.isUnlocked)
+    }
+
+    @Test
+    fun aSecondPressWhileTheNewSecretIsBeingSetDoesNothing() {
+        val env = olderLockEnv(LockKind.PIN, "135790")
+        var changes = 0
+        lateinit var screen: LockScreenViewModel
+        val slow = object : io.github.rexstarbsv.simplysats.core.data.AppLock by env.lock {
+            override fun change(old: String, kind: LockKind, new: String): VaultOutcome<Unit> {
+                changes++
+                assertTrue(screen.state.changing)
+                if (changes == 1) screen.submitChange(LockKind.PASSWORD, "other-tree", "other-tree")
+                return env.lock.change(old, kind, new)
+            }
+        }
+        val services = io.github.rexstarbsv.simplysats.core.data.Services(
+            env.backend, env.backend, env.backend, env.backend, env.backend, env.backend, slow, SampleWordList(), env.seals, secrets = env.backend,
+        ) { env.now }
+        screen = LockScreenViewModel(services, env.nav, env.policy)
+        screen.submit("135790")
+        screen.submitChange(LockKind.PASSWORD, "plum-tree", "plum-tree")
+        assertEquals(1, changes)
+        assertFalse(screen.state.changing)
+        env.lock.relock()
+        assertIs<io.github.rexstarbsv.simplysats.core.data.UnlockResult.Ok>(env.lock.verify("plum-tree"))
     }
 
     @Test
